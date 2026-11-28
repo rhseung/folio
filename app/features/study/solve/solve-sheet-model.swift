@@ -52,6 +52,8 @@ final class SolveSheetModel {
     private var heldCollection: HeldCollection?
     // Claude에게 그림과 풀이를 맡긴 항목 수와 끝낸 수다. 맡기는 동안만 있다.
     private(set) var drawing: (done: Int, total: Int)?
+    // Claude에게 영어로 옮기게 한 정리 수와 끝낸 수다. 맡기는 동안만 있다.
+    private(set) var translating: (done: Int, total: Int)?
     // 다시 그리지 못해 자른 그림을 넣은 항목 수다.
     private(set) var undrawn = 0
 
@@ -158,6 +160,7 @@ final class SolveSheetModel {
 
     var collectionTitle: String {
         if let drawing { return String(localized: .solveCollectionDrawing(drawing.done, drawing.total)) }
+        if let translating { return String(localized: .solveCollectionTranslating(translating.done, translating.total)) }
         if buildingCollection { return String(localized: .solveCollectionBuilding) }
         return String(localized: collection == nil ? .solveCollectionBuild : .solveCollectionRebuild)
     }
@@ -172,8 +175,8 @@ final class SolveSheetModel {
 
     var asksToReplaceCollection: Bool { heldCollection != nil }
 
-    // Claude가 있으면 먼저 그림을 다시 그리고 빠진 풀이를 쓴다. Tectonic 컴파일은 몇 초가 걸려서 화면 밖에서 하고, 만든 PDF를
-    // 액션에 넘긴다.
+    // Claude가 있으면 먼저 그림을 다시 그리고 빠진 풀이를 쓴다. 고른 문제에 노트의 정리가 있으면 영어로 옮기고, 옮기지 못하면
+    // 만들지 않는다. Tectonic 컴파일은 몇 초가 걸려서 화면 밖에서 하고, 만든 PDF를 액션에 넘긴다.
     func buildCollection() async {
         guard !buildingCollection, let loaded = workspace.course(course), !problems.isEmpty else { return }
         buildingCollection = true
@@ -192,6 +195,14 @@ final class SolveSheetModel {
                 drawing = nil
                 undrawn = outcome.failed
             }
+        }
+        let english = await TheoremTranslating(workspace: workspace, course: course, client: client).run(picked: problems) {
+            [weak self] done, total in self?.translating = (done, total)
+        }
+        translating = nil
+        if let refusal = english.refusal {
+            collectionFailure = refusal
+            return
         }
 
         guard let loaded = workspace.course(course) else { return }

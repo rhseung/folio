@@ -22,9 +22,12 @@ final class BookletModel {
     struct Row: Identifiable {
         var id: UUID
         var title: String
-        // 재료와 문제 글의 첫 줄이다. 글은 LaTeX 본문이라 `StudyText`로 그린다.
+        // 재료와, 문제집에 찍힐 글의 첫 줄이다. 글은 LaTeX 본문이라 `StudyText`로 그린다. 노트의 정리는 옮긴 영어 글이고, 아직
+        // 옮기지 않았으면 노트의 글이다.
         var detail: String
         var picked: Bool
+        // 넣은 정리 가운데 만들 때 영어로 옮길 것이다.
+        var translates: Bool
         // 묶음의 문제면 그 묶음과 문제다. 아직 묶음으로 쓰지 않은 노트의 정리에는 메뉴가 없다.
         var menu: (set: ProblemSet, problem: Problem)?
     }
@@ -58,6 +61,8 @@ final class BookletModel {
     private(set) var failure: String?
     // Claude에게 그림과 풀이를 맡긴 항목 수와 끝낸 수다. 맡기는 동안만 있다.
     private(set) var drawing: (done: Int, total: Int)?
+    // Claude에게 영어로 옮기게 한 정리 수와 끝낸 수다. 맡기는 동안만 있다.
+    private(set) var translating: (done: Int, total: Int)?
     private var held: Held?
     @ObservationIgnored private var drafted: (key: DraftKey, study: CourseStudy)?
     @ObservationIgnored private var page: (booklet: Booklet, model: SolveSheetModel)?
@@ -118,10 +123,11 @@ final class BookletModel {
             let number = row.path.isEmpty ? row.record.problem.number : row.path.joined(separator: " › ")
             // 노트의 정리는 이름이 곧 제목이다("Theorem 1 Hall"). 묶음의 문제는 묶음과 번호로 부른다.
             let fromNote = row.record.source == .note
-            let firstLine = row.record.problem.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+            let firstLine = row.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
             return Row(
                 id: row.id, title: fromNote ? number : String(localized: .problemsNumbered(row.set, number)),
                 detail: [row.source.label, firstLine].filter { !$0.isEmpty }.joined(separator: " · "), picked: row.picked,
+                translates: row.picked && row.needsEnglish,
                 menu: fromNote || !written.contains(row.record.setId) ? nil : sets[row.record.setId].map { ($0, row.record.problem) })
         }
     }
@@ -147,6 +153,7 @@ final class BookletModel {
 
     var makeTitle: String {
         if let drawing { return String(localized: .solveCollectionDrawing(drawing.done, drawing.total)) }
+        if let translating { return String(localized: .solveCollectionTranslating(translating.done, translating.total)) }
         return String(localized: building ? .solveCollectionBuilding : .bookletMake)
     }
 
@@ -177,8 +184,9 @@ final class BookletModel {
         held = nil
     }
 
-    // 노트의 정리를 묶음으로 쓴 뒤, Claude가 있으면 그림을 다시 그리고 빠진 풀이를 쓴다. Tectonic 컴파일은 몇 초가 걸려서 화면
-    // 밖에서 하고, 만든 PDF를 액션에 넘긴다.
+    // 노트의 정리를 묶음으로 쓴 뒤, Claude가 있으면 그림을 다시 그리고 빠진 풀이를 쓴다. 그다음 넣은 정리를 영어로 옮긴다. 풀이를
+    // 쓴 뒤에 옮겨야 새로 쓴 풀이까지 한 번에 옮긴다. 옮기지 못한 정리가 남으면 만들지 않고 이유를 보인다. 사용자는 그 정리를
+    // 빼고 다시 만들 수 있다. Tectonic 컴파일은 몇 초가 걸려서 화면 밖에서 하고, 만든 PDF를 액션에 넘긴다.
     func make() async {
         let picked = picked
         guard !building, !picked.isEmpty, let entry else { return }
@@ -202,6 +210,14 @@ final class BookletModel {
                 }
                 drawing = nil
             }
+        }
+        let english = await TheoremTranslating(workspace: workspace, course: courseId, client: client).run(picked: picked) {
+            [weak self] done, total in self?.translating = (done, total)
+        }
+        translating = nil
+        if let refusal = english.refusal {
+            failure = [refusal, String(localized: .bookletEnglishDrop)].joined(separator: " ")
+            return
         }
 
         guard let loaded = course else { return }

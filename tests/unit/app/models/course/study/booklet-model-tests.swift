@@ -67,6 +67,8 @@ struct BookletModelTests {
         #expect(proof.rows.map(\.title) == ["Theorem 1 Hall", "Corollary 1", "HW06 · 2번"])
         #expect(proof.rows.allSatisfy(\.picked) && proof.rows.map { $0.menu != nil } == [false, false, true])
         #expect(proof.rows[0].detail.hasPrefix("렉처 · 모든 $S") && proof.rows[2].detail == "과제 · Prove that $G$ has a perfect matching.")
+        // 노트의 정리는 만들 때 영어로 옮긴다. 과제의 문제는 뽑을 때 영어로 썼다.
+        #expect(proof.rows.map(\.translates) == [true, true, false])
         #expect(proof.sources.map(\.title) == ["과제", "족보", "렉처"] && proof.sources.map(\.isOn) == [true, true, true])
         #expect(proof.sources.map(\.count) == ["문제 1", "문제 0", "문제 2"] && proof.sources[2].detail == "기말 02 홀의 정리")
         #expect(proof.problemsNote(proof.rows) == "3 · 고름 3" && proof.footer == "문제 3 · 풀이 1" && proof.canMake)
@@ -87,17 +89,48 @@ struct BookletModelTests {
         #expect(BookletModel(workspace: m.workspace, courseId: graphTheory, noteId: UUID(), kind: .proof).exists == false)
     }
 
+    static let solved = #"{"figure":null,"solutionFigure":null,"solution":"Apply Hall's theorem."}"#
+    static let hall =
+        #"{"text":"If $|N(S)| \\ge |S|$ for every $S \\subseteq X$, some matching saturates $X$.","solution":"By induction on $|X|$."}"#
+    // 풀이 쓰기와 옮기기의 답으로 함께 읽히는 답이다. 한 번에 넷씩 맡기므로 어느 답이 어느 요청에 갈지 정해지지 않아, 여럿을
+    // 함께 맡기는 테스트는 같은 답을 돌려준다.
+    static func either(solution: String?) -> MessagesResponse {
+        let written = solution.map { "\"\($0)\"" } ?? "null"
+        return FakeProvider.reply(#"{"figure":null,"solutionFigure":null,"text":"Statement.","solution":\#(written)}"#)
+    }
+
+    // 만든 문제집의 `.tex`다. 빌드 폴더에 남아 있다.
+    func tex(_ m: Made, _ booklet: Booklet, solutions: Bool = false) throws -> String {
+        let course = try #require(m.workspace.course(graphTheory))
+        // 빌드 폴더 안의 이름은 노트 제목의 해시라서, 파일 이름에서 읽은 제목을 그대로 준다.
+        let note = try #require(course.file.notes.first { $0.id == m.note })
+        let files = ProblemCollectionFiles(
+            store: course.store, file: course.file, semester: nil, author: "", problems: booklet.problems,
+            edition: ProblemCollectionFiles.Edition(note: note.title, kind: booklet.kind))
+        return try String(contentsOf: solutions ? files.solutionsTeX : files.problemsTeX, encoding: .utf8)
+    }
+
     @Test func makingBuildsThePDFsAndOpensTheBookletsPage() async throws {
         let m = try made()
         let proof = model(m, .proof)
         proof.toggle(proof.rows[1])
+        // Claude가 과제 문제의 빠진 풀이를 쓰고, 넣은 정리를 영어로 옮긴다.
+        let fake = FakeProvider(responses: [FakeProvider.reply(Self.solved), FakeProvider.reply(Self.hall)])
+        proof.claudeStandIn = ClaudeClient(provider: fake)
         await proof.make()
-        #expect(proof.failure == nil && !proof.building && !proof.asksToReplace)
+        #expect(proof.failure == nil && !proof.building && !proof.asksToReplace && proof.translating == nil)
+        #expect(await fake.requests.count == 2)
         let file = try #require(m.workspace.course(graphTheory)?.file)
         let booklet = try #require(file.booklet(note: m.note, kind: .proof))
         let theorems = try #require(file.theoremSet(of: m.note))
         #expect(booklet.problems == [theorems.problems[0].id, m.homework.problems[1].id] && proof.booklet == booklet)
         #expect(file.materials.first { $0.id == booklet.materialId }?.path == "Study/EC4207-기말 02 홀의 정리-Proofs.pdf")
+        // 정리와 증명은 영어로 찍힌다. 문제의 글은 노트의 글 그대로 남는다.
+        #expect(theorems.problems[0].text.contains("포화하는 매칭이 있다") && theorems.problems[0].currentEnglish != nil)
+        let printed = try tex(m, booklet)
+        #expect(printed.contains("some matching saturates $X$.") && !printed.contains("포화하는"))
+        let answers = try tex(m, booklet, solutions: true)
+        #expect(answers.contains("By induction on $|X|$.") && !answers.contains("귀납법") && answers.contains("Apply Hall's theorem."))
 
         // 문제집이 생기면 같은 화면이 그 문제집의 페이지를 보인다. 문제는 문제집에 찍힌 차례다.
         let sheet = try #require(proof.sheet)
@@ -118,6 +151,98 @@ struct BookletModelTests {
         let reopened = try #require(model(m, .proof).sheet)
         #expect(reopened.rows.map { $0.graded?.verdict } == [nil, .partial] && reopened.rows[1].graded?.reason == .method)
         #expect(reopened.rows[1].attempt != nil && reopened.isGraded && reopened.ungraded.count == 1)
+    }
+
+    // 영어로 옮기지 못한 정리가 든 증명 문제집은 만들지 않는다. 노트의 한국어 글이 PDF에 찍히기 때문이다(#577). 그 정리를 빼면
+    // Claude 없이도 만든다.
+    @Test func aProofBookletWaitsForClaudeOrGoesWithoutTheTheorems() async throws {
+        let m = try made()
+        let proof = model(m, .proof)
+        await proof.make()
+        #expect(proof.failure == "정리 2개를 영어로 옮기려면 Claude가 연결되어 있어야 해요. 그 정리를 빼고 만들 수도 있어요.")
+        #expect(proof.notice == proof.failure && proof.booklet == nil && proof.sheet == nil && proof.canMake)
+        #expect(m.workspace.course(graphTheory)?.file.materials.contains { $0.path.hasSuffix("Proofs.pdf") } == false)
+        // 이유가 가리키는 정리는 목록의 꼬리표로 보인다.
+        #expect(proof.rows.map(\.translates) == [true, true, false])
+
+        // Claude가 답하지 못해도 만들지 않는다.
+        proof.claudeStandIn = ClaudeClient(provider: FakeProvider(responses: []))
+        await proof.make()
+        #expect(proof.failure == "정리 2개는 영어로 옮기지 못했어요. 다시 만들면 다시 옮겨요. 그 정리를 빼고 만들 수도 있어요.")
+        #expect(proof.booklet == nil && proof.translating == nil)
+        // 진술만 옮긴 답은 증명이 있는 정리에 받지 않는다. 증명이 없는 따름정리만 옮겨져, 남은 정리 하나를 알린다.
+        let half = FakeProvider(responses: Array(repeating: Self.either(solution: nil), count: 4))
+        proof.claudeStandIn = ClaudeClient(provider: half)
+        await proof.make()
+        #expect(proof.failure?.hasPrefix("정리 1개는 영어로 옮기지 못했어요.") == true && proof.booklet == nil)
+        #expect(await half.requests.count == 4)
+        #expect(proof.rows.map(\.translates) == [true, false, false])
+        // 옮긴 정리의 행은 문제집에 찍힐 영어 글을 보인다.
+        #expect(proof.rows[0].detail.hasPrefix("렉처 · 모든 $S") && proof.rows[1].detail == "렉처 · Statement.")
+
+        // 옮기지 못한 정리를 빼면 Claude 없이 만든다.
+        proof.claudeStandIn = nil
+        proof.toggle(proof.rows[0])
+        #expect(proof.rows.map(\.translates) == [false, false, false])
+        await proof.make()
+        let booklet = try #require(proof.booklet)
+        #expect(proof.failure == nil && booklet.problems.count == 2)
+        let printed = try tex(m, booklet)
+        #expect(printed.contains("Statement.") && !printed.contains("완전 매칭이 있다") && !printed.contains("포화하는"))
+    }
+
+    @Test func aTranslatedTheoremIsAskedAgainOnlyAfterItsBlockChanges() async throws {
+        let m = try made()
+        let proof = model(m, .proof)
+        // 과제 문제와 따름정리의 빠진 풀이 둘을 쓰고, 그다음 정리 둘을 옮긴다.
+        let fake = FakeProvider(responses: Array(repeating: Self.either(solution: "By induction on $|X|$."), count: 4))
+        proof.claudeStandIn = ClaudeClient(provider: fake)
+        await proof.make()
+        let first = try #require(proof.booklet)
+        #expect(proof.failure == nil && first.problems.count == 3)
+        #expect(await fake.requests.count == 4)
+        #expect(try tex(m, first, solutions: true).contains("By induction on $|X|$."))
+
+        // 다시 만들 때는 옮긴 글을 그대로 쓴다. Claude가 없어도 된다.
+        proof.claudeStandIn = nil
+        proof.edit()
+        #expect(proof.rows.map(\.translates) == [false, false, false])
+        await proof.make()
+        #expect(proof.failure == nil && !proof.editing)
+
+        // 노트에서 증명을 고치면 그 정리만 다시 옮긴다.
+        let course = try #require(m.workspace.course(graphTheory))
+        let note = try #require(try course.store.note(id: m.note))
+        let body = try course.store.read(note).replacingOccurrences(of: "귀납법", with: "강한 귀납법")
+        m.workspace.run(NoteWrite(course: graphTheory, note: course.store.notePath(of: note.url), text: body))
+        proof.edit()
+        #expect(proof.rows.map(\.translates) == [true, false, false] && proof.rows[0].detail.hasPrefix("렉처 · 모든 $S"))
+        await proof.make()
+        #expect(proof.failure?.hasPrefix("정리 1개를 영어로 옮기려면") == true)
+        let again = FakeProvider(responses: [
+            FakeProvider.reply(#"{"text":"Statement.","solution":"By strong induction on $|X|$."}"#)
+        ])
+        proof.claudeStandIn = ClaudeClient(provider: again)
+        await proof.make()
+        #expect(proof.failure == nil)
+        let asked = await again.requests
+        let ask = asked.first?.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined() ?? ""
+        #expect(asked.count == 1 && ask.contains("Theorem 1 Hall") && ask.contains("강한 귀납법"))
+        #expect(try tex(m, try #require(proof.booklet), solutions: true).contains("By strong induction on $|X|$."))
+    }
+
+    // 과목의 연습 문제집에 노트의 정리를 넣어도 같은 규칙이다.
+    @Test func aPracticeCollectionTranslatesTheTheoremsItHolds() async throws {
+        let m = try made()
+        m.workspace.run(BookletTheorems(course: graphTheory, note: m.note))
+        let theorem = NoteTheorem.problemID(note: m.note, name: "Theorem 1 Hall")
+        let sheet = SolveSheetModel(
+            workspace: m.workspace, course: graphTheory, mode: .handwriting, problems: [theorem], planItem: nil, minutes: 0)
+        await sheet.buildCollection()
+        #expect(sheet.collectionFailure == "정리 1개를 영어로 옮기려면 Claude가 연결되어 있어야 해요." && sheet.collection == nil)
+        sheet.claudeStandIn = ClaudeClient(provider: FakeProvider(responses: [FakeProvider.reply(Self.hall)]))
+        await sheet.buildCollection()
+        #expect(sheet.collectionFailure == nil && sheet.collection != nil && sheet.translating == nil)
     }
 
     @Test func remakingStartsFromTheBookletAndKeepsItsGrades() async throws {
