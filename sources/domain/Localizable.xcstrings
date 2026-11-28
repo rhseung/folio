@@ -3971,6 +3971,17 @@
           }
         }
       }
+    },
+    "rule.problem-set.english": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영어로 옮긴 글은 노트의 정리에서 온 문제에만 둡니다"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

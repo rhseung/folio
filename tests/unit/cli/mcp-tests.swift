@@ -87,7 +87,7 @@ struct MCPTests {
             "note_rm", "note_show", "note_unlink-session", "note_widget_add", "note_widget_list", "note_widget_render",
             "note_widget_show", "note_widget_write", "note_write", "problem-set_add", "problem-set_link", "problem-set_list",
             "problem-set_rm", "problem-set_set", "problem_collect", "problem_figure", "problem_rm", "problem_save", "problem_solve",
-            "problem_verdict", "problem_kind", "booklet_make", "booklet_show", "booklet_theorems",
+            "problem_verdict", "problem_kind", "problem_english", "booklet_make", "booklet_show", "booklet_theorems",
             "proposal_list",
             "card_add", "card_flip", "card_list", "card_rm", "recording_transcript", "study_show", "unit_done", "material_viewed",
             "exam_plan_make", "exam_plan_move", "exam_plan_postpone", "exam_plan_advance", "score_add", "score_list", "score_rm",

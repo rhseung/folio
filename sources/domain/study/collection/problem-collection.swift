@@ -61,7 +61,8 @@ public struct ProblemCollection: Sendable, Equatable {
     }
 
     // 묶음마다 고른 문제를 문제지의 차례(`ProblemTree`)로 두고, 지문은 고른 소문제가 있을 때만 그 앞에 한 번 둔다. 묶음의 차례는
-    // `sets`의 차례다. 고른 문제가 없는 묶음은 뺀다. `sheets`는 묶음 ID마다 빌드 폴더에 둔 문제지 PDF의 이름이다.
+    // `sets`의 차례다. 고른 문제가 없는 묶음은 뺀다. `sheets`는 묶음 ID마다 빌드 폴더에 둔 문제지 PDF의 이름이다. 노트의 정리는
+    // 옮긴 영어 글로 둔다(`ProblemSet.printed`).
     public static func sections(sets: [ProblemSet], picked: Set<UUID>, sheets: [UUID: String] = [:]) -> [Section] {
         sets.compactMap { set in
             func walk(_ nodes: [ProblemTree.Node]) -> [Item] {
@@ -69,7 +70,7 @@ public struct ProblemCollection: Sendable, Equatable {
                     let below = walk(node.children)
                     switch node.item {
                     case .group(let g): return below.isEmpty ? [] : [.stem(g)] + below
-                    case .problem(let p): return (picked.contains(p.id) ? [.problem(p)] : []) + below
+                    case .problem(let p): return (picked.contains(p.id) ? [.problem(set.printed(p))] : []) + below
                     }
                 }
             }

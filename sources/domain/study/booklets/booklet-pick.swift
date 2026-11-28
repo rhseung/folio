@@ -12,6 +12,10 @@ public struct BookletPick: Sendable, Equatable {
         // 지문의 이름과 문제 번호다("Warm-up", "W1").
         public var path: [String]
         public var picked: Bool
+        // 문제집에 찍힐 글이다. 노트의 정리는 옮긴 영어 글이고, 아직 옮기지 않았으면 노트의 글이다.
+        public var text: String
+        // 만들 때 영어로 옮겨야 하는 노트의 정리다. 옮기지 못하면 이 문제를 넣은 문제집은 만들지 않는다.
+        public var needsEnglish: Bool
         public var id: UUID { record.problem.id }
     }
 
@@ -63,7 +67,8 @@ public struct BookletPick: Sendable, Equatable {
             .map { r in
                 Row(
                     record: r, source: source, set: set.title, path: tree.path(to: r.problem.id),
-                    picked: sources.contains(source) && !dropped.contains(r.problem.id))
+                    picked: sources.contains(source) && !dropped.contains(r.problem.id), text: set.printed(r.problem).text,
+                    needsEnglish: set.needsEnglish(r.problem))
             }
         }
     }

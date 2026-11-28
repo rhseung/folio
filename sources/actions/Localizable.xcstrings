@@ -2112,6 +2112,28 @@
           }
         }
       }
+    },
+    "error.problem-english.incomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영어 글이 비었습니다. 진술을 --text로 주고, 풀이가 있는 정리는 풀이도 옮겨 --solution으로 줍니다"
+          }
+        }
+      }
+    },
+    "error.collection.untranslated": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 %1$lld개를 아직 영어로 옮기지 않았습니다: %2$@. 문제집의 문제와 풀이는 영어로 찍습니다. 옮긴 글을 problem english로 넣거나 그 정리를 빼고 만드세요"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

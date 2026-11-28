@@ -62,6 +62,7 @@ struct BookletView: View {
                                 title: row.title, detail: row.detail, isOn: row.picked, last: i == rows.count - 1,
                                 toggle: { model.toggle(row) },
                                 trailing: {
+                                    if row.translates { Badge(String(localized: .bookletEnglishPending)) }
                                     if let menu = row.menu {
                                         PageMenuButton { ProblemMenu(courseId: model.courseId, set: menu.set, problem: menu.problem) }
                                     }

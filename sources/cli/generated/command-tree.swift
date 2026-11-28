@@ -196,6 +196,7 @@ extension NoteCommand.Widget {
 
 extension ProblemCommand {
     static let subcommandTypes: [any ParsableCommand.Type] = alphabetical([
+        GeneratedCommands.ProblemEnglishWrite.self,
         GeneratedCommands.ProblemFigureWrite.self,
         GeneratedCommands.ProblemKindSet.self,
         GeneratedCommands.ProblemRemove.self,
