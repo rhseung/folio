@@ -28,7 +28,9 @@ extension CourseFile {
     public func theoremSet(of note: UUID) -> ProblemSet? { problemSets.first { $0.source == .note && $0.noteId == note } }
 
     // 노트의 정리 묶음을 지금의 정리류 블록에 맞춘다. 글, 풀이, 단원은 노트를 따라가고, 노트에 증명이 없는 정리에 Claude가 써 둔
-    // 풀이와 사용자가 고친 칸 크기는 지킨다. 블록이 하나도 없으면 묶음을 없앤다. 바뀐 것이 없으면 파일을 건드리지 않는다.
+    // 풀이와 사용자가 고친 칸 크기, 영어로 옮긴 글은 지킨다. 글이나 풀이가 바뀐 정리의 영어 글은 해시가 달라져 쓰이지 않고
+    // (`Problem.currentEnglish`), 블록을 되돌리면 다시 쓰인다. 블록이 하나도 없으면 묶음을 없앤다. 바뀐 것이 없으면 파일을
+    // 건드리지 않는다.
     public mutating func syncTheorems(_ theorems: [NoteTheorem], of note: UUID, by device: DeviceID, at date: Date) {
         guard let entry = notes.first(where: { $0.id == note }) else { return }
         let old = theoremSet(of: note)

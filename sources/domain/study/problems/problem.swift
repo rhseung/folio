@@ -27,12 +27,14 @@ public struct Problem: Codable, Sendable, Equatable, Identifiable {
     public var size: ProblemSize?
     // 증명 문제집에 들어갈지 문제풀이 문제집에 들어갈지다. 적지 않았으면 `bookletKind`가 글과 형식으로 어림한다.
     public var kind: ProblemKind?
+    // 노트의 정리에서 온 문제를 문제집에 찍는 영어 글이다. 다른 묶음의 문제에는 없다.
+    public var english: ProblemEnglish?
 
     public init(
         id: UUID = UUID(), number: String, parent: String? = nil, points: Double? = nil, page: Int? = nil, text: String = "",
         format: ProblemFormat = .written, options: [String] = [], answer: String? = nil, unitIds: [UUID] = [],
         solution: String? = nil, solutionPage: Int? = nil, lecturePages: [ProblemPage] = [], region: ProblemRegion? = nil,
-        figures: [ProblemRegion] = [], size: ProblemSize? = nil, kind: ProblemKind? = nil
+        figures: [ProblemRegion] = [], size: ProblemSize? = nil, kind: ProblemKind? = nil, english: ProblemEnglish? = nil
     ) {
         self.id = id
         self.number = number
@@ -51,6 +53,7 @@ public struct Problem: Codable, Sendable, Equatable, Identifiable {
         self.figures = figures
         self.size = size
         self.kind = kind
+        self.english = english
     }
 
     // Claude와 사람이 쓴 파일에서 오므로 빠진 칸은 빈 값으로 읽는다.
@@ -73,6 +76,7 @@ public struct Problem: Codable, Sendable, Equatable, Identifiable {
         figures = try c.decodeIfPresent([ProblemRegion].self, forKey: .figures) ?? []
         size = try c.decodeIfPresent(ProblemSize.self, forKey: .size)
         kind = try c.decodeIfPresent(ProblemKind.self, forKey: .kind)
+        english = try c.decodeIfPresent(ProblemEnglish.self, forKey: .english)
     }
 
     // 그림이 없는 문제에 빈 `figures`를 쓰지 않는다. 그림 칸이 생기기 전에 받은 모든 문제의 course.json이 바뀌지 않게 하려는 것이다.
@@ -95,11 +99,12 @@ public struct Problem: Codable, Sendable, Equatable, Identifiable {
         if !figures.isEmpty { try c.encode(figures, forKey: .figures) }
         try c.encodeIfPresent(size, forKey: .size)
         try c.encodeIfPresent(kind, forKey: .kind)
+        try c.encodeIfPresent(english, forKey: .english)
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, number, parent, points, page, text, format, options, answer, unitIds, solution, solutionPage, lecturePages, region, figures
-        case size, kind
+        case size, kind, english
     }
 
     public var layoutSize: ProblemSize { size ?? .fallback(for: format) }

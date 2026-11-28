@@ -207,6 +207,9 @@ extension CourseFile: Document {
             // 정리 묶음은 노트의 블록에서 만든 것이라 노트를 지우면 함께 지운다.
             Ref(\.noteId, to: NoteEntry.self, onDelete: .cascade)
             Check("ProblemSet.note", String(localized: .ruleProblemSetNote)) { p, _ in (p.source == .note) == (p.noteId != nil) }
+            Check("ProblemSet.english", String(localized: .ruleProblemSetEnglish)) { p, _ in
+                p.holdsEnglish || p.problems.allSatisfy { $0.english == nil }
+            }
         }
         Items(\.booklets, noun: String(localized: .modelNounBooklet), name: Booklet.name) {
             Ref(\.noteId, to: NoteEntry.self, onDelete: .cascade)
