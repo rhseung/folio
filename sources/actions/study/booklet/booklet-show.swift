@@ -6,7 +6,7 @@ import Foundation
 @Query(
     "booklet show", "정리 노트의 문제집에 넣을 수 있는 문제와 재료, 이미 만든 문제집의 채점 진행",
     discussion:
-        "목록은 그 노트 범위(노트에 이은 단원과 그 하위 단원)의 문제 가운데 그 종류의 문제다. 종류를 적지 않은 문제는 글에 증명하라는 말이 있는 서술형만 증명으로 보고, problem kind로 옮긴다. 증명 문제집의 맨 앞은 노트의 정리류 블록이고, 문제집에는 영어로 옮긴 글로 찍힌다. 아직 옮기지 않은 정리는 표시하고(--json의 needsEnglish), problem english로 옮긴 글을 넣는다. 진행은 문제집의 문제 가운데 이 문제집으로 채점받은 문제 수이고, 시험의 공부 기간이 시작한 뒤의 채점만 센다.",
+        "목록은 그 노트 범위(노트에 이은 단원과 그 하위 단원)의 문제 가운데 그 종류의 문제다. 종류를 적지 않은 문제는 글에 증명하라는 말이 있는 서술형만 증명으로 보고, problem kind로 옮긴다. 증명 문제집의 맨 앞은 노트의 정리류 블록이고, 문제집에는 영어로 옮긴 이름과 글로 찍힌다. 아직 옮기지 않은 정리는 표시하고(--json의 needsEnglish), problem english로 옮긴 글을 넣는다. 문제집에 찍는 노트의 영어 제목도 보인다(--json의 englishTitle). 없으면 booklet title로 넣는다. 목록의 노트 제목과 정리 이름은 노트에 쓴 그대로다. 진행은 문제집의 문제 가운데 이 문제집으로 채점받은 문제 수이고, 시험의 공부 기간이 시작한 뒤의 채점만 센다.",
     examples: [#"folio booklet show "EC4207/매칭 정리" proof"#, #"folio booklet show "EC4207/매칭 정리" solve --json"#],
     phrases: ["문제집 보기", "문제집에 들어갈 문제", "문제집 진행", "증명 문제 목록"], panel: true)
 public struct BookletShow {
@@ -46,6 +46,8 @@ public struct BookletShow {
 
     public struct Summary: Encodable {
         public var note: String
+        // 문제집 PDF에 노트의 제목 대신 찍는 영어 제목이다. 아직 옮기지 않았으면 없다.
+        public var englishTitle: String?
         public var kind: String
         public var sources: [Source]
         public var problems: [Row]
@@ -64,7 +66,7 @@ public struct BookletShow {
         let kept = Set(made?.problems ?? [])
         let path = { (id: UUID?) in id.flatMap { id in study.file.materials.first { $0.id == id }?.path } }
         return Summary(
-            note: entry.title, kind: kind.rawValue,
+            note: entry.title, englishTitle: entry.currentEnglishTitle, kind: kind.rawValue,
             sources: pick.sourceRows(in: drafted).map {
                 Source(source: $0.source.rawValue, sets: $0.sets, count: $0.count, isDefault: $0.source.isDefault)
             },

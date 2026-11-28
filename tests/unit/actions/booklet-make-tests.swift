@@ -17,7 +17,7 @@ struct BookletMakeTests {
     static let body = """
         # Hall의 정리
 
-        > [!theorem] Hall
+        > [!theorem] Hall의 정리 (교재 3.1.11)
         > 이분 그래프에 $X$를 모두 덮는 매칭이 있을 필요충분조건은 모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$인 것이다.
 
         > [!proof]
@@ -76,23 +76,29 @@ struct BookletMakeTests {
                 pdf: try built("%PDF \(tag)", of: f.problemsTeX), solutionsPDF: try built("%PDF \(tag) solutions", of: f.solutionsTeX)))
     }
 
+    // 노트에 쓴 정리의 이름이다. 제목이 한국어이고 출처가 붙어 있어서 문제집에는 영어 이름을 찍는다.
+    static let hall = "Theorem 1 Hall의 정리 (교재 3.1.11)"
+
     static let english = [
-        "Theorem 1 Hall": (
+        hall: (
+            "Theorem 1 Hall's Theorem",
             "A bipartite graph has a matching that covers $X$ if and only if $|N(S)| \\ge |S|$ for every $S \\subseteq X$.",
             "We argue by \\textbf{induction} on $|X|$."
         ),
-        "Corollary 1": ("Every $k$-regular bipartite graph has a perfect matching.", ""),
+        "Corollary 1": ("Corollary 1", "Every $k$-regular bipartite graph has a perfect matching.", ""),
     ]
 
-    // 노트의 정리를 묶음으로 쓰고 영어로 옮긴 글을 넣는다. 앱에서는 문제집을 만들 때 Claude가 옮긴다.
-    func translate(_ names: [String] = ["Theorem 1 Hall", "Corollary 1"]) throws {
+    // 노트의 정리를 묶음으로 쓰고 영어로 옮긴 이름과 글을 넣는다. 노트의 영어 제목도 넣는다. 앱에서는 문제집을 만들 때 Claude가
+    // 옮긴다.
+    func translate(_ names: [String] = [hall, "Corollary 1"], title: String? = "Final 02 Hall's Theorem") throws {
         try run(BookletTheorems(course: Self.course, note: note))
+        if let title { try run(BookletTitle(course: Self.course, note: note, title: title)) }
         for name in names {
-            guard let (text, solution) = Self.english[name] else { continue }
+            guard let (english, text, solution) = Self.english[name] else { continue }
             try run(
                 ProblemEnglishWrite(
                     course: Self.course, set: NoteTheorem.setID(note: note), problem: NoteTheorem.problemID(note: note, name: name),
-                    text: text, solution: solution.isEmpty ? nil : solution))
+                    name: english, text: text, solution: solution.isEmpty ? nil : solution))
         }
     }
 
@@ -109,24 +115,33 @@ struct BookletMakeTests {
         #expect(f.answersFileName == "EC4207-기말 02 Hall의 정리-Proofs-Answers.pdf")
         // 빌드 폴더 안의 이름에는 공백과 한글이 없다.
         #expect(f.problemsTeX.lastPathComponent.allSatisfy { $0.isASCII && $0 != " " })
-        // 정리가 맨 앞이고, 정리와 증명은 영어로 옮긴 글로 찍는다. 묶음 이름인 노트의 제목은 바꾸지 않는다.
+        // 정리가 맨 앞이고, 정리와 증명은 영어로 옮긴 이름과 글로 찍는다. 묶음 이름과 표지에는 노트의 영어 제목을 찍는다. 파일
+        // 이름은 PDF에 찍는 글자가 아니라서 노트의 제목 그대로다.
         let tex = f.collection.problemsTeX
-        let theorem = try #require(tex.range(of: "{기말 02 Hall의 정리}{Theorem 1 Hall}"))
+        let theorem = try #require(tex.range(of: "{Final 02 Hall's Theorem}{Theorem 1 Hall's Theorem}"))
         let assigned = try #require(tex.range(of: "{HW06}{2}"))
         #expect(theorem.lowerBound < assigned.lowerBound && !tex.contains("{HW06}{1}") && !tex.contains("{HW06}{3}"))
         #expect(tex.contains("if and only if $|N(S)| \\ge |S|$ for every $S \\subseteq X$.") && !tex.contains("필요충분조건"))
         #expect(tex.contains("Every $k$-regular bipartite graph has a perfect matching.") && !tex.contains("완전 매칭이 있다"))
-        #expect(tex.contains("기말 02 Hall의 정리 \u{2013} Proofs"))
+        #expect(tex.contains("Final 02 Hall's Theorem \u{2013} Proofs"))
+        #expect(tex.contains(#"\problemset{Final 02 Hall's Theorem}{Final 02 Hall's Theorem}{}"#))
         let answers = f.collection.solutionsTeX
         #expect(answers.contains("We argue by \\textbf{induction} on $|X|$.") && !answers.contains("귀납법"))
-        #expect(f.collection.problemCount == 3 && f.untranslated.isEmpty)
+        #expect(answers.contains("{Final 02 Hall's Theorem}{Theorem 1 Hall's Theorem}"))
+        // 노트의 제목, 노트에 쓴 정리의 이름, 과목의 한국어 이름은 어디에도 찍지 않는다. 영어 이름이 없는 과목은 코드만 찍는다.
+        for printed in [tex, answers] {
+            #expect(!printed.contains("Hall의 정리") && !printed.contains("교재") && !printed.contains("그래프 이론"))
+            #expect(printed.contains(#"{\LARGE\bfseries EC4207}"#) && printed.contains(#"EC4207 \,--\, "#))
+        }
+        #expect(f.collection.problemCount == 3 && f.untranslated.isEmpty && f.untitled.isEmpty)
 
         let ctx = try make(.proof, "proofs")
         let after = try file()
         let booklet = try #require(after.booklet(note: note, kind: .proof))
         #expect(ctx.made == booklet.id && booklet.id == Booklet.id(note: note, kind: .proof))
         let set = try #require(after.theoremSet(of: note))
-        #expect(set.problems.map(\.number) == ["Theorem 1 Hall", "Corollary 1"])
+        // 묶음과 문제의 이름은 노트에 쓴 그대로다. 앱과 목록은 이 이름을 보인다.
+        #expect(set.title == "기말 02 Hall의 정리" && set.problems.map(\.number) == [Self.hall, "Corollary 1"])
         // 문제의 글과 풀이는 노트의 블록을 LaTeX 본문으로 옮긴 것 그대로이고, 영어 글은 그 옆에 있다.
         #expect(set.problems[0].text.contains("모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$인 것이다."))
         #expect(set.problems[0].solution == "$|X|$에 대한 \\textbf{귀납법}으로 보인다.")
@@ -192,21 +207,21 @@ struct BookletMakeTests {
         let hw = try #require(try file().problemSets.first { $0.id == homework })
         // dry-run도 같은 이유로 거절하고 어느 정리인지 알린다. 아무것도 쓰지 않는다.
         let dry = try #require(refusal { try run(BookletMake(course: Self.course, note: note, kind: .proof), dryRun: true) })
-        #expect(dry.contains("정리 2개") && dry.contains("Theorem 1 Hall, Corollary 1") && dry.contains("problem english"))
+        #expect(dry.contains("정리 2개") && dry.contains("\(Self.hall), Corollary 1") && dry.contains("problem english"))
         #expect(refusal { try make(.proof, "korean") } == dry)
         // 앱과 명령이 PDF를 미리 빌드할 때도 같다.
-        #expect(try files(.proof).untranslated.map(\.number) == ["Theorem 1 Hall", "Corollary 1"])
+        #expect(try files(.proof).untranslated.map(\.number) == [Self.hall, "Corollary 1"])
         #expect(refusal { _ = try files(.proof).build(at: now, calendar: .current) } == dry)
         var after = try file()
         #expect(after.booklets.isEmpty && after.theoremSet(of: note) == nil)
         #expect(after.materials.allSatisfy { !$0.path.hasSuffix("Proofs.pdf") })
 
         // 하나만 옮기면 남은 정리만 알린다.
-        try translate(["Theorem 1 Hall"])
+        try translate([Self.hall])
         let one = try #require(refusal { try make(.proof, "korean") })
         #expect(one.contains("정리 1개") && one.contains("Corollary 1") && !one.contains("Theorem 1 Hall"))
         // 그 정리를 빼면 만들 수 있다.
-        let theorem = NoteTheorem.problemID(note: note, name: "Theorem 1 Hall")
+        let theorem = NoteTheorem.problemID(note: note, name: Self.hall)
         try make(.proof, "without", problems: [theorem, hw.problems[1].id])
         #expect(try file().booklet(note: note, kind: .proof)?.problems == [theorem, hw.problems[1].id])
         #expect(try store.readText("Study/EC4207-기말 02 Hall의 정리-Proofs.pdf") == "%PDF without")
@@ -220,7 +235,7 @@ struct BookletMakeTests {
         let edited = Self.body.replacingOccurrences(of: "귀납법", with: "강한 귀납법")
         try run(NoteWrite(course: Self.course, note: "Notes/기말 02 Hall의 정리.md", text: edited))
         let again = try #require(refusal { try make(.proof, "edited") })
-        #expect(again.contains("정리 1개") && again.contains("Theorem 1 Hall"))
+        #expect(again.contains("정리 1개") && again.contains(Self.hall))
         #expect(try store.readText("Study/EC4207-기말 02 Hall의 정리-Proofs.pdf") == "%PDF all")
         try translate()
         try make(.proof, "again")
@@ -232,53 +247,128 @@ struct BookletMakeTests {
     @Test func englishIsWrittenForTheNotesTheoremsOnly() throws {
         try run(BookletTheorems(course: Self.course, note: note))
         let set = NoteTheorem.setID(note: note)
-        let theorem = NoteTheorem.problemID(note: note, name: "Theorem 1 Hall")
+        let theorem = NoteTheorem.problemID(note: note, name: Self.hall)
         let corollary = NoteTheorem.problemID(note: note, name: "Corollary 1")
-        // 풀이가 있는 정리는 풀이도 옮겨야 하고, 빈 글은 받지 않는다.
-        #expect(throws: ActionError.self) {
-            try run(ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, text: "Statement."))
+        let name = "Theorem 1 Hall's Theorem"
+        let hall = { (text: String, solution: String?, source: String?) in
+            ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, name: name, text: text, solution: solution, source: source)
         }
-        #expect(throws: ActionError.self) {
-            try run(ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, text: " ", solution: "Proof."))
+        // 풀이가 있는 정리는 풀이도 옮겨야 하고, 빈 글은 받지 않는다.
+        #expect(throws: ActionError.self) { try run(hall("Statement.", nil, nil)) }
+        #expect(throws: ActionError.self) { try run(hall(" ", "Proof.", nil)) }
+        // 이름도 옮겨야 한다. 빈 이름과 한글이 남은 이름은 받지 않고 무엇이 틀렸는지 알린다.
+        for bad in ["", "Theorem 1 Hall의 정리"] {
+            let reason = refusal {
+                try run(
+                    ProblemEnglishWrite(
+                        course: Self.course, set: set, problem: theorem, name: bad, text: "Statement.", solution: "Proof."))
+            }
+            #expect(reason?.contains("--name") == true)
         }
         // 과제에서 뽑은 문제에는 영어 글을 두지 않는다. 그 문제의 글이 이미 문제집에 찍는 글이다.
         let hw = try #require(try file().problemSets.first { $0.id == homework })
         #expect(throws: ActionError.self) {
-            try run(ProblemEnglishWrite(course: Self.course, set: homework, problem: hw.problems[0].id, text: "Find it."))
+            try run(ProblemEnglishWrite(course: Self.course, set: homework, problem: hw.problems[0].id, name: "1", text: "Find it."))
         }
         #expect(try file().problemSets.flatMap(\.problems).allSatisfy { $0.english == nil })
 
-        let ctx = try run(ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, text: "Statement.", solution: "Proof."))
+        let ctx = try run(hall("Statement.", "Proof.", nil))
         #expect(!ctx.changes.isEmpty)
         // 풀이가 없는 정리에 준 풀이는 적지 않는다.
-        try run(ProblemEnglishWrite(course: Self.course, set: set, problem: corollary, text: "Corollary.", solution: "Not in the note."))
+        try run(
+            ProblemEnglishWrite(
+                course: Self.course, set: set, problem: corollary, name: "Corollary 1", text: "Corollary.", solution: "Not in the note."))
         let written = try #require(try file().theoremSet(of: note))
         #expect(
-            written.problems[0].english == ProblemEnglish(text: "Statement.", solution: "Proof.", source: written.problems[0].englishSource)
+            written.problems[0].english
+                == ProblemEnglish(name: name, text: "Statement.", solution: "Proof.", source: written.problems[0].englishSource)
         )
         #expect(written.problems[1].english?.solution == nil && written.problems.allSatisfy { $0.currentEnglish != nil })
+        // 문제의 이름은 노트에 쓴 그대로이고, 영어 이름은 찍을 때만 쓴다.
+        #expect(written.problems[0].number == Self.hall && written.printed(written.problems[0]).number == name)
         // 같은 글을 다시 쓰면 묶음이 바뀌지 않는다.
-        try run(ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, text: "Statement.", solution: "Proof."))
+        try run(hall("Statement.", "Proof.", nil))
         #expect(try file().theoremSet(of: note) == written)
         // 옮기는 동안 블록이 바뀌었으면 옮긴 글은 예전 블록의 것으로 남아 쓰이지 않는다.
-        try run(ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, text: "Old.", solution: "Old proof.", source: "stale"))
+        try run(hall("Old.", "Old proof.", "stale"))
         #expect(try file().theoremSet(of: note)?.problems[0].currentEnglish == nil)
 
         // 과목의 연습 문제집도 옮기지 않은 정리를 찍지 않는다.
         let collect = refusal { try run(ProblemCollectionBuild(course: Self.course, sets: [set]), dryRun: true) }
-        #expect(collect?.contains("Theorem 1 Hall") == true)
-        try run(ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, text: "Statement.", solution: "Proof."))
+        #expect(collect?.contains(Self.hall) == true)
+        try run(hall("Statement.", "Proof.", nil))
+        // 정리를 모두 옮겨도 그 노트의 영어 제목이 없으면 만들지 않는다. 묶음의 이름인 노트의 제목이 절 제목과 칸 머리에 찍힌다.
+        let untitled = refusal { try run(ProblemCollectionBuild(course: Self.course, sets: [set]), dryRun: true) }
+        #expect(untitled?.contains("기말 02 Hall의 정리") == true && untitled?.contains("booklet title") == true)
+        try run(BookletTitle(course: Self.course, note: note, title: "Final 02 Hall's Theorem"))
         #expect(try run(ProblemCollectionBuild(course: Self.course, sets: [set]), dryRun: true).changes.count == 2)
 
         // 노트를 고친 뒤에 바로 써도 묶음을 지금의 블록에 맞추고 그 블록을 옮긴 글로 적는다. 그러지 않으면 예전 블록의 해시가
         // 적혀, 문제집을 만들며 묶음을 맞춘 뒤에는 방금 쓴 글이 쓰이지 않는다.
         let edited = Self.body.replacingOccurrences(of: "귀납법", with: "강한 귀납법")
         try run(NoteWrite(course: Self.course, note: "Notes/기말 02 Hall의 정리.md", text: edited))
-        try run(ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, text: "Statement.", solution: "Strong proof."))
+        try run(hall("Statement.", "Strong proof.", nil))
         let synced = try #require(try file().theoremSet(of: note))
         #expect(synced.problems[0].solution?.contains("강한 귀납법") == true)
         #expect(synced.problems[0].currentEnglish?.solution == "Strong proof." && synced.problems[1].currentEnglish != nil)
         #expect(try files(.proof).untranslated.isEmpty)
+    }
+
+    // 노트의 제목도 문제집에 찍히므로 영어 제목이 있어야 한다. 정리가 든 문제집은 영어 제목이 없으면 만들지 않고, 정리가 없는
+    // 문제집은 제목을 빼고 만든다.
+    @Test func theNotesTitleIsPrintedInEnglishOrLeftOut() throws {
+        // 문제풀이 문제집에는 노트의 정리가 없다. 영어 제목이 없어도 만들고, 표지에는 종류만 찍는다.
+        var solve = try files(.solve)
+        #expect(solve.untitled.isEmpty && solve.collection.label == "Problems")
+        #expect(!solve.collection.problemsTeX.contains("Hall의") && !solve.collection.solutionsTeX.contains("Hall의"))
+        try make(.solve, "untitled")
+        #expect(try file().booklet(note: note, kind: .solve) != nil)
+
+        // 증명 문제집은 정리를 모두 옮겨도 노트의 영어 제목이 없으면 dry-run에서도 만들지 않고, 넣는 명령을 알린다.
+        try translate(title: nil)
+        #expect(try files(.proof).untranslated.isEmpty && files(.proof).untitled.map(\.title) == ["기말 02 Hall의 정리"])
+        let dry = try #require(refusal { try run(BookletMake(course: Self.course, note: note, kind: .proof), dryRun: true) })
+        #expect(dry.contains("기말 02 Hall의 정리") && dry.contains("booklet title"))
+        #expect(refusal { try make(.proof, "korean") } == dry)
+        #expect(refusal { _ = try files(.proof).build(at: now, calendar: .current) } == dry)
+        #expect(try file().booklet(note: note, kind: .proof) == nil)
+        // 정리를 빼면 영어 제목 없이 만든다.
+        let hw = try #require(try file().problemSets.first { $0.id == homework })
+        try make(.proof, "without", problems: [hw.problems[1].id])
+        #expect(try file().booklet(note: note, kind: .proof)?.problems == [hw.problems[1].id])
+
+        // 빈 제목과 한글이 남은 제목은 받지 않는다.
+        #expect(throws: ActionError.self) { try run(BookletTitle(course: Self.course, note: note, title: " ")) }
+        #expect(throws: ActionError.self) { try run(BookletTitle(course: Self.course, note: note, title: "Final 02 Hall의 정리")) }
+        #expect(try file().notes.first { $0.id == note }?.englishTitle == nil)
+
+        let ctx = try run(BookletTitle(course: Self.course, note: note, title: "Final 02 Hall's Theorem"))
+        #expect(!ctx.changes.isEmpty)
+        let titled = try #require(try file().notes.first { $0.id == note })
+        #expect(titled.englishTitle == NoteEnglishTitle(title: "Final 02 Hall's Theorem", source: "기말 02 Hall의 정리"))
+        // 같은 제목을 다시 쓰면 노트가 바뀌지 않는다. 노트의 파일 이름과 제목은 그대로다.
+        try run(BookletTitle(course: Self.course, note: note, title: "Final 02 Hall's Theorem"))
+        #expect(try file().notes.first { $0.id == note } == titled && titled.title == "기말 02 Hall의 정리")
+        try make(.proof, "titled")
+        #expect(try file().booklet(note: note, kind: .proof)?.problems.count == 3)
+        // 두 문제집이 같은 영어 제목을 읽는다.
+        solve = try files(.solve)
+        #expect(solve.collection.label == "Final 02 Hall's Theorem \u{2013} Problems")
+        #expect(try files(.proof).collection.label == "Final 02 Hall's Theorem \u{2013} Proofs")
+        #expect(solve.problemsPath == "Study/EC4207-기말 02 Hall의 정리-Problems.pdf")
+
+        // 옮기는 사이 노트의 이름이 바뀌었으면 옮긴 제목은 예전 이름의 것으로 남아 쓰이지 않는다.
+        try run(BookletTitle(course: Self.course, note: note, title: "Final 02 Matchings", source: "기말 02 매칭"))
+        #expect(try files(.proof).untitled.count == 1 && files(.solve).collection.label == "Problems")
+    }
+
+    // 과목에 영어 이름이 있으면 과목 코드에 붙여 찍는다.
+    @Test func theCourseIsPrintedByItsEnglishNameOrItsCodeAlone() throws {
+        #expect(try files(.solve).collection.course == "EC4207")
+        try ActionContext(gist: gist, device: device, now: now).edit(Self.course) { $0.course.titleEn = "Graph Theory" }
+        let named = try files(.solve).collection
+        #expect(named.course == "EC4207 Graph Theory" && named.problemsTeX.contains(#"{\LARGE\bfseries EC4207 Graph Theory}"#))
+        #expect(!named.problemsTeX.contains("그래프 이론"))
     }
 
     @Test func aNoteThatIsNotASummaryNoteHasNoBooklet() throws {
@@ -291,8 +381,11 @@ struct BookletMakeTests {
         let ctx = try run(BookletTheorems(course: Self.course, note: note))
         #expect(ctx.made == NoteTheorem.setID(note: note))
         let before = try #require(try file().theoremSet(of: note))
-        #expect(before.problems.map(\.number) == ["Theorem 1 Hall", "Corollary 1"])
-        try run(NoteWrite(course: Self.course, note: "Notes/기말 02 Hall의 정리.md", text: "# Hall의 정리\n\n> [!theorem] Hall\n> 고친 정리\n"))
+        #expect(before.problems.map(\.number) == [Self.hall, "Corollary 1"])
+        try run(
+            NoteWrite(
+                course: Self.course, note: "Notes/기말 02 Hall의 정리.md",
+                text: "# Hall의 정리\n\n> [!theorem] Hall의 정리 (교재 3.1.11)\n> 고친 정리\n"))
         try run(BookletTheorems(course: Self.course, note: note))
         let after = try #require(try file().theoremSet(of: note))
         #expect(after.problems.map(\.text) == ["고친 정리"] && after.problems[0].id == before.problems[0].id)
@@ -310,7 +403,8 @@ struct BookletMakeTests {
         #expect(throws: (any Error).self) {
             try run(
                 ProblemEnglishWrite(
-                    course: Self.course, set: before.id, problem: before.problems[0].id, text: "Statement.", solution: "Proof."))
+                    course: Self.course, set: before.id, problem: before.problems[0].id, name: "Theorem 1 Hall's Theorem",
+                    text: "Statement.", solution: "Proof."))
         }
         #expect(try file().theoremSet(of: note) == before)
         // 읽기만 하는 목록은 지금의 묶음을 그대로 보인다.
@@ -351,16 +445,19 @@ struct BookletMakeTests {
                 ReadContext(ActionContext(gist: gist, device: device, now: now)))
         }
         let before = try read()
-        #expect(before.note == "기말 02 Hall의 정리" && before.booklet == nil)
-        #expect(before.problems.map(\.number) == ["Theorem 1 Hall", "Corollary 1", "2"] && before.problems.allSatisfy(\.isDefault))
+        #expect(before.note == "기말 02 Hall의 정리" && before.englishTitle == nil && before.booklet == nil)
+        // 목록의 노트 제목과 정리 이름은 노트에 쓴 그대로다.
+        #expect(before.problems.map(\.number) == [Self.hall, "Corollary 1", "2"] && before.problems.allSatisfy(\.isDefault))
         #expect(before.sources.map(\.source) == ["assignment", "past_exam", "lecture"] && before.sources.map(\.count) == [1, 0, 2])
         // 영어로 옮길 정리를 표시한다. 과제의 문제는 뽑을 때 영어로 썼다.
         #expect(before.problems.map(\.needsEnglish) == [true, true, false])
         // 보기는 아무것도 쓰지 않는다.
         #expect(try file().theoremSet(of: note) == nil)
 
-        try translate(["Theorem 1 Hall"])
+        try translate([Self.hall])
         #expect(try read().problems.map(\.needsEnglish) == [false, true, false])
+        #expect(try read().englishTitle == "Final 02 Hall's Theorem" && read().note == "기말 02 Hall의 정리")
+        #expect(try read().problems.map(\.number) == [Self.hall, "Corollary 1", "2"])
         try make(.proof, "proofs", problems: [before.problems[0].id, before.problems[2].id])
         let booklet = try #require(try file().booklet(note: note, kind: .proof))
         try run(

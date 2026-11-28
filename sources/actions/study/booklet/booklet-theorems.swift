@@ -6,7 +6,7 @@ import Foundation
 @Action(
     "booklet theorems", "정리 노트의 정리류 블록을 증명 문제 묶음으로 맞추기",
     discussion:
-        "노트의 정리, 명제, 따름정리, 보조정리 블록이 문제이고 바로 뒤의 증명 블록이 그 풀이다. 묶음은 노트마다 하나이고 노트를 고친 뒤 다시 부르면 블록을 따라간다. booklet make가 증명 문제집을 만들 때 함께 맞추므로, 문제집을 만들기 전에 정리 문제의 풀이나 영어 글(problem english)을 넣거나 그림을 그릴 때만 따로 부른다.",
+        "노트의 정리, 명제, 따름정리, 보조정리 블록이 문제이고 바로 뒤의 증명 블록이 그 풀이다. 묶음은 노트마다 하나이고 노트를 고친 뒤 다시 부르면 블록을 따라간다. booklet make가 증명 문제집을 만들 때 함께 맞추므로, 문제집을 만들기 전에 정리 문제의 풀이나 영어 글(problem english)을 넣거나 그림을 그릴 때만 따로 부른다. 묶음의 이름은 노트의 제목이고, 문제집에는 노트의 영어 제목(booklet title)으로 찍힌다.",
     done: "노트 '{note}'의 정리를 증명 문제로 맞췄습니다",
     examples: [#"folio booklet theorems "EC4207/매칭 정리""#], phrases: ["정리를 문제로", "증명 문제 만들기", "정리 블록 문제"], panel: true)
 public struct BookletTheorems {

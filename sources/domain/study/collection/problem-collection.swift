@@ -35,12 +35,13 @@ public struct ProblemCollection: Sendable, Equatable {
         }
     }
 
-    // 표지와 머리말에 쓰는 과목 이름이다("EC4207 Graph Theory").
+    // 표지와 머리말에 쓰는 과목 이름이다("EC4207 Graph Theory", `courseName`).
     public var course: String
     public var term: String?
     // 표지의 이름이다. 비어 있으면 표지에서 뺀다.
     public var author: String?
-    // 정리 노트의 문제집이면 표지에 그 노트와 종류를 적는다("기말 02 Hall의 정리 – Proofs"). 과목의 연습 문제집에는 없다.
+    // 정리 노트의 문제집이면 표지에 그 노트와 종류를 적는다("Final 02 Hall's Theorem – Proofs", `label`). 과목의 연습 문제집에는
+    // 없다.
     public var label: String?
     public var sections: [Section]
     public var art: [UUID: Art]
@@ -60,10 +61,26 @@ public struct ProblemCollection: Sendable, Equatable {
         sections.reduce(0) { n, s in n + s.items.count { if case .problem = $0 { true } else { false } } }
     }
 
+    // 문제집에 찍는 과목 이름이다. 과목 코드에 영어 이름을 붙이고, 영어 이름이 없는 과목은 코드만 찍는다. 문제집에 찍는 글자는
+    // 모두 영어라서(#577) 한국어 과목 이름은 찍지 않는다.
+    public static func courseName(code: String, english: String) -> String {
+        let english = english.trimmingCharacters(in: .whitespacesAndNewlines)
+        return english.isEmpty ? code : "\(code) \(english)"
+    }
+
+    // 정리 노트의 문제집 표지에 적는 줄이다. 노트의 영어 제목과 종류의 낱말("Proofs", "Problems")이고, 영어 제목이 없으면 낱말만
+    // 적는다. 노트의 한국어 제목은 찍지 않는다.
+    public static func label(note english: String?, word: String) -> String {
+        english.map { "\($0) \u{2013} \(word)" } ?? word
+    }
+
     // 묶음마다 고른 문제를 문제지의 차례(`ProblemTree`)로 두고, 지문은 고른 소문제가 있을 때만 그 앞에 한 번 둔다. 묶음의 차례는
     // `sets`의 차례다. 고른 문제가 없는 묶음은 뺀다. `sheets`는 묶음 ID마다 빌드 폴더에 둔 문제지 PDF의 이름이다. 노트의 정리는
-    // 옮긴 영어 글로 둔다(`ProblemSet.printed`).
-    public static func sections(sets: [ProblemSet], picked: Set<UUID>, sheets: [UUID: String] = [:]) -> [Section] {
+    // 옮긴 영어 이름과 글로 두고(`ProblemSet.printed`), 그 묶음의 이름은 `notes`에서 찾은 노트의 영어 제목이다
+    // (`ProblemSet.printedTitle`). 영어 제목이 없는 노트의 묶음은 이름을 비워, 노트의 한국어 제목이 찍히지 않게 한다.
+    public static func sections(
+        sets: [ProblemSet], picked: Set<UUID>, sheets: [UUID: String] = [:], notes: [NoteEntry] = []
+    ) -> [Section] {
         sets.compactMap { set in
             func walk(_ nodes: [ProblemTree.Node]) -> [Item] {
                 nodes.flatMap { node -> [Item] in
@@ -75,7 +92,7 @@ public struct ProblemCollection: Sendable, Equatable {
                 }
             }
             let items = walk(ProblemTree(set).roots)
-            return items.isEmpty ? nil : Section(title: set.title, sheet: sheets[set.id], items: items)
+            return items.isEmpty ? nil : Section(title: set.printedTitle(notes: notes) ?? "", sheet: sheets[set.id], items: items)
         }
     }
 
@@ -100,7 +117,7 @@ public struct ProblemCollection: Sendable, Equatable {
                     case .stem(let g):
                         "\\stem{\(Self.escaped(section.title))}{\(Self.stemName(g))}{%\n\(body(g.text, g.figures, sheet: section.sheet, art: art[g.id]))}"
                     case .problem(let p):
-                        "\\prob[\(p.layoutSize.rawValue)]{\(Self.escaped(section.title))}{\(Self.escaped(p.number))}{\(Self.tag(p))}{%\n"
+                        "\\prob[\(p.layoutSize.rawValue)]{\(Self.escaped(section.title))}{\(Self.heading(p.number))}{\(Self.tag(p))}{%\n"
                             + statement(p, sheet: section.sheet) + "}"
                     }
                 }
@@ -117,7 +134,7 @@ public struct ProblemCollection: Sendable, Equatable {
                     case .stem(let g):
                         "\\solstem{\(Self.escaped(section.title))}{\(Self.stemName(g))}{%\n\(body(g.text, g.figures, sheet: section.sheet, art: art[g.id]))}"
                     case .problem(let p):
-                        "\\sol{\(Self.escaped(section.title))}{\(Self.escaped(p.number))}{\(Self.tag(p))}{%\n"
+                        "\\sol{\(Self.escaped(section.title))}{\(Self.heading(p.number))}{\(Self.tag(p))}{%\n"
                             + statement(p, sheet: section.sheet) + "}{%\n" + Self.solution(p, figure: art[p.id]?.solution) + "}"
                     }
                 }
@@ -139,6 +156,40 @@ public struct ProblemCollection: Sendable, Equatable {
 
     // 문제의 글은 이미 LaTeX 본문이라 그대로 넣는다(#575). 사람이 적은 이름만 글자로 바꾼다.
     static func escaped(_ text: String) -> String { NoteTemplate.texEscaped(text) }
+
+    // 칸 머리의 번호 자리다. 정리의 이름에는 수식이 있어서("Proposition 2 A Stalled $S$ Violates Hall's Condition") `$…$` 안은
+    // 그대로 두고 밖의 글자만 바꾼다. `$`의 짝이 맞지 않거나 수식을 그대로 넣을 수 없으면(`holdsAsMath`) 수식이 아니라 글자로
+    // 보고 모두 바꾼다. 그대로 넣으면 이름이 매크로의 인자를 깨뜨려 문제집 전체가 컴파일되지 않는다.
+    static func heading(_ text: String) -> String {
+        let parts = text.split(separator: "$", omittingEmptySubsequences: false).map(String.init)
+        let math = parts.enumerated().filter { $0.offset % 2 == 1 }.map(\.element)
+        guard parts.count % 2 == 1, math.allSatisfy(holdsAsMath) else { return escaped(text) }
+        return parts.enumerated().map { i, part in i % 2 == 0 ? escaped(part) : "$\(part)$" }.joined()
+    }
+
+    // 매크로의 인자 안에 수식으로 그대로 넣어도 되는 글이다. 중괄호는 수만 같아서는 안 되고 연 뒤에 닫아야 한다(`}x{`는 인자를
+    // 끝낸다). `%`는 줄의 나머지를 주석으로 만들어 인자를 닫는 중괄호를 지우고, `#`과 `&`는 인자 안에서 오류다. `\`로 끝나면 닫는
+    // `$`가 글자가 된다.
+    private static func holdsAsMath(_ text: String) -> Bool {
+        var depth = 0
+        var escaping = false
+        for c in text {
+            if escaping {
+                escaping = false
+                continue
+            }
+            switch c {
+            case "\\": escaping = true
+            case "{": depth += 1
+            case "}":
+                depth -= 1
+                if depth < 0 { return false }
+            case "%", "#", "&": return false
+            default: break
+            }
+        }
+        return depth == 0 && !escaping
+    }
 
     // 제목이 없는 지문은 문제 번호처럼 부른다("Problem 2"). 지문의 번호는 소문제들이 상위로 가리키는 문제 번호이기 때문이다.
     static func stemName(_ g: ProblemGroup) -> String {

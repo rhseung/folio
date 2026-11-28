@@ -65,10 +65,15 @@ folio problem solve "EC4207/Exercise 1" 3a wrong --reason concept --dry-run
 # 사용자가 손으로 푼 PDF를 채점하면 문제마다 `folio problem solve <과목>/<묶음> <번호> <판정> --mode handwriting --booklet <노트>`로
 # 남긴다. --booklet을 줘야 계획의 증명과 문제풀이 단계가 채점받은 만큼 찬다
 folio booklet show "EC4207/매칭 정리" solve
-# 문제집의 문제와 풀이는 영어로 찍는다. 노트의 정리와 증명은 영어로 옮긴 글이 있어야 하고, 없는 정리가 들어 있으면
+# 문제집 PDF에 찍는 글자는 모두 영어다. 노트의 정리와 증명은 영어로 옮긴 글이 있어야 하고, 없는 정리가 들어 있으면
 # `folio booklet make`가 만들지 않고 그 정리를 알린다(`booklet show`도 표시한다). `folio booklet theorems <과목>/<노트>`로
-# 정리를 묶음으로 쓴 뒤, 정리마다 뜻과 수식을 그대로 두고 옮겨 `folio problem english <과목>/<노트> "<정리 이름>" --text
-# <진술 파일> --solution <증명 파일>`로 넣는다. 노트에 없는 내용을 더하지 않는다. 노트에서 블록을 고치면 그 정리만 다시 옮긴다
+# 정리를 묶음으로 쓴 뒤, 정리마다 뜻과 수식을 그대로 두고 옮겨 `folio problem english <과목>/<노트> "<정리 이름>" --name
+# "<영어 이름>" --text <진술 파일> --solution <증명 파일>`로 넣는다. 노트에 없는 내용을 더하지 않는다. 노트에서 블록을 고치면
+# 그 정리만 다시 옮긴다. 영어 이름은 칸 머리에 찍는 이름이다. 블록의 종류와 번호(Theorem 4.1), 인명, 수식은 그대로 두고
+# 제목만 옮기며, 출처 표기(교재 번호, 슬라이드 쪽, "(보충)")와 링크는 뺀다. 인명은 음역하지 않고 원어로 쓴다(Hall, Tutte)
+# 노트의 제목도 영어 제목으로 찍는다. 정리가 든 문제집은 그 노트의 영어 제목이 없으면 만들지 않고, 정리가 없는 문제집은
+# 표지에 제목을 빼고 만든다. 노트의 이름을 바꾸면 다시 넣는다. 앱과 목록의 노트 제목과 정리 이름은 바뀌지 않는다
+folio booklet title "EC4207/매칭 정리" "Final 01 Matchings" --dry-run
 # 개념 카드는 앞뒤(flip)와 참거짓(true_false) 둘이고 `folio card add <과목> --file <카드 JSON>`으로 넣는다. --note로 정리 노트에
 # 잇고 카드마다 noteSection에 그 노트의 절 제목을 적는다. 참거짓 카드는 front가 문장, answer가 답, back이 이유 한 줄이다
 folio card list EC4207 --note "매칭 정리" --dry-run

@@ -14,16 +14,20 @@ public struct ProblemCollectionFiles: Sendable {
     public let folder: URL
     // 고른 문제 가운데 영어로 옮기지 않은 노트의 정리다. 하나라도 있으면 빌드하지 않고 Study에 두지도 않는다.
     public let untranslated: [ProblemEnglish.Job]
+    // 고른 정리가 든 노트 가운데 영어 제목이 없는 노트다. 제목이 절 제목과 칸 머리에 찍히므로 하나라도 있으면 만들지 않는다.
+    public let untitled: [NoteEnglishTitle.Job]
     let code: String
     let edition: Edition?
+    // 정리 노트의 문제집이면 그 노트의 제목이다. 파일 이름에만 쓰고 PDF에는 찍지 않는다.
+    let noteTitle: String
 
-    // 정리 노트의 문제집이다. 과목에 하나뿐인 연습 문제집(`Practice`)과 달리 노트와 종류마다 따로 있어서, 파일 이름과 표지에 노트와
-    // 종류를 쓴다.
+    // 정리 노트의 문제집이다. 과목에 하나뿐인 연습 문제집(`Practice`)과 달리 노트와 종류마다 따로 있어서, 파일 이름에 노트의 제목과
+    // 종류를, 표지에 노트의 영어 제목과 종류를 쓴다.
     public struct Edition: Sendable, Equatable {
-        public var note: String
+        public var note: UUID
         public var kind: ProblemKind
 
-        public init(note: String, kind: ProblemKind) {
+        public init(note: UUID, kind: ProblemKind) {
             self.note = note
             self.kind = kind
         }
@@ -40,12 +44,12 @@ public struct ProblemCollectionFiles: Sendable {
         store: CourseStore, file: CourseFile, semester: Semester?, author: String, problems: [UUID] = [], sets: [UUID] = [],
         art: [UUID: Art] = [:], edition: Edition? = nil
     ) {
-        // 과목 폴더 이름은 `<대표 과목코드> <과목명>`이다. 영어 이름이 있으면 표지에 그것을 쓴다.
+        // 과목 폴더 이름은 `<대표 과목코드> <과목명>`이다.
         let name = store.url.lastPathComponent
         code = name.split(separator: " ").first.map(String.init) ?? name
         self.edition = edition
-        let english = file.course.titleEn.trimmingCharacters(in: .whitespaces)
-        let title = english.isEmpty ? file.course.title : english
+        let entry = edition.flatMap { e in file.notes.first { $0.id == e.note } }
+        noteTitle = entry?.title ?? ""
         var chosen = file.problemSets.filter { sets.isEmpty || sets.contains($0.id) }
         let picked = problems.isEmpty ? Set(chosen.flatMap(\.problems).map(\.id)) : Set(problems)
         // 노트의 문제집은 고른 차례가 재료의 차례다(`BookletPick`). 묶음을 그 차례로 찍는다. 연습 문제집은 묶음이 과목에 들어온 차례다.
@@ -88,12 +92,13 @@ public struct ProblemCollectionFiles: Sendable {
         }
         self.figures = figures
         untranslated = ProblemEnglish.jobs(sets: chosen, picked: picked)
+        untitled = NoteEnglishTitle.jobs(notes: file.notes, sets: chosen, picked: picked).filter(\.required)
         collection = ProblemCollection(
-            course: "\(code) \(title)",
+            course: ProblemCollection.courseName(code: code, english: file.course.titleEn),
             term: semester.flatMap { ProblemCollection.term(year: $0.year, $0.term) },
             author: author.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : author,
-            label: edition.map { "\($0.note) \u{2013} \($0.word)" },
-            sections: ProblemCollection.sections(sets: chosen, picked: picked, sheets: names), art: arts)
+            label: edition.map { ProblemCollection.label(note: entry?.currentEnglishTitle, word: $0.word) },
+            sections: ProblemCollection.sections(sets: chosen, picked: picked, sheets: names, notes: file.notes), art: arts)
         folder = TexOutput.folder(for: store.url.appending(path: CourseFolder.study.rawValue))
     }
 
@@ -109,14 +114,15 @@ public struct ProblemCollectionFiles: Sendable {
         }
     }
 
-    // Study에 두는 이름이다. 노트의 문제집은 "EC4207-기말 02 Hall의 정리-Proofs"처럼 노트와 종류를 쓴다.
-    var problemsName: String { edition.map { "\(code)-\($0.note)-\($0.word)" } ?? "\(code)-Practice-Problems" }  // strings: data, 파일 이름
+    // Study에 두는 이름이다. 노트의 문제집은 "EC4207-기말 02 Hall의 정리-Proofs"처럼 노트와 종류를 쓴다. 파일 이름은 PDF에 찍는
+    // 글자가 아니라서 노트의 제목 그대로다.
+    var problemsName: String { edition.map { "\(code)-\(noteTitle)-\($0.word)" } ?? "\(code)-Practice-Problems" }  // strings: data, 파일 이름
     var solutionsName: String {
-        edition.map { "\(code)-\($0.note)-\($0.word)-Solutions" } ?? "\(code)-Practice-Solutions"  // strings: data, 파일 이름
+        edition.map { "\(code)-\(noteTitle)-\($0.word)-Solutions" } ?? "\(code)-Practice-Solutions"  // strings: data, 파일 이름
     }
     // 손으로 푼 문제집을 Study에 들여올 때의 이름이다. 같은 이름이 있으면 들여오기가 " 2"를 붙인다.
     public var answersFileName: String {
-        edition.map { "\(code)-\($0.note)-\($0.word)-Answers.pdf" } ?? "\(code)-Practice-Answers.pdf"  // strings: data, 파일 이름
+        edition.map { "\(code)-\(noteTitle)-\($0.word)-Answers.pdf" } ?? "\(code)-Practice-Answers.pdf"  // strings: data, 파일 이름
     }
 
     public var problemsPath: String { "\(CourseFolder.study.rawValue)/\(problemsName).pdf" }
@@ -124,18 +130,23 @@ public struct ProblemCollectionFiles: Sendable {
 
     // 빌드 폴더 안의 이름이다. 노트 이름에는 공백과 한글이 있어서 TeX의 작업 이름으로 쓰지 않고, 이름의 해시로 노트를 가른다.
     private var buildName: String? {
-        edition.map { "\(code)-Booklet-\($0.word)-\(ContentHash.of($0.note).prefix(8))" }  // strings: data, 빌드 폴더 안의 파일 이름
+        edition.map { "\(code)-Booklet-\($0.word)-\(ContentHash.of(noteTitle).prefix(8))" }  // strings: data, 빌드 폴더 안의 파일 이름
     }
 
     public var problemsTeX: URL { folder.appending(path: (buildName ?? problemsName) + ".tex") }
     public var solutionsTeX: URL { folder.appending(path: (buildName.map { $0 + "-Solutions" } ?? solutionsName) + ".tex") }
 
     // 영어 글이 없는 정리는 노트의 한국어 글로 찍힌다. 문제집의 문제와 풀이는 영어로 쓰므로(#577) 그런 정리가 든 문제집은 만들지
-    // 않고, 어느 정리인지 알린다.
+    // 않고, 어느 정리인지 알린다. 정리가 든 노트의 제목도 절 제목과 칸 머리에 찍히므로 영어 제목이 없으면 같은 이유로 만들지
+    // 않는다.
     func refuseUntranslated() throws {
-        guard !untranslated.isEmpty else { return }
-        throw ActionError.rule(
-            String(localized: .errorCollectionUntranslated(untranslated.count, untranslated.map(\.number).joined(separator: ", "))))
+        guard untranslated.isEmpty else {
+            throw ActionError.rule(
+                String(localized: .errorCollectionUntranslated(untranslated.count, untranslated.map(\.number).joined(separator: ", "))))
+        }
+        guard untitled.isEmpty else {
+            throw ActionError.rule(String(localized: .errorCollectionUntitled(untitled.map(\.title).joined(separator: ", "))))
+        }
     }
 
     // 두 `.tex`를 쓰고 Tectonic으로 컴파일한다. 몇 초가 걸리므로 앱은 화면 밖에서 부른다.

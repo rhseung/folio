@@ -7,6 +7,9 @@ extension BookletShow: QueryOutput {
         courseHeader(try r.course(id: course), catalog: try? r.ctx.catalog())
         let stage = ProblemKind(rawValue: out.kind)?.stage.label ?? out.kind
         FolioCLI.say(String(localized: .bookletShowTitle(out.note, stage)).styled(.bold))
+        FolioCLI.say(
+            (out.englishTitle.map { String(localized: .bookletShowEnglishTitle($0)) } ?? String(localized: .bookletShowNoEnglishTitle))
+                .styled(.dim))
         if let made = out.booklet {
             FolioCLI.say(String(localized: .bookletShowMade(made.graded, made.problems, made.file ?? "")).styled(.dim))
         } else {

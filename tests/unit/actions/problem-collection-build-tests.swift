@@ -102,12 +102,12 @@ struct ProblemCollectionBuildTests {
         }
     }
 
-    // 고른 문제만 넣는다. 표지의 이름은 설정에서 읽는다.
+    // 고른 문제만 넣는다. 표지의 이름은 설정에서 읽는다. 영어 이름이 없는 과목은 코드만 찍는다.
     @Test func theCollectionHoldsThePickedProblemsAndTheCoverName() throws {
         let picked = try #require(try file().problemSets.first { $0.id == set }?.problems.last)
         let f = ProblemCollectionFiles(store: try store, file: try file(), semester: nil, author: "Kim", problems: [picked.id])
         #expect(f.collection.problemCount == 1 && f.collection.author == "Kim")
-        #expect(f.collection.course.hasPrefix("EC4207 "))
+        #expect(f.collection.course == "EC4207" && f.collection.label == nil && f.untitled.isEmpty)
         #expect(f.collection.problemsTeX.contains("\\prob[half]{Exercise 1}{2}{}"))
     }
 }
