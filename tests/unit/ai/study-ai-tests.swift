@@ -231,7 +231,7 @@ struct StudyAITests {
     @Test func schemasAreStrict() {
         for schema in [
             ProblemDrafts.schema, CardDrafts.schema, ProblemGrade.schema, SameAnswer.schema, ProblemSheetDraft.schema,
-            CollectionGrades.schema, ProblemArtDraft.schema,
+            CollectionGrades.schema, ProblemArtDraft.schema, ProblemEnglishDraft.schema,
         ] {
             #expect(schema["additionalProperties"] == .bool(false))
         }
@@ -283,6 +283,34 @@ struct StudyAITests {
         #expect(second.messages.map(\.role) == [.user, .assistant, .user])
         let fix = second.messages[2].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
         #expect(fix.contains("overlaps a line"))
+    }
+
+    // 정리 노트의 정리는 진술과 풀이를 그대로 보내 영어로 옮기게 한다. 풀이가 없는 정리에는 풀이를 쓰지 말라고 한다.
+    @Test func aTheoremIsTranslatedWithItsProofAndNothingIsAdded() async throws {
+        let fake = FakeProvider(responses: [
+            FakeProvider.reply(#"{"text":"Some matching saturates $X$.","solution":"By induction on $|X|$."}"#),
+            FakeProvider.reply(#"{"text":"Every regular bipartite graph has a perfect matching.","solution":null}"#),
+        ])
+        let client = ClaudeClient(provider: fake)
+        let proved = ProblemEnglish.Job(
+            id: UUID(), set: UUID(), number: "Theorem 1 Hall", text: "$X$를 포화하는 매칭이 있다.", solution: "$|X|$에 대한 귀납법으로 보인다.",
+            source: "a")
+        let bare = ProblemEnglish.Job(id: UUID(), set: UUID(), number: "Corollary 1", text: "정규 이분 그래프에는 완전 매칭이 있다.", source: "b")
+        #expect(
+            try await client.translateTheorem(proved)
+                == ProblemEnglishDraft(text: "Some matching saturates $X$.", solution: "By induction on $|X|$."))
+        #expect(try await client.translateTheorem(bare).solution == nil)
+
+        let requests = await fake.requests
+        let first = try #require(requests.first), second = try #require(requests.last)
+        #expect(first.model == TaskConfig.large && first.output_config?.effort == .low)
+        #expect(first.output_config?.format?.schema == ProblemEnglishDraft.schema)
+        let system = (first.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
+        #expect(system.contains(MathWriting.rule) && system.joined().contains("Never write a proof that was not given"))
+        let ask = { (r: MessagesRequest) in r.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined() }
+        #expect(ask(first).contains("<theorem name=\"Theorem 1 Hall\">\n$X$를 포화하는 매칭이 있다.\n</theorem>"))
+        #expect(ask(first).contains("<proof>\n$|X|$에 대한 귀납법으로 보인다.\n</proof>"))
+        #expect(!ask(second).contains("<proof>") && ask(second).contains("set \"solution\" to null"))
     }
 
     // 문제마다 칸 머리의 이름표를 보내고, 답의 차례를 문제 ID로 바꾼다. 없는 차례와 두 번 온 차례는 버린다.

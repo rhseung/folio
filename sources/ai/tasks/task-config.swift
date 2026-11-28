@@ -24,6 +24,9 @@ public struct TaskConfig: Codable, Sendable, Equatable {
         case .collectionGrading: TaskConfig(model: large, effort: .high, maxTokens: 32_000)
         // 그래프 그림 하나의 SVG는 좌표와 마무리 전의 스타일까지 4k token 안팎이고, 문제 그림과 풀이용 그림, 풀이를 함께 쓴다.
         case .problemArt: TaskConfig(model: large, effort: .medium, maxTokens: 24_000)
+        // 정리 하나와 그 증명을 그대로 옮긴다. 풀 것이 없어 effort는 낮게 두고, 수학 글의 낱말과 문장을 고르는 일은 큰 모델에 맡긴다.
+        // 두 쪽짜리 증명도 4k token 안팎이다.
+        case .problemEnglish: TaskConfig(model: large, effort: .low, maxTokens: 12_000)
         case .chat, .reviewNoteDraft, .examSummaryDraft, .cardSuggestions, .extractGradingPolicy, .examPlan, .widget:
             TaskConfig(model: large, effort: .medium, maxTokens: 16_000)
         }
