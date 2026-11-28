@@ -8,7 +8,7 @@ import Foundation
 extension GeneratedCommands {
     struct BookletShow: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "show", abstract: "정리 노트의 문제집에 넣을 수 있는 문제와 재료, 이미 만든 문제집의 채점 진행", discussion: """
-            목록은 그 노트 범위(노트에 이은 단원과 그 하위 단원)의 문제 가운데 그 종류의 문제다. 종류를 적지 않은 문제는 글에 증명하라는 말이 있는 서술형만 증명으로 보고, problem kind로 옮긴다. 증명 문제집의 맨 앞은 노트의 정리류 블록이다. 진행은 문제집의 문제 가운데 이 문제집으로 채점받은 문제 수이고, 시험의 공부 기간이 시작한 뒤의 채점만 센다.
+            목록은 그 노트 범위(노트에 이은 단원과 그 하위 단원)의 문제 가운데 그 종류의 문제다. 종류를 적지 않은 문제는 글에 증명하라는 말이 있는 서술형만 증명으로 보고, problem kind로 옮긴다. 증명 문제집의 맨 앞은 노트의 정리류 블록이고, 문제집에는 영어로 옮긴 글로 찍힌다. 아직 옮기지 않은 정리는 표시하고(--json의 needsEnglish), problem english로 옮긴 글을 넣는다. 진행은 문제집의 문제 가운데 이 문제집으로 채점받은 문제 수이고, 시험의 공부 기간이 시작한 뒤의 채점만 센다.
 
             예시:
               folio booklet show \"EC4207/매칭 정리\" proof

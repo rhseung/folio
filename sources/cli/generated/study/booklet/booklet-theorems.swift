@@ -8,7 +8,7 @@ import Foundation
 extension GeneratedCommands {
     struct BookletTheorems: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "theorems", abstract: "정리 노트의 정리류 블록을 증명 문제 묶음으로 맞추기", discussion: """
-            노트의 정리, 명제, 따름정리, 보조정리 블록이 문제이고 바로 뒤의 증명 블록이 그 풀이다. 묶음은 노트마다 하나이고 노트를 고친 뒤 다시 부르면 블록을 따라간다. booklet make가 증명 문제집을 만들 때 함께 맞추므로, 문제집을 만들기 전에 정리 문제의 풀이를 채우거나 그림을 그릴 때만 따로 부른다.
+            노트의 정리, 명제, 따름정리, 보조정리 블록이 문제이고 바로 뒤의 증명 블록이 그 풀이다. 묶음은 노트마다 하나이고 노트를 고친 뒤 다시 부르면 블록을 따라간다. booklet make가 증명 문제집을 만들 때 함께 맞추므로, 문제집을 만들기 전에 정리 문제의 풀이나 영어 글(problem english)을 넣거나 그림을 그릴 때만 따로 부른다.
 
             예시:
               folio booklet theorems \"EC4207/매칭 정리\"

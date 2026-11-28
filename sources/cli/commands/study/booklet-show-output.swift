@@ -27,7 +27,10 @@ extension BookletShow: QueryOutput {
             header: ["", String(localized: .bookletShowHeaderSource), String(localized: .bookletShowHeaderProblem)], shrink: [2])
         for p in out.problems {
             let mark = out.booklet == nil ? p.isDefault : p.inBooklet
-            problems.rows.append([mark ? "✓" : "", p.source, "\(p.set) \(p.number)"])
+            let name = "\(p.set) \(p.number)"
+            problems.rows.append([
+                mark ? "✓" : "", p.source, p.needsEnglish ? name + " " + String(localized: .bookletShowNoEnglish).styled(.dim) : name,
+            ])
         }
         problems.print()
         footer(out.problems.count)

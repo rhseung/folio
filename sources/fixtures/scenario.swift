@@ -354,10 +354,16 @@ private struct Builder {
 
                     """,
                 units: [hall]), at: made)
-        try run(
+        let berge = try run(
             NoteAdd(
                 course: course, title: "기말 03 증가 경로", kind: .unit,
                 body: "# 증가 경로\n\n> [!theorem] Berge\n> 매칭이 최대일 필요충분조건은 증가 경로가 없는 것이다.\n", units: [paths]), at: made)
+        try english(
+            course, note: theorem, name: "Theorem 1 Hall",
+            text: "A bipartite graph has a matching that covers $X$ if and only if $|N(S)| \\ge |S|$ for every $S \\subseteq X$.",
+            solution: "We argue by induction on $|X|$.")
+        try english(
+            course, note: berge, name: "Theorem 1 Berge", text: "A matching is maximum if and only if it has no augmenting path.")
 
         let start = LocalDate(at(11, 3), in: Scenario.calendar)
         try run(ExamPlanMake(course: course, exam: exam, start: start, end: start.adding(days: 2), after: .mock), at: at(11, 3, 9))
@@ -366,6 +372,17 @@ private struct Builder {
         if let read { try run(ExamPlanCheck(course: course, items: [read.id]), at: at(11, 3, 21)) }
         try noteCards(course, note: theorem, unit: hall)
         try booklet(course, note: theorem, unit: hall)
+    }
+
+    // 정리 노트의 정리를 증명 문제로 쓰고 영어로 옮긴 글을 넣는다. 앱은 증명 문제집을 만들 때 Claude에게 옮기게 하는데, 테스트와
+    // 화면 밖 렌더에는 Claude가 없다. 옮긴 글이 없으면 그 정리가 든 문제집을 만들지 못한다.
+    func english(_ course: UUID, note: UUID, name: String, text: String, solution: String? = nil) throws {
+        let made = at(11, 2, 20)
+        try run(BookletTheorems(course: course, note: note), at: made)
+        try run(
+            ProblemEnglishWrite(
+                course: course, set: NoteTheorem.setID(note: note), problem: NoteTheorem.problemID(note: note, name: name), text: text,
+                solution: solution), at: made)
     }
 
     // 홀의 정리 노트의 문제집이다. 그 단원의 과제에서 풀이 문제 둘로 문제풀이 문제집을 만들어 하나만 채점받아, 문제풀이 칩이

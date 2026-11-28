@@ -12,6 +12,8 @@ public struct ProblemCollectionFiles: Sendable {
     // 빌드 폴더 안의 이름과 다시 그린 그림의 PDF다.
     let figures: [String: Data]
     public let folder: URL
+    // 고른 문제 가운데 영어로 옮기지 않은 노트의 정리다. 하나라도 있으면 빌드하지 않고 Study에 두지도 않는다.
+    public let untranslated: [ProblemEnglish.Job]
     let code: String
     let edition: Edition?
 
@@ -85,6 +87,7 @@ public struct ProblemCollectionFiles: Sendable {
             if named.figure != nil || named.solution != nil { arts[id] = named }
         }
         self.figures = figures
+        untranslated = ProblemEnglish.jobs(sets: chosen, picked: picked)
         collection = ProblemCollection(
             course: "\(code) \(title)",
             term: semester.flatMap { ProblemCollection.term(year: $0.year, $0.term) },
@@ -127,8 +130,17 @@ public struct ProblemCollectionFiles: Sendable {
     public var problemsTeX: URL { folder.appending(path: (buildName ?? problemsName) + ".tex") }
     public var solutionsTeX: URL { folder.appending(path: (buildName.map { $0 + "-Solutions" } ?? solutionsName) + ".tex") }
 
+    // 영어 글이 없는 정리는 노트의 한국어 글로 찍힌다. 문제집의 문제와 풀이는 영어로 쓰므로(#577) 그런 정리가 든 문제집은 만들지
+    // 않고, 어느 정리인지 알린다.
+    func refuseUntranslated() throws {
+        guard !untranslated.isEmpty else { return }
+        throw ActionError.rule(
+            String(localized: .errorCollectionUntranslated(untranslated.count, untranslated.map(\.number).joined(separator: ", "))))
+    }
+
     // 두 `.tex`를 쓰고 Tectonic으로 컴파일한다. 몇 초가 걸리므로 앱은 화면 밖에서 부른다.
     public func build(at now: Date, calendar: Calendar) throws -> (problems: URL, solutions: URL) {
+        try refuseUntranslated()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(collection.problemsTeX.utf8).write(to: problemsTeX, options: .atomic)
         try Data(collection.solutionsTeX.utf8).write(to: solutionsTeX, options: .atomic)
@@ -147,10 +159,11 @@ public struct ProblemCollectionFiles: Sendable {
 extension ProblemCollectionFiles {
     // 두 PDF를 Study에 둔다. 사용자가 손으로 만든 PDF가 같은 이름이면 덮어쓰지 않는다. 이 액션들이 만든 PDF는 해시(`builtHash`)로
     // 알아본다. dry-run이면 바뀔 파일만 적고 false를 돌려준다. `pdf`와 `solutionsPDF`는 앱이 화면 밖에서 빌드해 둔 것이고,
-    // 없으면 여기서 빌드한다.
+    // 없으면 여기서 빌드한다. 영어로 옮기지 않은 정리가 있으면 dry-run에서도 거절한다.
     func place(
         _ ctx: ActionContext, course: UUID, store: CourseStore, file: CourseFile, pdf: String?, solutionsPDF: String?, overwrite: Bool
     ) throws -> Bool {
+        try refuseUntranslated()
         let targets = [problemsPath, solutionsPath]
         var replaces: [String: Bool] = [:]
         var changes: [Change] = []

@@ -103,6 +103,7 @@ extension Actions {
         CardRemove.self,
         CardSave.self,
         ProblemCollectionBuild.self,
+        ProblemEnglishWrite.self,
         ProblemFigureWrite.self,
         ProblemKindSet.self,
         ProblemLinkUnit.self,
