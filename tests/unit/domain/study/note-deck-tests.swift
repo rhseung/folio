@@ -6,15 +6,15 @@ import Testing
 struct NoteDeckTests {
     @Test func cardsStackInSectionOrderAndLostSectionsFallToTheNote() {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
-        let proof = course.card("홀의 조건", note: hall, section: "정리와 증명")
+        let hall = course.noteId("기말 02 Hall의 정리")
+        let proof = course.card("Hall의 조건", note: hall, section: "정리와 증명")
         let term = course.card("이웃 집합", note: hall, section: "용어")
         let renamed = course.card("옛 절의 카드", note: hall, section: "보기")
         let loose = course.card("노트의 카드", note: hall)
         let claim = course.card("정규 이분 그래프에는 완전 매칭이 있다.", note: hall, section: "정리와 증명", answer: true)
         course.card("다른 노트", note: course.noteId("기말 10 증가 경로"), section: "용어")
 
-        let deck = course.study(now: PlanCourse.at(12, 8)).noteDeck(hall, sections: ["홀의 정리", "용어", "정리와 증명", "용어"])
+        let deck = course.study(now: PlanCourse.at(12, 8)).noteDeck(hall, sections: ["Hall의 정리", "용어", "정리와 증명", "용어"])
         // 카드가 없는 절은 묶음이 되지 않는다. 같은 이름의 절이 둘이면 앞의 것이다.
         #expect(deck.groups.map(\.section) == ["용어", "정리와 증명", nil])
         #expect(deck.groups.map { $0.cards.map(\.card.id) } == [[term.id], [proof.id, claim.id], [renamed.id, loose.id]])
@@ -23,7 +23,7 @@ struct NoteDeckTests {
 
     @Test func aDeckCountsWhatThePlanCounts() throws {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         let cards = [
             course.card("a", note: hall, section: "용어"), course.card("b", note: hall, section: "용어"), course.card("c", note: hall),
         ]
@@ -50,9 +50,9 @@ struct NoteDeckTests {
 
     @Test func aTrueFalseCardIsKnownWhenThePickMatchesItsAnswer() {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         let claim = course.card("모든 이분 그래프에는 완전 매칭이 있다.", note: hall, answer: false)
-        let flip = course.card("홀의 조건", note: hall)
+        let flip = course.card("Hall의 조건", note: hall)
         #expect(claim.kind == .trueFalse && claim.knows(picking: false) && !claim.knows(picking: true))
         #expect(flip.kind == .flip && flip.answer == nil && !flip.knows(picking: true))
     }

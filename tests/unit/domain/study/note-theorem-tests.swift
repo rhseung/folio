@@ -6,22 +6,22 @@ import Testing
 // 정리 노트의 정리류 블록은 증명 문제이고 바로 뒤의 증명 블록이 그 풀이다(#577).
 struct NoteTheoremTests {
     let theorems = [
-        NoteTheorem(name: "Theorem 1 Hall", statement: "홀의 조건이면 $X$를 포화하는 매칭이 있다.", proof: "$|X|$에 대한 귀납법"),
+        NoteTheorem(name: "Theorem 1 Hall", statement: "Hall의 조건이면 $X$를 포화하는 매칭이 있다.", proof: "$|X|$에 대한 귀납법"),
         NoteTheorem(name: "Corollary 1", statement: "정규 이분 그래프에는 완전 매칭이 있다."),
     ]
 
     func synced(_ course: PlanCourse, _ list: [NoteTheorem], into file: CourseFile? = nil) -> CourseFile {
         var file = file ?? course.file
-        file.syncTheorems(list, of: course.noteId("기말 02 홀의 정리"), by: course.device, at: course.made)
+        file.syncTheorems(list, of: course.noteId("기말 02 Hall의 정리"), by: course.device, at: course.made)
         return file
     }
 
     @Test func blocksBecomeProofProblemsOfTheNotesUnits() throws {
         let course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         let file = synced(course, theorems)
         let set = try #require(file.theoremSet(of: hall))
-        #expect(set.id == NoteTheorem.setID(note: hall) && set.title == "기말 02 홀의 정리" && set.source == .note && set.noteId == hall)
+        #expect(set.id == NoteTheorem.setID(note: hall) && set.title == "기말 02 Hall의 정리" && set.source == .note && set.noteId == hall)
         #expect(set.problems.map(\.number) == ["Theorem 1 Hall", "Corollary 1"])
         #expect(set.problems.allSatisfy { $0.kind == .proof && $0.format == .written && $0.unitIds == [course.hall.id] })
         #expect(set.problems[0].solution == "$|X|$에 대한 귀납법" && set.problems[1].solution == nil)
@@ -32,7 +32,7 @@ struct NoteTheoremTests {
 
     @Test func syncingAgainFollowsTheNoteAndKeepsWhatItDoesNotHold() throws {
         let course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         var file = synced(course, theorems)
         // 증명이 없는 정리에 Claude가 써 둔 풀이와 고친 칸 크기는 노트에 없는 값이라 남는다.
         try file.update(\.problemSets, NoteTheorem.setID(note: hall)) { set in
@@ -57,20 +57,20 @@ struct NoteTheoremTests {
 
     @Test func removingTheNoteRemovesItsTheoremsAndBooklet() throws {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         var file = synced(course, theorems)
         course.booklets = [
             Booklet(device: course.device, at: course.made, noteId: hall, kind: .proof, problems: file.problemSets[0].problems.map(\.id))
         ]
         file.booklets = course.booklets
-        #expect(file.name(of: file.booklets[0]) == "기말 02 홀의 정리 증명 문제집")
+        #expect(file.name(of: file.booklets[0]) == "기말 02 Hall의 정리 증명 문제집")
         try file.remove(NoteEntry.self, hall)
         #expect(file.problemSets.isEmpty && file.booklets.isEmpty)
     }
 
     @Test func oneNoteHoldsOneBookletOfAKind() {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         var twin = Booklet(device: course.device, at: course.made, noteId: hall, kind: .solve)
         twin.id = UUID()
         course.booklets = [Booklet(device: course.device, at: course.made, noteId: hall, kind: .solve), twin]

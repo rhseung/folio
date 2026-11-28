@@ -31,6 +31,7 @@ extension BookletCommand {
         BookletCommand.Make.self,
         GeneratedCommands.BookletShow.self,
         GeneratedCommands.BookletTheorems.self,
+        GeneratedCommands.BookletTitle.self,
     ])
 }
 

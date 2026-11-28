@@ -14,6 +14,8 @@ public struct NoteEntry: Entity {
     public var tags: [String]
     public var math: MathSyntax
     public var builtHash: String?
+    // 문제집 PDF에 노트의 제목 대신 찍는 영어 제목이다. 옮긴 적이 없는 노트에는 없다.
+    public var englishTitle: NoteEnglishTitle?
 
     public init(id: UUID, device: DeviceID, at date: Date, path: String, meta: NoteMeta) {
         self.id = id

@@ -77,7 +77,7 @@ struct HelpExampleTests {
         let card = StudyCard(device: h.device, at: h.now, unitId: matching.id, front: "최대 매칭의 정의", back: "크기가 가장 큰 매칭")
         let claim = StudyCard(
             device: h.device, at: h.now, unitId: matching.id, kind: .trueFalse, front: "모든 정규 이분 그래프에는 완전 매칭이 있다",
-            back: "홀의 조건을 만족한다.", answer: true)
+            back: "Hall의 조건을 만족한다.", answer: true)
         try h.direct(CardSave(course: Harness.graphTheory, cards: [card, claim], movedFrom: nil), gist: gist)
 
         let ctx = ActionContext(gist: GISTStore(url: gist), device: h.device, now: h.now)
@@ -85,7 +85,7 @@ struct HelpExampleTests {
         // 문제 제안을 받고 버리는 예시가 쓸 초안이다.
         let midterm = try #require(file.materials.first { $0.path == "Inherited/소순범/2024 Midterm.pdf" })
         try h.direct(
-            ProblemSetPropose(course: Harness.graphTheory, material: midterm.id, problems: [Problem(number: "1", text: "홀의 정리를 쓰시오.")]),
+            ProblemSetPropose(course: Harness.graphTheory, material: midterm.id, problems: [Problem(number: "1", text: "Hall의 정리를 쓰시오.")]),
             gist: gist)
         let session = try #require(file.sessions(matching: "10-26", calendar: ctx.calendar).first)
         let recording = Recording(device: h.device, at: h.now, sessionId: session.id, file: "Recordings/10-26(월).m4a", duration: 4500)
@@ -93,7 +93,7 @@ struct HelpExampleTests {
         let store = try ctx.store(Harness.graphTheory)
         try FileManager.default.createDirectory(at: store.recordingsURL, withIntermediateDirectories: true)
         try store.saveTranscript(
-            LectureTranscript(locale: "ko-KR", lines: [.init(start: 610, end: 620, text: "홀의 정리를 증명한다")]), of: recording)
+            LectureTranscript(locale: "ko-KR", lines: [.init(start: 610, end: 620, text: "Hall의 정리를 증명한다")]), of: recording)
     }
 
     static func examples(_ type: ParsableCommand.Type = Folio.self) -> [String] {

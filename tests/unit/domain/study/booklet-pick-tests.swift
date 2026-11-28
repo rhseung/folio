@@ -14,11 +14,11 @@ struct BookletPickTests {
         var textbook: ProblemSet
     }
 
-    // 매칭 노트는 매칭 단원에 이어져 그 하위 단원(홀의 정리, 증가 경로)까지가 범위다. 홀의 정리 노트는 홀의 정리 단원만이다.
+    // 매칭 노트는 매칭 단원에 이어져 그 하위 단원(Hall의 정리, 증가 경로)까지가 범위다. Hall의 정리 노트는 Hall의 정리 단원만이다.
     func fixture() -> Fixture {
         var course = PlanCourse()
         let matching = course.note("기말 01 매칭", [course.matching.id])
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         func set(_ title: String, _ source: ProblemSource, _ problems: [Problem]) -> ProblemSet {
             ProblemSet(device: course.device, at: course.made, title: title, source: source, problems: problems)
         }
@@ -93,20 +93,20 @@ struct BookletPickTests {
         var f = fixture()
         var file = f.course.file
         file.syncTheorems(
-            [NoteTheorem(name: "Theorem 1 Hall", statement: "홀의 조건이면 포화하는 매칭이 있다.", proof: "귀납법")], of: f.hall, by: f.course.device,
+            [NoteTheorem(name: "Theorem 1 Hall", statement: "Hall의 조건이면 포화하는 매칭이 있다.", proof: "귀납법")], of: f.hall, by: f.course.device,
             at: f.course.made)
         // 같은 단원에 이은 다른 노트의 정리는 그 노트의 문제집에만 들어간다.
-        let other = f.course.note("기말 03 홀의 정리 응용", [f.course.hall.id])
+        let other = f.course.note("기말 03 Hall의 정리 응용", [f.course.hall.id])
         file.notes = f.course.notes
         file.syncTheorems([NoteTheorem(name: "Lemma 1", statement: "다른 노트의 보조정리")], of: other, by: f.course.device, at: f.course.made)
         f.course.sets = file.problemSets
         let study = f.course.study(now: PlanCourse.at(12, 8))
 
         let proof = BookletPick(note: f.hall, kind: .proof)
-        #expect(titles(proof.rows(in: study)) == ["기말 02 홀의 정리 Theorem 1 Hall", "HW06 2", "2023 기말 5"])
+        #expect(titles(proof.rows(in: study)) == ["기말 02 Hall의 정리 Theorem 1 Hall", "HW06 2", "2023 기말 5"])
         #expect(proof.sourceRows(in: study).first { $0.source == .lecture }?.count == 1)
         #expect(BookletPick(note: f.hall, kind: .solve).rows(in: study).allSatisfy { $0.source != .lecture })
-        #expect(titles(BookletPick(note: other, kind: .proof).rows(in: study)).first == "기말 03 홀의 정리 응용 Lemma 1")
+        #expect(titles(BookletPick(note: other, kind: .proof).rows(in: study)).first == "기말 03 Hall의 정리 응용 Lemma 1")
     }
 
     @Test func rebuildingStartsFromWhatTheBookletHolds() {

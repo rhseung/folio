@@ -104,6 +104,30 @@ struct ProblemCollectionTests {
         #expect(tex.contains("{1\\_a}"))
     }
 
+    // 정리의 이름에 든 수식은 수식으로 찍고 밖의 글자만 바꾼다. 짝이 맞지 않는 `$`와 중괄호가 깨진 수식은 글자다. 그대로 넣으면
+    // 컴파일되지 않는다.
+    @Test func mathInAProblemsNameStaysMath() {
+        let s = set(
+            "Final 02",
+            [
+                Problem(number: "Proposition 2 A Stalled $S$ Violates Hall's Condition & $|N(S)| < |S_{k}|$", text: "x"),
+                Problem(number: "Lemma 1 Costs $5 & up", text: "y"),
+                Problem(number: "Lemma 2 Broken $x_{1$ Braces", text: "z"),
+                Problem(number: "Lemma 3 Swapped $}x{$ Braces", text: "w"),
+                Problem(number: "Lemma 4 Half $50%$", text: "v"),
+                Problem(number: "Lemma 5 Set $\\{a\\}$", text: "u"),
+            ])
+        let collection = ProblemCollection(course: "C", sections: ProblemCollection.sections(sets: [s], picked: Set(s.problems.map(\.id))))
+        for tex in [collection.problemsTeX, collection.solutionsTeX] {
+            #expect(tex.contains("{Final 02}{Proposition 2 A Stalled $S$ Violates Hall's Condition \\& $|N(S)| < |S_{k}|$}"))
+            #expect(tex.contains("{Final 02}{Lemma 1 Costs \\$5 \\& up}"))
+            #expect(tex.contains("{Final 02}{Lemma 2 Broken \\$x\\_\\{1\\$ Braces}"))
+            #expect(tex.contains("{Final 02}{Lemma 3 Swapped \\$\\}x\\{\\$ Braces}"))
+            #expect(tex.contains("{Final 02}{Lemma 4 Half \\$50\\%\\$}"))
+            #expect(tex.contains("{Final 02}{Lemma 5 Set $\\{a\\}$}"))
+        }
+    }
+
     // macOS의 파일 이름에서 온 제목은 한글이 자모로 풀려 있다(NFD). TeX이 자모를 따로 그리지 않게 모아서 쓴다.
     @Test func decomposedHangulIsComposed() {
         let title = "기말".decomposedStringWithCanonicalMapping

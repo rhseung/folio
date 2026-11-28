@@ -15,10 +15,10 @@ struct BookletProgressTests {
         var booklet: Booklet
     }
 
-    // 12/8에 놓아 기간이 12/8부터인 계획과, 홀의 정리 노트의 문제풀이 문제집이다. 증명 문제집은 만들지 않았다.
+    // 12/8에 놓아 기간이 12/8부터인 계획과, Hall의 정리 노트의 문제풀이 문제집이다. 증명 문제집은 만들지 않았다.
     func planned(problems: Int = 4) throws -> Planned {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         let set = ProblemSet(
             device: course.device, at: course.made, title: "HW06", source: .assignment,
             problems: (1...problems).map { Problem(number: "\($0)", unitIds: [course.hall.id]) })

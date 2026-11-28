@@ -18,10 +18,10 @@ struct ReadProgressTests {
         var known = true
     }
 
-    // 12/8에 놓아 기간이 12/8부터인 계획과 홀의 정리 노트의 정독 항목이다.
+    // 12/8에 놓아 기간이 12/8부터인 계획과 Hall의 정리 노트의 정독 항목이다.
     func planned(cards: Int, trueFalse: Bool = false) throws -> Planned {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         let made = (0..<cards).map { course.card("카드 \($0)", note: hall, answer: trueFalse ? $0.isMultiple(of: 2) : nil) }
         let placed = try #require(
             course.study(now: PlanCourse.at(12, 8)).place(course.exam, proofs: [], settings: Settings(), calendar: PlanCourse.calendar))
@@ -136,7 +136,7 @@ struct ReadProgressTests {
     // 같은 노트의 정독이 두 시험의 계획에 있다. 중간고사 기간은 10/10부터이고, 기말고사 계획은 미리 놓아 기간이 12/1부터다.
     func twoExams() throws -> TwoExams {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         let cards = (0..<6).map { course.card("카드 \($0)", note: hall) }
         var midterm = Exam(
             device: course.device, at: course.made, title: "중간고사", start: PlanCourse.at(10, 20, 9), end: PlanCourse.at(10, 20, 11))

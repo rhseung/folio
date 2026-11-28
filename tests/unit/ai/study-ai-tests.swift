@@ -231,7 +231,7 @@ struct StudyAITests {
     @Test func schemasAreStrict() {
         for schema in [
             ProblemDrafts.schema, CardDrafts.schema, ProblemGrade.schema, SameAnswer.schema, ProblemSheetDraft.schema,
-            CollectionGrades.schema, ProblemArtDraft.schema, ProblemEnglishDraft.schema,
+            CollectionGrades.schema, ProblemArtDraft.schema, ProblemEnglishDraft.schema, NoteEnglishTitleDraft.schema,
         ] {
             #expect(schema["additionalProperties"] == .bool(false))
         }
@@ -285,32 +285,60 @@ struct StudyAITests {
         #expect(fix.contains("overlaps a line"))
     }
 
-    // 정리 노트의 정리는 진술과 풀이를 그대로 보내 영어로 옮기게 한다. 풀이가 없는 정리에는 풀이를 쓰지 말라고 한다.
-    @Test func aTheoremIsTranslatedWithItsProofAndNothingIsAdded() async throws {
+    // 정리 노트의 정리는 이름과 진술, 풀이를 그대로 보내 영어로 옮기게 한다. 풀이가 없는 정리에는 풀이를 쓰지 말라고 한다.
+    @Test func aTheoremIsTranslatedWithItsNameAndProofAndNothingIsAdded() async throws {
         let fake = FakeProvider(responses: [
-            FakeProvider.reply(#"{"text":"Some matching saturates $X$.","solution":"By induction on $|X|$."}"#),
+            FakeProvider.reply(
+                #"{"name":"Theorem 1 Hall's Theorem","text":"Some matching saturates $X$.","solution":"By induction on $|X|$."}"#),
+            FakeProvider.reply(#"{"name":"Corollary 1","text":"Every regular bipartite graph has a perfect matching.","solution":null}"#),
+            // 이름이 없는 답은 읽지 못한 답이다. 이름 없이 옮긴 글은 문제집에 쓰지 않는다.
             FakeProvider.reply(#"{"text":"Every regular bipartite graph has a perfect matching.","solution":null}"#),
         ])
         let client = ClaudeClient(provider: fake)
         let proved = ProblemEnglish.Job(
-            id: UUID(), set: UUID(), number: "Theorem 1 Hall", text: "$X$를 포화하는 매칭이 있다.", solution: "$|X|$에 대한 귀납법으로 보인다.",
-            source: "a")
+            id: UUID(), set: UUID(), number: "Theorem 1 Hall의 정리 (교재 3.1.11)", text: "$X$를 포화하는 매칭이 있다.",
+            solution: "$|X|$에 대한 귀납법으로 보인다.", source: "a")
         let bare = ProblemEnglish.Job(id: UUID(), set: UUID(), number: "Corollary 1", text: "정규 이분 그래프에는 완전 매칭이 있다.", source: "b")
         #expect(
             try await client.translateTheorem(proved)
-                == ProblemEnglishDraft(text: "Some matching saturates $X$.", solution: "By induction on $|X|$."))
-        #expect(try await client.translateTheorem(bare).solution == nil)
+                == ProblemEnglishDraft(
+                    name: "Theorem 1 Hall's Theorem", text: "Some matching saturates $X$.", solution: "By induction on $|X|$."))
+        let corollary = try await client.translateTheorem(bare)
+        #expect(corollary.solution == nil && corollary.name == "Corollary 1")
+        await #expect(throws: (any Error).self) { try await client.translateTheorem(bare) }
 
         let requests = await fake.requests
-        let first = try #require(requests.first), second = try #require(requests.last)
+        // 읽지 못한 답은 한 번 더 묻는다.
+        #expect(requests.count == 4)
+        let first = try #require(requests.first), second = requests[1]
         #expect(first.model == TaskConfig.large && first.output_config?.effort == .low)
         #expect(first.output_config?.format?.schema == ProblemEnglishDraft.schema)
         let system = (first.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
         #expect(system.contains(MathWriting.rule) && system.joined().contains("Never write a proof that was not given"))
+        // 이름은 블록의 종류와 번호, 인명을 그대로 두고 출처 표기와 링크를 빼라고 한다.
+        #expect(system.joined().contains("never transliterated") && system.joined().contains("source notes"))
+        #expect(system.joined().contains("link markup") && system.joined().contains("no Korean"))
         let ask = { (r: MessagesRequest) in r.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined() }
-        #expect(ask(first).contains("<theorem name=\"Theorem 1 Hall\">\n$X$를 포화하는 매칭이 있다.\n</theorem>"))
+        #expect(ask(first).contains("<theorem name=\"Theorem 1 Hall의 정리 (교재 3.1.11)\">\n$X$를 포화하는 매칭이 있다.\n</theorem>"))
         #expect(ask(first).contains("<proof>\n$|X|$에 대한 귀납법으로 보인다.\n</proof>"))
         #expect(!ask(second).contains("<proof>") && ask(second).contains("set \"solution\" to null"))
+    }
+
+    // 노트의 제목은 과목 이름과 함께 보내 영어 제목으로 옮기게 한다. 인명은 원어 그대로 두게 한다.
+    @Test func aNotesTitleIsTranslatedWithItsCourse() async throws {
+        let fake = FakeProvider(responses: [FakeProvider.reply(#"{"title":"Final 02 Tutte's and Petersen's Theorems"}"#)])
+        let client = ClaudeClient(provider: fake)
+        let job = NoteEnglishTitle.Job(id: UUID(), title: "기말 02 Tutte와 Petersen 정리", required: true)
+        #expect(
+            try await client.translateNoteTitle(job, course: "그래프 이론")
+                == NoteEnglishTitleDraft(title: "Final 02 Tutte's and Petersen's Theorems"))
+        let request = try #require(await fake.requests.first)
+        #expect(request.model == TaskConfig.large && request.output_config?.effort == .low)
+        #expect(request.output_config?.format?.schema == NoteEnglishTitleDraft.schema)
+        let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
+        #expect(system.contains("never transliterated") && system.contains("no Korean"))
+        let ask = request.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
+        #expect(ask == "<course>그래프 이론</course>\n<title>기말 02 Tutte와 Petersen 정리</title>")
     }
 
     // 문제마다 칸 머리의 이름표를 보내고, 답의 차례를 문제 ID로 바꾼다. 없는 차례와 두 번 온 차례는 버린다.

@@ -99,6 +99,7 @@ extension Actions {
         SettingsSet.self,
         BookletMake.self,
         BookletTheorems.self,
+        BookletTitle.self,
         CardFlip.self,
         CardRemove.self,
         CardSave.self,

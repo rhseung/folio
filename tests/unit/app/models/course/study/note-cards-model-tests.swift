@@ -18,9 +18,9 @@ struct NoteCardsModelTests {
     func made() throws -> Made {
         let workspace = try fixtureWorkspace()
         let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
-        let body = "# 홀의 정리\n\n## 용어\n\n이웃 집합\n\n## 정리와 증명\n\n> [!theorem] Hall\n> 조건\n"
+        let body = "# Hall의 정리\n\n## 용어\n\n이웃 집합\n\n## 정리와 증명\n\n> [!theorem] Hall\n> 조건\n"
         let note = try #require(
-            workspace.run(NoteAdd(course: graphTheory, title: "기말 02 홀의 정리", kind: .unit, body: body, units: [unit]))?.made)
+            workspace.run(NoteAdd(course: graphTheory, title: "기말 02 Hall의 정리", kind: .unit, body: body, units: [unit]))?.made)
         func card(_ front: String, _ section: String?, answer: Bool? = nil) -> StudyCard {
             var card = StudyCard(
                 device: workspace.device, at: .now, unitId: unit, kind: answer == nil ? .flip : .trueFalse, front: front, back: "뒤",
@@ -29,7 +29,7 @@ struct NoteCardsModelTests {
             return card
         }
         let cards = [
-            card("홀의 조건", "정리와 증명"), card("이웃 집합", "용어"), card("정규 이분 그래프에는 완전 매칭이 있다.", "정리와 증명", answer: true),
+            card("Hall의 조건", "정리와 증명"), card("이웃 집합", "용어"), card("정규 이분 그래프에는 완전 매칭이 있다.", "정리와 증명", answer: true),
             card("없어진 절의 카드", "보기"),
         ]
         workspace.run(CardSave(course: graphTheory, cards: cards, note: note))
@@ -40,7 +40,7 @@ struct NoteCardsModelTests {
         let m = try made()
         let model = NoteCardsModel(workspace: m.workspace, courseId: graphTheory, noteId: m.note)
         let groups = model.groups
-        #expect(model.exists && model.noteTitle == "기말 02 홀의 정리" && model.unit == m.unit)
+        #expect(model.exists && model.noteTitle == "기말 02 Hall의 정리" && model.unit == m.unit)
         #expect(groups.map(\.title) == ["용어", "정리와 증명", "노트 전체"])
         #expect(groups.map { $0.cards.map(\.card.id) } == [[m.cards[1].id], [m.cards[0].id, m.cards[2].id], [m.cards[3].id]])
         #expect(model.subtitle(groups) == "이 절 0/1 · 노트 0/4" && model.note(groups[1]) == "0/2")
@@ -101,7 +101,7 @@ struct NoteCardsModelTests {
         let m = try made()
         let model = NoteCardsModel(workspace: m.workspace, courseId: graphTheory, noteId: m.note)
         model.choose(model.groups[0])
-        m.workspace.run(NoteWrite(course: graphTheory, note: "Notes/기말 02 홀의 정리.md", text: "# 홀의 정리\n\n## 정리와 증명\n"))
+        m.workspace.run(NoteWrite(course: graphTheory, note: "Notes/기말 02 Hall의 정리.md", text: "# Hall의 정리\n\n## 정리와 증명\n"))
         model.load()
         let groups = model.groups
         #expect(groups.map(\.title) == ["정리와 증명", "노트 전체"])

@@ -46,7 +46,7 @@ struct CardKindMigrationTests {
         #expect(doc.model.cards.map(\.kind) == [.flip] && doc.model.cards[0].answer == nil)
         var asked = StudyCard(
             device: UUID(), at: Date(timeIntervalSince1970: 1_790_000_000), unitId: unit, kind: .trueFalse,
-            front: "모든 정규 이분 그래프에는 완전 매칭이 있다.", back: "홀의 조건을 만족한다.",
+            front: "모든 정규 이분 그래프에는 완전 매칭이 있다.", back: "Hall의 조건을 만족한다.",
             answer: true)
         asked.noteId = UUID()
         asked.noteSection = "정리와 증명"

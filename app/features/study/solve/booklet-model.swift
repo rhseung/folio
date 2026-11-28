@@ -61,7 +61,7 @@ final class BookletModel {
     private(set) var failure: String?
     // Claude에게 그림과 풀이를 맡긴 항목 수와 끝낸 수다. 맡기는 동안만 있다.
     private(set) var drawing: (done: Int, total: Int)?
-    // Claude에게 영어로 옮기게 한 정리 수와 끝낸 수다. 맡기는 동안만 있다.
+    // Claude에게 영어로 옮기게 한 정리와 노트 제목의 수와 끝낸 수다. 맡기는 동안만 있다.
     private(set) var translating: (done: Int, total: Int)?
     private var held: Held?
     @ObservationIgnored private var drafted: (key: DraftKey, study: CourseStudy)?
@@ -184,12 +184,13 @@ final class BookletModel {
         held = nil
     }
 
-    // 노트의 정리를 묶음으로 쓴 뒤, Claude가 있으면 그림을 다시 그리고 빠진 풀이를 쓴다. 그다음 넣은 정리를 영어로 옮긴다. 풀이를
-    // 쓴 뒤에 옮겨야 새로 쓴 풀이까지 한 번에 옮긴다. 옮기지 못한 정리가 남으면 만들지 않고 이유를 보인다. 사용자는 그 정리를
-    // 빼고 다시 만들 수 있다. Tectonic 컴파일은 몇 초가 걸려서 화면 밖에서 하고, 만든 PDF를 액션에 넘긴다.
+    // 노트의 정리를 묶음으로 쓴 뒤, Claude가 있으면 그림을 다시 그리고 빠진 풀이를 쓴다. 그다음 넣은 정리와 노트의 제목을 영어로
+    // 옮긴다. 풀이를 쓴 뒤에 옮겨야 새로 쓴 풀이까지 한 번에 옮긴다. 옮기지 못한 정리가 남으면 만들지 않고 이유를 보인다.
+    // 사용자는 그 정리를 빼고 다시 만들 수 있다. 정리를 넣지 않았으면 제목을 옮기지 못해도 만들고, 표지에 노트의 제목을 빼고
+    // 찍는다. Tectonic 컴파일은 몇 초가 걸려서 화면 밖에서 하고, 만든 PDF를 액션에 넘긴다.
     func make() async {
         let picked = picked
-        guard !building, !picked.isEmpty, let entry else { return }
+        guard !building, !picked.isEmpty, exists else { return }
         building = true
         failure = nil
         held = nil
@@ -211,9 +212,9 @@ final class BookletModel {
                 drawing = nil
             }
         }
-        let english = await TheoremTranslating(workspace: workspace, course: courseId, client: client).run(picked: picked) {
-            [weak self] done, total in self?.translating = (done, total)
-        }
+        let english = await CollectionTranslating(workspace: workspace, course: courseId, client: client).run(
+            picked: picked, cover: noteId
+        ) { [weak self] done, total in self?.translating = (done, total) }
         translating = nil
         if let refusal = english.refusal {
             failure = [refusal, String(localized: .bookletEnglishDrop)].joined(separator: " ")
@@ -225,7 +226,7 @@ final class BookletModel {
             store: loaded.store, file: loaded.file,
             semester: workspace.transcript.semesters.first { $0.id == loaded.file.course.semesterId },
             author: workspace.settings.study.coverName, problems: picked, art: await ProblemArtDrawing.rendered(loaded, picked: picked),
-            edition: ProblemCollectionFiles.Edition(note: entry.title, kind: kind))
+            edition: ProblemCollectionFiles.Edition(note: noteId, kind: kind))
         let (now, calendar) = (workspace.now, workspace.calendar)
         do {
             let built = try await Task.detached { try files.build(at: now, calendar: calendar) }.value

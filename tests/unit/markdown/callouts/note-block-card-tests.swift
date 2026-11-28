@@ -35,7 +35,7 @@ struct NoteBlockCardTests {
     }
 
     @Test func anUntitledTheoremIsNamedByItsKind() throws {
-        let card = try #require(NoteBlockCard.at(line: 1, in: "> [!theorem]\n> 홀의 정리"))
-        #expect(card.front == "Theorem" && card.back == "홀의 정리")
+        let card = try #require(NoteBlockCard.at(line: 1, in: "> [!theorem]\n> Hall의 정리"))
+        #expect(card.front == "Theorem" && card.back == "Hall의 정리")
     }
 }

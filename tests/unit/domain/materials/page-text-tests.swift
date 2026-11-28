@@ -98,7 +98,7 @@ struct TranscriptWindowTests {
         locale: "ko-KR",
         lines: [
             .init(start: 0, end: 5, text: "오늘은 매칭"),
-            .init(start: 5, end: 12, text: "홀의 정리를 본다"),
+            .init(start: 5, end: 12, text: "Hall의 정리를 본다"),
             .init(start: 600, end: 610, text: "증명은 귀납법으로"),
             .init(start: 1200, end: 1205, text: "다음 시간에"),
         ])

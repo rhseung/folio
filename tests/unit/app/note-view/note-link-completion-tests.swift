@@ -20,7 +20,7 @@ struct NoteLinkCompletionTests {
 
         증가 경로가 없으면 최대다. ^max
 
-        ## 쾨니그 정리
+        ## König 정리
 
         이분 그래프에서 최대 매칭과 최소 덮개는 크기가 같다.
         """
@@ -76,11 +76,11 @@ struct NoteLinkCompletionTests {
     }
 
     @Test func headingsOfTheNoteNamed() async throws {
-        let items = await links.candidates(for: try query("[[매칭 정리#쾨|]]"), text: "")
-        #expect(items.map(\.title) == ["쾨니그 정리"])
-        #expect(items.first?.body == "[[note:\(other.uuidString)#쾨니그 정리|매칭 정리]]")
+        let items = await links.candidates(for: try query("[[매칭 정리#Kö|]]"), text: "")
+        #expect(items.map(\.title) == ["König 정리"])
+        #expect(items.first?.body == "[[note:\(other.uuidString)#König 정리|매칭 정리]]")
         let byID = await links.candidates(for: try query("[[note:\(other.uuidString)#||내 이름]]"), text: "")
-        #expect(byID.map(\.body) == ["[[note:\(other.uuidString)#매칭|내 이름]]", "[[note:\(other.uuidString)#쾨니그 정리|내 이름]]"])
+        #expect(byID.map(\.body) == ["[[note:\(other.uuidString)#매칭|내 이름]]", "[[note:\(other.uuidString)#König 정리|내 이름]]"])
     }
 
     @Test func aBlockWithoutAnIDGetsOneInItsNote() async throws {

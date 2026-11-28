@@ -114,13 +114,13 @@ struct ReadingTests {
         try record(
             gist,
             lines: [
-                .init(start: 30, end: 40, text: "매칭의 정의"), .init(start: 75, end: 90, text: "홀의 정리"),
+                .init(start: 30, end: 40, text: "매칭의 정의"), .init(start: 75, end: 90, text: "Hall의 정리"),
                 .init(start: 200, end: 210, text: "증명"),
             ])
         let r = h.cli(["recording", "transcript", "EC4207/10-26(월).m4a", "--from", "1:00", "--to", "3:00", "--json"], gist: gist)
         #expect(r.code == 0, "\(r.err)")
         let lines = array(try json(r.out)["lines"])
-        #expect(lines.map { string($0["text"]) } == ["홀의 정리"])
+        #expect(lines.map { string($0["text"]) } == ["Hall의 정리"])
         #expect(lines.map { string($0["at"]) } == ["1:15"])
         #expect(h.cli(["recording", "transcript", "EC4207/10-26(월).m4a", "--from", "soon"], gist: gist).code == Exit.usage.rawValue)
     }

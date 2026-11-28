@@ -685,12 +685,12 @@ struct MaterialNoteStudyTests {
     func proposed(_ gist: URL) throws {
         try tracked(gist)
         try h.direct(
-            ProblemSetPropose(course: course, material: Self.midtermID, problems: [Problem(number: "1", text: "홀의 정리를 쓰시오.")]),
+            ProblemSetPropose(course: course, material: Self.midtermID, problems: [Problem(number: "1", text: "Hall의 정리를 쓰시오.")]),
             gist: gist)
     }
 
     @Test func problemSetPropose() throws {
-        let problems = [Problem(number: "1", page: 1, text: "홀의 정리를 쓰시오.")]
+        let problems = [Problem(number: "1", page: 1, text: "Hall의 정리를 쓰시오.")]
         let file = try scratch("drafted.json", String(bytes: try JSONEncoder.folio.encode(problems), encoding: .utf8) ?? "")
         try h.expectSame(
             ["problem-set", "propose", "EC4207/2024 Midterm.pdf", "--file", file], prepare: tracked
@@ -768,14 +768,16 @@ struct MaterialNoteStudyTests {
 
     static let theoremEnglish = (text: "If $|N(S)| \\ge |S|$, some matching saturates $X$.", solution: "By induction.")
 
-    // 정리를 묶음으로 쓰고 영어로 옮긴 글을 넣은 정리 노트다. 증명 문제집은 영어 글이 있는 정리만 찍는다.
+    // 정리를 묶음으로 쓰고 영어로 옮긴 글과 노트의 영어 제목을 넣은 정리 노트다. 증명 문제집은 영어 글이 있는 정리만 찍고, 그
+    // 노트의 제목도 영어 제목으로 찍는다.
     static func translatedNote(_ gist: URL, _ h: Harness) throws {
         try summaryNote(gist, h)
         try h.direct(BookletTheorems(course: Harness.graphTheory, note: summary), gist: gist)
+        try h.direct(BookletTitle(course: Harness.graphTheory, note: summary, title: "Final 01 Matchings"), gist: gist)
         try h.direct(
             ProblemEnglishWrite(
                 course: Harness.graphTheory, set: NoteTheorem.setID(note: summary),
-                problem: NoteTheorem.problemID(note: summary, name: "Theorem 1 Hall"), text: theoremEnglish.text,
+                problem: NoteTheorem.problemID(note: summary, name: "Theorem 1 Hall"), name: "Theorem 1 Hall", text: theoremEnglish.text,
                 solution: theoremEnglish.solution), gist: gist)
     }
 
@@ -787,13 +789,37 @@ struct MaterialNoteStudyTests {
         let text = try scratch("statement.tex", Self.theoremEnglish.text)
         let solution = try scratch("proof.tex", Self.theoremEnglish.solution)
         try h.expectSame(
-            ["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--text", text, "--solution", solution], prepare: synced
+            [
+                "problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Theorem 1 Hall's Theorem", "--text", text,
+                "--solution", solution,
+            ], prepare: synced
         ) { _ in
             ProblemEnglishWrite(
                 course: course, set: NoteTheorem.setID(note: Self.summary),
-                problem: NoteTheorem.problemID(note: Self.summary, name: "Theorem 1 Hall"), text: Self.theoremEnglish.text,
-                solution: Self.theoremEnglish.solution)
+                problem: NoteTheorem.problemID(note: Self.summary, name: "Theorem 1 Hall"), name: "Theorem 1 Hall's Theorem",
+                text: Self.theoremEnglish.text, solution: Self.theoremEnglish.solution)
         }
+        // 영어 이름이 없으면 받지 않는다.
+        let gist = try Harness.fixtureCopy()
+        try synced(gist)
+        let unnamed = h.cli(
+            ["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--text", text, "--solution", solution], gist: gist)
+        #expect(unnamed.code != 0)
+        let korean = h.cli(
+            ["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Hall의 정리", "--text", text, "--solution", solution],
+            gist: gist)
+        #expect(korean.code != 0 && korean.err.contains("--name"), "\(korean)")
+    }
+
+    @Test func bookletTitle() throws {
+        let noted: (URL) throws -> Void = { try Self.summaryNote($0, h) }
+        try h.expectSame(["booklet", "title", "EC4207/기말 01 매칭", "Final 01 Matchings"], prepare: noted) { _ in
+            BookletTitle(course: course, note: Self.summary, title: "Final 01 Matchings")
+        }
+        let gist = try Harness.fixtureCopy()
+        try Self.summaryNote(gist, h)
+        #expect(h.cli(["booklet", "title", "EC4207/기말 01 매칭", "기말 01 Matchings"], gist: gist).code != 0)
+        #expect(try h.file(GISTStore(url: gist)).notes.first { $0.id == Self.summary }?.englishTitle == nil)
     }
 
     @Test func bookletMake() throws {
@@ -815,6 +841,18 @@ struct MaterialNoteStudyTests {
             #expect(refused.code != 0 && refused.err.contains("Theorem 1 Hall") && refused.err.contains("problem english"), "\(refused)")
         }
         #expect(try h.file(GISTStore(url: gist)).booklets.isEmpty)
+        // 정리를 옮겨도 그 노트의 영어 제목이 없으면 만들지 않고, 제목을 넣는 명령을 알린다. 정리가 없는 문제풀이 문제집은 만든다.
+        try h.direct(BookletTheorems(course: Harness.graphTheory, note: Self.summary), gist: gist)
+        try h.direct(
+            ProblemEnglishWrite(
+                course: Harness.graphTheory, set: NoteTheorem.setID(note: Self.summary),
+                problem: NoteTheorem.problemID(note: Self.summary, name: "Theorem 1 Hall"), name: "Theorem 1 Hall",
+                text: Self.theoremEnglish.text, solution: Self.theoremEnglish.solution), gist: gist)
+        let untitled = h.cli(["booklet", "make", "EC4207/기말 01 매칭", "proof", "--dry-run"], gist: gist)
+        #expect(untitled.code != 0 && untitled.err.contains("기말 01 매칭") && untitled.err.contains("booklet title"), "\(untitled)")
+        #expect(h.cli(["booklet", "make", "EC4207/기말 01 매칭", "solve", "--dry-run"], gist: gist).code == 0)
+        #expect(h.cli(["booklet", "title", "EC4207/기말 01 매칭", "Final 01 Matchings"], gist: gist).code == 0)
+        #expect(h.cli(["booklet", "make", "EC4207/기말 01 매칭", "proof", "--dry-run"], gist: gist).code == 0)
     }
 
     @Test func bookletShowListsTheNotesTheoremsAndProblems() throws {
@@ -825,17 +863,25 @@ struct MaterialNoteStudyTests {
         #expect(shown.out.contains("기말 01 매칭 Theorem 1 Hall") && shown.out.contains("Exercise 1 1") && !shown.out.contains("Exercise 1 2"))
         // 아직 영어로 옮기지 않은 정리를 표시한다. 옮긴 글을 넣으면 표시가 사라지고 문제집을 만들 수 있다.
         #expect(shown.out.contains("Theorem 1 Hall 영어 글 없음") && !shown.out.contains("Exercise 1 1 영어 글 없음"))
+        // 문제집에 찍는 노트의 영어 제목이 없다고 알린다.
+        #expect(shown.out.contains("PDF에 찍는 영어 제목 없음"))
+        #expect(!h.cli(["booklet", "show", "EC4207/기말 01 매칭", "proof", "--json"], gist: gist).out.contains("englishTitle"))
         #expect(h.cli(["booklet", "theorems", "EC4207/기말 01 매칭"], gist: gist).code == 0)
         let english = h.cli(
             [
-                "problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--text",
+                "problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Theorem 1 Hall's Theorem", "--text",
                 try scratch("statement.tex", Self.theoremEnglish.text), "--solution",
                 try scratch("proof.tex", Self.theoremEnglish.solution),
             ], gist: gist)
         #expect(english.code == 0, "\(english.err)")
+        #expect(h.cli(["booklet", "title", "EC4207/기말 01 매칭", "Final 01 Matchings"], gist: gist).code == 0)
         let translated = h.cli(["booklet", "show", "EC4207/기말 01 매칭", "proof", "--json"], gist: gist)
-        #expect(!h.cli(["booklet", "show", "EC4207/기말 01 매칭", "proof"], gist: gist).out.contains("영어 글 없음"))
+        let listed = h.cli(["booklet", "show", "EC4207/기말 01 매칭", "proof"], gist: gist).out
+        // 목록의 노트 제목과 정리 이름은 노트에 쓴 그대로이고, 문제집에 찍는 영어 제목은 따로 보인다.
+        #expect(!listed.contains("영어 글 없음") && listed.contains("기말 01 매칭 Theorem 1 Hall"))
+        #expect(listed.contains("PDF에 찍는 제목: Final 01 Matchings") && !listed.contains("Hall's Theorem"))
         #expect(translated.out.contains("\"needsEnglish\" : false") && !translated.out.contains("\"needsEnglish\" : true"))
+        #expect(translated.out.contains("\"englishTitle\" : \"Final 01 Matchings\"") && translated.out.contains("\"note\" : \"기말 01 매칭\""))
         #expect(h.cli(["booklet", "make", "EC4207/기말 01 매칭", "proof"], gist: gist).code == 0)
         let json = h.cli(["booklet", "show", "EC4207/기말 01 매칭", "proof", "--json"], gist: gist)
         #expect(json.out.contains(Booklet.id(note: Self.summary, kind: .proof).uuidString) && json.out.contains("\"graded\" : 0"))

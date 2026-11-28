@@ -6,7 +6,7 @@ import Foundation
 @Action(
     "booklet make", "정리 노트의 증명 문제집이나 문제풀이 문제집과 그 풀이집 PDF를 만들어 Study에 두고 계획의 그 단계에 잇기",
     discussion:
-        "문제집은 노트와 종류마다 하나이고, 다시 만들면 그 문제집의 문제와 PDF가 바뀐다. 문제는 그 노트 범위(노트에 이은 단원과 그 하위 단원)의 문제 가운데 그 종류의 문제다. 재료는 과제(assignment), 족보(past_exam), 렉처(lecture: 노트의 정리 블록과 Claude가 쓴 문제), 연습(exercise), 교재(textbook)이고, --source를 빼면 교재를 뺀 전부다. 목록은 booklet show로 본다. 문제를 하나씩 고르려면 folio run의 입력에 problems(문제 ID 배열)를 준다. 계획의 증명과 문제풀이 단계는 이 문제집의 문제 가운데 이 문제집으로 채점받은 문제 수로 찬다. 채점은 problem solve --booklet <노트>로 남긴다. 증명 문제집은 노트의 정리와 증명을 영어로 옮긴 글로 찍는다. 영어 글이 없는 정리가 들어 있으면 만들지 않고 그 정리를 알린다. 앱은 만들 때 Claude에게 옮기게 하고, 명령줄에서는 problem english로 옮긴 글을 넣는다.",
+        "문제집은 노트와 종류마다 하나이고, 다시 만들면 그 문제집의 문제와 PDF가 바뀐다. 문제는 그 노트 범위(노트에 이은 단원과 그 하위 단원)의 문제 가운데 그 종류의 문제다. 재료는 과제(assignment), 족보(past_exam), 렉처(lecture: 노트의 정리 블록과 Claude가 쓴 문제), 연습(exercise), 교재(textbook)이고, --source를 빼면 교재를 뺀 전부다. 목록은 booklet show로 본다. 문제를 하나씩 고르려면 folio run의 입력에 problems(문제 ID 배열)를 준다. 계획의 증명과 문제풀이 단계는 이 문제집의 문제 가운데 이 문제집으로 채점받은 문제 수로 찬다. 채점은 problem solve --booklet <노트>로 남긴다. 문제집에 찍는 글자는 모두 영어다. 증명 문제집은 노트의 정리와 증명을 영어로 옮긴 이름과 글로 찍고, 노트의 제목도 영어 제목으로 찍는다. 영어 글이 없는 정리가 들어 있거나 그 노트의 영어 제목이 없으면 만들지 않고 알린다. 정리가 없는 문제집은 영어 제목이 없어도 만들고, 표지에 노트의 제목을 빼고 종류만 찍는다. 과목에 영어 이름이 없으면 과목 코드만 찍는다. 앱은 만들 때 Claude에게 옮기게 하고, 명령줄에서는 problem english와 booklet title로 옮긴 글을 넣는다.",
     effect: .creates, done: "노트 '{note}'의 문제집을 만들었습니다",
     examples: [
         #"folio booklet make "EC4207/매칭 정리" solve --dry-run"#,
@@ -88,7 +88,7 @@ private struct BookletPlan {
         if let theorems { synced.syncTheorems(theorems, of: entry.id, by: ctx.device, at: ctx.now) }
         self.file = synced
         sources = BookletSource.allCases.filter { (make.sources.isEmpty ? BookletSource.defaults : make.sources).contains($0) }
-        edition = ProblemCollectionFiles.Edition(note: entry.title, kind: make.kind)
+        edition = ProblemCollectionFiles.Edition(note: entry.id, kind: make.kind)
 
         let study = CourseStudy(file: synced, cards: [], log: StudyLog(), settings: settings, calendar: ctx.calendar, now: ctx.now)
         let pick = BookletPick(note: entry.id, kind: make.kind, sources: Set(sources))
