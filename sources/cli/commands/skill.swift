@@ -62,6 +62,11 @@ enum Skill {
         # 둔다. 사용자가 앱의 문제 페이지에서 검토하고 받는다. 그림은 문제의 figures에 쪽과 칸(왼쪽 위 기준 0–1 비율)으로 적고,
         # 소문제들이 함께 딸린 지문과 그 그림은 --groups <지문 JSON>으로 준다. 글은 LaTeX 본문 원문(\textbf, enumerate, $…$)이고 그림을
         # 글로 풀어 쓰지 않는다
+        # 정리 노트의 문제집은 노트와 종류(proof, solve)마다 하나다. `folio booklet show <과목>/<노트> <종류>`로 넣을 문제를 보고
+        # `folio booklet make`로 문제집과 풀이집 PDF를 만든다. 증명 문제집의 맨 앞은 노트의 정리류 블록이고 바로 뒤의 증명 블록이 풀이다.
+        # 사용자가 손으로 푼 PDF를 채점하면 문제마다 `folio problem solve <과목>/<묶음> <번호> <판정> --mode handwriting --booklet <노트>`로
+        # 남긴다. --booklet을 줘야 계획의 증명과 문제풀이 단계가 채점받은 만큼 찬다
+        folio booklet show "EC4207/매칭 정리" solve
         # 개념 카드는 앞뒤(flip)와 참거짓(true_false) 둘이고 `folio card add <과목> --file <카드 JSON>`으로 넣는다. --note로 정리 노트에
         # 잇고 카드마다 noteSection에 그 노트의 절 제목을 적는다. 참거짓 카드는 front가 문장, answer가 답, back이 이유 한 줄이다
         folio card list EC4207 --note "매칭 정리" --dry-run

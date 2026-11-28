@@ -4,6 +4,7 @@
 // `folioMeasure(글, px, 굵기)`로 잰다. 노트는 그림을 이미지로 보여서 페이지의 글꼴과 CSS를 쓸 수 없다.
 import "./jsc-global.js";
 import { texToSVG, shareGlyphs } from "./tex-svg.js";
+import { toTeX } from "./tex.js";
 import { parse, serialize, attr, classes, local, setAttr, walk, elements, textOf, replace, ancestors, escapeText } from "./svg-tree.js";
 import { identity, multiply, invert, apply, parseTransform, outline, along, inFill } from "./svg-geometry.js";
 import { PLACE, PLACED, prepare, render, labelLines, labelPieces, monoPieces, mathBox } from "./mermaid-layout.js";
@@ -221,6 +222,12 @@ export function source(text) {
   } catch {
     return text;
   }
+}
+
+// 정리 노트의 문제집은 노트의 수식을 TeX로 PDF에 넣는다(FolioActions의 NoteTheorems). AsciiMath 노트는 미리보기와 같은
+// 변환기로 바꿔야 노트에서 본 수식과 PDF의 수식이 같다.
+export function asciimath(source) {
+  return toTeX(source, "asciimath");
 }
 
 // MARK: mermaid 도식

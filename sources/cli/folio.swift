@@ -23,7 +23,7 @@ struct Folio: ParsableCommand {
                 ]),
             CommandGroup(
                 name: String(localized: .folioGroupStudy),
-                subcommands: [StudyCommand.self, ProblemSetCommand.self, ProblemCommand.self, CardCommand.self]),
+                subcommands: [StudyCommand.self, ProblemSetCommand.self, ProblemCommand.self, BookletCommand.self, CardCommand.self]),
             CommandGroup(
                 name: String(localized: .folioGroupMaterials),
                 subcommands: [MaterialCommand.self, NoteCommand.self, SearchCommand.self, LinkCommand.self, OpenCommand.self]),

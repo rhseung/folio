@@ -2046,6 +2046,72 @@
           }
         }
       }
+    },
+    "value.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노트"
+          }
+        }
+      }
+    },
+    "error.booklet.not-topic": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "'%@'은(는) 정리 노트가 아닙니다. 문제집은 단원에 이은 낱개 노트(topic)에 만듭니다"
+          }
+        }
+      }
+    },
+    "error.booklet.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제집에 넣을 문제가 없습니다. 재료를 더 켜거나 이 노트의 단원에 문제를 이어 주세요"
+          }
+        }
+      }
+    },
+    "error.booklet.unknown-problem": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 노트의 문제집 목록에 없는 문제가 있습니다. 목록은 booklet show로 봅니다"
+          }
+        }
+      }
+    },
+    "error.problem-kind.theorem": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노트의 정리에서 온 문제는 언제나 증명 문제입니다"
+          }
+        }
+      }
+    },
+    "error.solve.not-in-booklet": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 노트의 문제집에 이 문제가 없습니다. 문제집에 든 문제는 booklet show로 봅니다"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

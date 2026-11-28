@@ -19,6 +19,8 @@ extension MaterialStatus: ExpressibleByArgument {}
 extension GradingMode: ExpressibleByArgument {}
 extension Term: ExpressibleByArgument {}
 extension ProblemSource: ExpressibleByArgument {}
+extension ProblemKind: ExpressibleByArgument {}
+extension BookletSource: ExpressibleByArgument {}
 extension SolveMode: ExpressibleByArgument {}
 extension GradeBasis: ExpressibleByArgument {}
 extension WrongReason: ExpressibleByArgument {}

@@ -34,6 +34,9 @@ public enum NoteFigureFinish {
     // 쓸 때 넣은 것을 걷어 낸, 쓴 사람이 쓴 모양이다. 고쳐 쓸 사람은 이 모양을 읽는다.
     public static func source(_ svg: String) throws -> String { try engine.call("source", svg) }
 
+    // 노트의 AsciiMath 수식을 TeX로 바꾼다. 미리보기와 같은 변환기가 이 엔진에 함께 묶여 있다. 읽지 못한 수식은 nil이다.
+    public static func tex(asciimath source: String) -> String? { try? engine.call("asciimath", source) }
+
     // 노트의 mermaid 블록 하나를 미리보기와 같은 배치로 그려 본 그림 검사 결과다.
     public static func diagramProblems(_ mermaid: String) throws -> [NoteFigure.Problem] {
         let out = try engine.call("diagram", mermaid, FigureStyle.engineJSON)

@@ -31,6 +31,7 @@ extension Queries {
         RecordingTranscript.self,
         SessionList.self,
         SessionShow.self,
+        BookletShow.self,
         CardList.self,
         ProblemSetList.self,
         StudyShow.self,

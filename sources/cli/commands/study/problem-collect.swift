@@ -26,13 +26,7 @@ extension ProblemCommand {
             // 다시 그린 그림이 있으면 여기서 PDF로 그려 빌드한다. 액션은 WebKit 없이 빌드하므로 그대로 두면 자른 그림만 들어간다.
             if !g.dryRun {
                 let store = try ctx.store(c.id), file = try ctx.file(c.id)
-                var art: [UUID: ProblemCollectionFiles.Art] = [:]
-                for (id, doc) in store.problemArt() {
-                    let a = ProblemCollectionFiles.Art(
-                        figure: doc.model.figure.flatMap(PageRender.figurePDF),
-                        solution: doc.model.solutionFigure.flatMap(PageRender.figurePDF))
-                    if a.figure != nil || a.solution != nil { art[id] = a }
-                }
+                let art = store.collectionArt()
                 if !art.isEmpty {
                     let files = ProblemCollectionFiles(
                         store: store, file: file, semester: try ctx.semester(of: file.course), author: try ctx.settings().study.coverName,
