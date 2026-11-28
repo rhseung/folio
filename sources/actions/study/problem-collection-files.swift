@@ -1,3 +1,4 @@
+import FolioCore
 import FolioDomain
 import FolioStorage
 import Foundation
@@ -12,18 +13,44 @@ public struct ProblemCollectionFiles: Sendable {
     let figures: [String: Data]
     public let folder: URL
     let code: String
+    let edition: Edition?
+
+    // 정리 노트의 문제집이다. 과목에 하나뿐인 연습 문제집(`Practice`)과 달리 노트와 종류마다 따로 있어서, 파일 이름과 표지에 노트와
+    // 종류를 쓴다.
+    public struct Edition: Sendable, Equatable {
+        public var note: String
+        public var kind: ProblemKind
+
+        public init(note: String, kind: ProblemKind) {
+            self.note = note
+            self.kind = kind
+        }
+
+        var word: String {
+            switch kind {
+            case .proof: "Proofs"  // strings: data, 파일 이름과 문제집 PDF의 표지
+            case .solve: "Problems"  // strings: data, 파일 이름과 문제집 PDF의 표지
+            }
+        }
+    }
 
     public init(
         store: CourseStore, file: CourseFile, semester: Semester?, author: String, problems: [UUID] = [], sets: [UUID] = [],
-        art: [UUID: Art] = [:]
+        art: [UUID: Art] = [:], edition: Edition? = nil
     ) {
         // 과목 폴더 이름은 `<대표 과목코드> <과목명>`이다. 영어 이름이 있으면 표지에 그것을 쓴다.
         let name = store.url.lastPathComponent
         code = name.split(separator: " ").first.map(String.init) ?? name
+        self.edition = edition
         let english = file.course.titleEn.trimmingCharacters(in: .whitespaces)
         let title = english.isEmpty ? file.course.title : english
-        let chosen = file.problemSets.filter { sets.isEmpty || sets.contains($0.id) }
+        var chosen = file.problemSets.filter { sets.isEmpty || sets.contains($0.id) }
         let picked = problems.isEmpty ? Set(chosen.flatMap(\.problems).map(\.id)) : Set(problems)
+        // 노트의 문제집은 고른 차례가 재료의 차례다(`BookletPick`). 묶음을 그 차례로 찍는다. 연습 문제집은 묶음이 과목에 들어온 차례다.
+        if edition != nil {
+            let first = { (set: ProblemSet) in problems.firstIndex { id in set.problems.contains { $0.id == id } } ?? Int.max }
+            chosen = chosen.enumerated().sorted { (first($0.element), $0.offset) < (first($1.element), $1.offset) }.map(\.element)
+        }
 
         // 그림이 있는 묶음만 문제지를 빌드 폴더에 복사한다. 경로에 공백과 한글이 있어도 graphicx가 읽도록 이름을 새로 짓는다.
         var sheets: [String: URL] = [:], names: [UUID: String] = [:]
@@ -62,6 +89,7 @@ public struct ProblemCollectionFiles: Sendable {
             course: "\(code) \(title)",
             term: semester.flatMap { ProblemCollection.term(year: $0.year, $0.term) },
             author: author.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : author,
+            label: edition.map { "\($0.note) \u{2013} \($0.word)" },
             sections: ProblemCollection.sections(sets: chosen, picked: picked, sheets: names), art: arts)
         folder = TexOutput.folder(for: store.url.appending(path: CourseFolder.study.rawValue))
     }
@@ -78,16 +106,26 @@ public struct ProblemCollectionFiles: Sendable {
         }
     }
 
-    var problemsName: String { "\(code)-Practice-Problems" }  // strings: data, 파일 이름
-    var solutionsName: String { "\(code)-Practice-Solutions" }  // strings: data, 파일 이름
+    // Study에 두는 이름이다. 노트의 문제집은 "EC4207-기말 02 홀의 정리-Proofs"처럼 노트와 종류를 쓴다.
+    var problemsName: String { edition.map { "\(code)-\($0.note)-\($0.word)" } ?? "\(code)-Practice-Problems" }  // strings: data, 파일 이름
+    var solutionsName: String {
+        edition.map { "\(code)-\($0.note)-\($0.word)-Solutions" } ?? "\(code)-Practice-Solutions"  // strings: data, 파일 이름
+    }
     // 손으로 푼 문제집을 Study에 들여올 때의 이름이다. 같은 이름이 있으면 들여오기가 " 2"를 붙인다.
-    public var answersFileName: String { "\(code)-Practice-Answers.pdf" }  // strings: data, 파일 이름
+    public var answersFileName: String {
+        edition.map { "\(code)-\($0.note)-\($0.word)-Answers.pdf" } ?? "\(code)-Practice-Answers.pdf"  // strings: data, 파일 이름
+    }
 
     public var problemsPath: String { "\(CourseFolder.study.rawValue)/\(problemsName).pdf" }
     public var solutionsPath: String { "\(CourseFolder.study.rawValue)/\(solutionsName).pdf" }
 
-    public var problemsTeX: URL { folder.appending(path: problemsName + ".tex") }
-    public var solutionsTeX: URL { folder.appending(path: solutionsName + ".tex") }
+    // 빌드 폴더 안의 이름이다. 노트 이름에는 공백과 한글이 있어서 TeX의 작업 이름으로 쓰지 않고, 이름의 해시로 노트를 가른다.
+    private var buildName: String? {
+        edition.map { "\(code)-Booklet-\($0.word)-\(ContentHash.of($0.note).prefix(8))" }  // strings: data, 빌드 폴더 안의 파일 이름
+    }
+
+    public var problemsTeX: URL { folder.appending(path: (buildName ?? problemsName) + ".tex") }
+    public var solutionsTeX: URL { folder.appending(path: (buildName.map { $0 + "-Solutions" } ?? solutionsName) + ".tex") }
 
     // 두 `.tex`를 쓰고 Tectonic으로 컴파일한다. 몇 초가 걸리므로 앱은 화면 밖에서 부른다.
     public func build(at now: Date, calendar: Calendar) throws -> (problems: URL, solutions: URL) {
@@ -103,5 +141,68 @@ public struct ProblemCollectionFiles: Sendable {
         return (
             try MaterialBuild.compile(problemsTeX, now, calendar), try MaterialBuild.compile(solutionsTeX, now, calendar)
         )
+    }
+}
+
+extension ProblemCollectionFiles {
+    // 두 PDF를 Study에 둔다. 사용자가 손으로 만든 PDF가 같은 이름이면 덮어쓰지 않는다. 이 액션들이 만든 PDF는 해시(`builtHash`)로
+    // 알아본다. dry-run이면 바뀔 파일만 적고 false를 돌려준다. `pdf`와 `solutionsPDF`는 앱이 화면 밖에서 빌드해 둔 것이고,
+    // 없으면 여기서 빌드한다.
+    func place(
+        _ ctx: ActionContext, course: UUID, store: CourseStore, file: CourseFile, pdf: String?, solutionsPDF: String?, overwrite: Bool
+    ) throws -> Bool {
+        let targets = [problemsPath, solutionsPath]
+        var replaces: [String: Bool] = [:]
+        var changes: [Change] = []
+        for target in targets {
+            let exists = FileManager.default.fileExists(atPath: store.fileURL(target).path)
+            let made = file.materials.first { $0.path == target }?.builtHash
+            let ours = try exists && made != nil && made == store.hash(target)
+            if exists, !ours, !overwrite { throw ActionError.conflict(String(localized: .errorBuildWouldReplace(target))) }
+            replaces[target] = exists && !ours
+            changes.append(Change(exists ? .changed : .added, try ctx.relative(course, target)))
+        }
+        guard !ctx.dryRun else {
+            changes.forEach(ctx.record)
+            return false
+        }
+
+        let built: [URL]
+        if let pdf, let solutionsPDF {
+            built = [try MaterialBuild.output(pdf, of: problemsTeX), try MaterialBuild.output(solutionsPDF, of: solutionsTeX)]
+        } else {
+            let made = try build(at: ctx.now, calendar: ctx.calendar)
+            built = [made.problems, made.solutions]
+        }
+        for (target, (source, change)) in zip(targets, zip(built, changes)) {
+            try ctx.io(change) {
+                try FileManager.default.createDirectory(
+                    at: store.fileURL(target).deletingLastPathComponent(), withIntermediateDirectories: true)
+                try store.replaceFile(target, with: source, keepOld: replaces[target] ?? false)
+            }
+        }
+        return true
+    }
+
+    // 둔 PDF를 자료로 등록하고 풀이집을 문제집의 풀이로 잇는다. 과목 문서를 고치는 중에 부른다.
+    func register(in f: inout CourseFile, store: CourseStore, ctx: ActionContext) throws -> (problems: UUID?, solutions: UUID?) {
+        try store.refreshMaterials(in: &f, device: ctx.device, now: ctx.now)
+        var ids: [UUID?] = []
+        for target in [problemsPath, solutionsPath] {
+            guard let i = f.materials.firstIndex(where: { $0.path == target }) else {
+                ids.append(nil)
+                continue
+            }
+            try store.rehash(f.materials[i].id, in: &f, device: ctx.device, now: ctx.now)
+            f.materials[i].builtHash = f.materials[i].hash
+            ids.append(f.materials[i].id)
+        }
+        if let problems = ids[0], let solutions = ids[1], let i = f.materials.firstIndex(where: { $0.id == solutions }),
+            f.materials[i].solutionOf != problems
+        {
+            f.materials[i].solutionOf = problems
+            f.materials[i].touch(by: ctx.device, at: ctx.now)
+        }
+        return (ids[0], ids[1])
     }
 }

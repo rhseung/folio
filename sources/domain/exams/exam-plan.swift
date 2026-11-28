@@ -62,22 +62,38 @@ extension Exam {
 }
 
 extension CourseStudy {
-    // 계획의 진행을 정하는 한 곳이다. 정독은 그 노트에 이은 카드 가운데 시험의 공부 기간이 시작한 뒤에 넘긴 카드를 센다. 카드가
-    // 없는 노트의 정독과 그 밖의 항목은 체크뿐이라, 체크한 항목은 전체를 끝낸 것이고 아니면 한 것이 없다.
+    // 계획의 진행을 정하는 한 곳이다. 정독은 그 노트에 이은 카드 가운데 넘긴 카드를, 증명과 문제풀이는 그 노트의 문제집에 든 문제
+    // 가운데 채점받은 문제를 센다. 둘 다 시험의 공부 기간이 시작한 뒤의 것만 센다. 카드가 없는 노트의 정독, 문제집을 만들지 않은
+    // 단계, 그 밖의 항목은 체크뿐이라, 체크한 항목은 전체를 끝낸 것이고 아니면 한 것이 없다.
     public func progress(of item: ExamPlanItem) -> PlanProgress {
         let checked = manualChecks.contains(item.id)
-        guard item.target.kind == .note, item.target.stage == .read, let note = item.target.id else {
-            return PlanProgress(done: checked ? 1 : 0, total: 1)
-        }
-        let cards = cards(ofNote: note)
-        guard !cards.isEmpty else { return PlanProgress(done: checked ? 1 : 0, total: 1) }
-        if checked { return PlanProgress(done: cards.count, total: cards.count) }
-        let exam = file.exams.first { $0.plan.contains { $0.id == item.id } }
-        return PlanProgress(done: cards.count { $0.isRead(since: exam?.readStart) }, total: cards.count)
+        guard let counted = counted(item), counted.total > 0 else { return PlanProgress(done: checked ? 1 : 0, total: 1) }
+        return checked ? PlanProgress(done: counted.total, total: counted.total) : counted
     }
 
-    // 어제 오답의 진행이다. 다시 맞힌 수는 아직 세지 않아, 남은 오답이 전체이고 한 것은 없다.
-    public var wrongProgress: PlanProgress { PlanProgress(done: 0, total: wrongLeft) }
+    // 저절로 세는 진행이다. 셀 것이 없는 항목은 nil이다.
+    private func counted(_ item: ExamPlanItem) -> PlanProgress? {
+        guard item.target.kind == .note, let note = item.target.id, let stage = item.target.stage else { return nil }
+        let since = file.exams.first { $0.plan.contains { $0.id == item.id } }?.readStart
+        guard let kind = ProblemKind(stage: stage) else {
+            let cards = cards(ofNote: note)
+            return PlanProgress(done: cards.count { $0.isRead(since: since) }, total: cards.count)
+        }
+        return file.booklet(note: note, kind: kind).map { progress(of: $0, since: since) }
+    }
+
+    // 어제까지 틀려 오늘 다시 풀 문제다. 틀린 문제는 다음 공부일에 해설 없이 다시 푼다. 오늘 틀린 문제는 오늘 다시 맞혀도 오답에서
+    // 빠지지 않으므로(`WrongFlow`) 여기 들지 않고 내일의 어제 오답이 된다.
+    public var carriedWrong: [ProblemRecord] {
+        allProblems.filter { r in WrongFlow.status(r.attempts.filter { $0.day < today }.map { ($0.day, !$0.verdict.isMistake) }).needsWork }
+    }
+
+    // 어제 오답의 진행이다. 전체는 오늘 공부일이 시작할 때 남아 있던 오답이고, 한 것은 그 가운데 오늘 다시 풀어 맞혀 오답에서 빠진
+    // 문제다.
+    public var wrongProgress: PlanProgress {
+        let carried = carriedWrong
+        return PlanProgress(done: carried.count { !$0.status.needsWork }, total: carried.count)
+    }
 
     public func isDone(_ item: ExamPlanItem) -> Bool { progress(of: item).isDone }
 
@@ -164,10 +180,11 @@ extension CourseStudy {
         }
     }
 
-    // 남은 오답이 있으면 오늘의 맨 앞 줄이다. 틀린 문제는 다음 공부일의 맨 앞에 해설 없이 다시 푼다.
+    // 어제까지의 오답이 있으면 오늘의 맨 앞 줄이다. 모두 다시 맞힌 뒤에도 그날은 끝낸 줄로 남는다. 다른 줄처럼 그날 한 일이
+    // 보여야 하기 때문이다.
     public var wrongRow: PlanRow? {
         let progress = wrongProgress
-        guard progress.left > 0 else { return nil }
+        guard progress.total > 0 else { return nil }
         return PlanRow(
             id: "wrong-\(file.course.id)", courseId: file.course.id, examId: nil, kind: .wrong(progress),
             title: String(localized: .examPlanTitleWrong), subject: nil, day: today, lateFrom: nil, steps: [])

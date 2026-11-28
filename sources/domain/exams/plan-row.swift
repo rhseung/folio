@@ -82,8 +82,8 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
     public func link(for stage: PlanStage?) -> AppLink? {
         switch kind {
         case .note(let note):
-            // 증명과 문제풀이는 문제집으로 푼다. 줄의 이름을 누르면 노트를 연다.
-            if let stage, stage != .read { return .course(courseId, page: .problems) }
+            // 증명과 문제풀이는 그 노트의 문제집으로 푼다. 문제집이 없으면 그 주소가 만들기를 연다. 줄의 이름을 누르면 노트를 연다.
+            if let kind = stage.flatMap(ProblemKind.init(stage:)) { return .booklet(note, kind) }
             return AppLink(.note, note)
         case .makeNote(let unit): return AppLink(.unit, unit)
         case .wrong, .mock, .custom: return nil

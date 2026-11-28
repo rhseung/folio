@@ -73,7 +73,8 @@ struct PlanModelTests {
             return
         }
         #expect(unit == AppLink(.unit, p.coloring) && note == AppLink(.note, p.hall) && name == note)
-        #expect(problems == .course(graphTheory, page: .problems))
+        // 증명과 문제풀이 칩은 그 노트의 문제집을 연다. 문제집이 없으면 같은 주소가 만들기를 연다.
+        #expect(problems == .booklet(p.hall, .proof))
         // 정독 칩만 노트 옆 칸에 그 노트의 카드를 연다. 줄의 이름은 노트만 연다.
         #expect(cards == AppLink(.noteCards, p.hall) && besideUnit == nil && besideName == nil && besideProblems == nil)
     }

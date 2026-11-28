@@ -16,7 +16,7 @@ public enum Area {
                 "category",
             ]
         ),
-        ("study", ["today", "review", "quiz", "card", "problem-set", "problem", "study", "notification", "day-ribbon"]),
+        ("study", ["today", "review", "quiz", "card", "problem-set", "problem", "booklet", "study", "notification", "day-ribbon"]),
         ("lms", ["lms"]),
         ("claude", ["chat", "proposal"]),
         ("search", ["search"]),

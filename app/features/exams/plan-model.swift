@@ -111,6 +111,10 @@ final class PlanModel {
         var parts: [String] = []
         if showsCourse, let course = workspace.course(row.courseId) { parts.append(course.title) }
         if let subject = row.subject { parts.append(String(localized: .planUnit(subject))) }
+        // 어제 오답은 다시 맞힌 만큼을 적는다. 줄에 단계 칩이 없어 진행을 보일 자리가 여기뿐이다.
+        if case .wrong(let progress) = row.kind, progress.isStarted {
+            parts.append(String(localized: .planWrongFixed(progress.total, progress.done)))
+        }
         if case .course(let id) = scope, plannedExams(in: id).count > 1, let exam = exam(of: row) { parts.append(exam.title) }
         if let from = row.lateFrom { parts.append(String(localized: .planFrom(dayLabel(from)))) }
         return parts.joined(separator: " · ")
@@ -118,7 +122,8 @@ final class PlanModel {
 
     func badge(_ row: PlanRow) -> (text: String, tone: Tone)? {
         switch row.kind {
-        case .wrong(let progress): (String(localized: .planNoteWrong(progress.left)), .danger)
+        // 모두 다시 맞힌 줄은 끝낸 줄이라 꼬리표를 떼고, 한 만큼은 둘째 줄이 말한다.
+        case .wrong(let progress): progress.isDone ? nil : (String(localized: .planNoteWrong(progress.left)), .danger)
         case .makeNote where !row.isDone: (String(localized: .planNoNote), .warning)
         case .makeNote, .note, .mock, .custom: nil
         }

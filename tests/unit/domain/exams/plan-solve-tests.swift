@@ -31,8 +31,8 @@ struct PlanSolveTests {
         return Fixture(file: file, exam: exam, past: past, exercise: exercise, scoped: scoped)
     }
 
-    func study(_ f: Fixture, log: StudyLog = StudyLog()) -> CourseStudy {
-        CourseStudy(file: f.file, cards: [], log: log, settings: Settings(), calendar: Calendar(identifier: .gregorian), now: at)
+    func study(_ f: Fixture, log: StudyLog = StudyLog(), now: Date? = nil) -> CourseStudy {
+        CourseStudy(file: f.file, cards: [], log: log, settings: Settings(), calendar: Calendar(identifier: .gregorian), now: now ?? at)
     }
 
     func row(_ kind: PlanRow.Kind, _ f: Fixture) -> PlanRow {
@@ -66,7 +66,9 @@ struct PlanSolveTests {
             (at, ProblemSolveEvent(setId: f.exercise.id, problemId: f.exercise.problems[0].id, verdict: .wrong, basis: .key)),
             (at, ProblemSolveEvent(setId: f.past.id, problemId: f.past.problems[1].id, verdict: .partial, basis: .solution)),
         ]
-        let s = study(f, log: StudyLog(solves: solves))
+        // 틀린 날에는 줄이 없고 다음 공부일에 생긴다. 오늘 틀린 문제는 오늘 다시 맞혀도 오답에서 빠지지 않기 때문이다.
+        #expect(study(f, log: StudyLog(solves: solves)).wrongRow == nil)
+        let s = study(f, log: StudyLog(solves: solves), now: at.addingTimeInterval(86_400))
         let wrong = try #require(s.wrongRow)
         #expect(wrong.kind == .wrong(PlanProgress(done: 0, total: 2)) && !wrong.isDone)
         #expect(s.solve(wrong, seed: 1)?.problems == [f.past.problems[1].id, f.exercise.problems[0].id])

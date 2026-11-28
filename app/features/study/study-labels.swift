@@ -39,6 +39,19 @@ extension ProblemSource {
         case .exercise: String(localized: .problemSourceExercise)
         case .assignment: String(localized: .problemSourceAssignment)
         case .claude: String(localized: .problemSourceClaude)
+        case .note: String(localized: .problemSourceNote)
+        }
+    }
+}
+
+extension BookletSource {
+    var label: String {
+        switch self {
+        case .assignment: String(localized: .bookletSourceAssignment)
+        case .pastExam: String(localized: .bookletSourcePastExam)
+        case .lecture: String(localized: .bookletSourceLecture)
+        case .exercise: String(localized: .bookletSourceExercise)
+        case .textbook: String(localized: .bookletSourceTextbook)
         }
     }
 }

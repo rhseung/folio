@@ -49,7 +49,9 @@ extension ClaudeClient {
                 children. Pick "format": true_false, choice (copy the options), short (a single value, expression or word) \
                 or written (a derivation, proof or explanation). Pick "size" by how much writing a full answer takes, not by \
                 format: half when the answer fits in half an A4 page, including short proofs, and full for long proofs, \
-                case analyses or big computations. When a solution document is given, set "answer" for \
+                case analyses or big computations. Set "kind" to proof when the problem asks to prove, show, derive or justify \
+                a statement, and to solve when it asks to compute, find, construct or decide something; a true_false, choice \
+                or short problem is always solve. When a solution document is given, set "answer" for \
                 true_false (참 or 거짓), choice (the exact option text) and short problems, copy the worked solution into \
                 "solution", and set "solutionPage" to its 1-based page in the solution document. Otherwise leave them null. \
                 Set "units" to the exact titles of the course units the problem tests, most specific first; never invent \

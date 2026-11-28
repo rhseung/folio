@@ -36,6 +36,8 @@ struct LinkNameTests {
         #expect(name(AppLink(.note, note.id)) == .item("기말 02 홀의 정리"))
         #expect(name(AppLink(.noteCards, note.id)) == .noteCards(note: "기말 02 홀의 정리") && name(AppLink(.noteCards, UUID())) == nil)
         #expect(LinkName.noteCards(note: "a").namesItem)
+        #expect(name(.booklet(note.id, .proof)) == .booklet(note: "기말 02 홀의 정리", kind: .proof) && name(.booklet(UUID(), .solve)) == nil)
+        #expect(LinkName.booklet(note: "a", kind: .solve).namesItem)
     }
 
     @Test func coursePagesAreNotItems() {

@@ -8,6 +8,8 @@ import Foundation
 extension GeneratedCommands {
     struct ProblemSolve: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "solve", abstract: "문제를 풀고 채점한 결과를 기록", discussion: """
+            정리 노트의 문제집으로 낸 풀이의 채점은 --booklet에 그 노트를 준다. 계획의 증명과 문제풀이 단계는 문제집으로 받은 채점만 센다.
+
             예시:
               folio problem solve \"EC4207/Exercise 1\" 2 correct --basis solution
               folio problem solve \"EC4207/Exercise 1\" 3a wrong --reason concept --answer \"K_{3,3}\"
@@ -22,6 +24,7 @@ extension GeneratedCommands {
         @Option(help: "참거짓을 고른 이유 한 줄") var why: String?
         @Option(help: "틀린 이유: concept, method, calculation, misread, time") var reason: WrongReason?
         @Option(help: "채점이 남긴 말. 여러 번 줄 수 있다") var feedback: [String] = []
+        @Option(help: ArgumentHelp("이 채점을 진행으로 세는 문제집의 정리 노트. 그 노트의 문제집 가운데 이 문제가 든 문제집에 센다", valueName: "booklet"), completion: Complete.ref(.note)) var booklet: String?
 
         func run() throws {
             let ctx = try CLI.context(g)
@@ -39,6 +42,7 @@ extension GeneratedCommands {
                 why: why,
                 reason: reason,
                 feedback: feedback,
+                booklet: try booklet.map { try r.id(.note, $0, in: c) },
                 run: nil
             )
             try perform(spec: action, g, ctx: ctx)

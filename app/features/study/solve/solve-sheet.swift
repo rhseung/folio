@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 struct SolveSheet: View {
     @Bindable var model: SolveSheetModel
     let onClose: (GoBackAction, OpenLinkAction) -> Void
+    // 정리 노트의 문제집은 문제를 다시 골라 다시 만든다. 그 문제집을 연 화면이 만들기로 돌아간다.
+    var onRemake: (() -> Void)?
     @Environment(\.goBack) private var goBack
     @Environment(\.openLink) private var openLink
     @State private var choosing = false
@@ -16,7 +18,11 @@ struct SolveSheet: View {
         Page(maxWidth: Theme.Size.solveSheet) {
             header
             if model.isMock { timer }
-            Block(String(localized: .solveCollection), note: CourseFolder.study.rawValue) { Card { collectionRow } }
+            Block(title: String(localized: .solveCollection), note: CourseFolder.study.rawValue) {
+                if let onRemake { Button(.bookletRemake, action: onRemake).buttonStyle(.ghost).disabled(model.grading) }
+            } content: {
+                Card { collectionRow }
+            }
             Block(String(localized: .solveSheetSubmitted)) { submission }
             if model.isGraded { grades } else { problems }
             if model.isGraded { results }
@@ -29,7 +35,7 @@ struct SolveSheet: View {
 
     var header: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            PageHeader(title: String(localized: model.isMock ? .solveModeMock : .solveSheetTitle), subtitle: model.subtitle)
+            PageHeader(title: model.title, subtitle: model.subtitle)
             Spacer(minLength: Theme.Space.m)
             Button(.commonClose) { onClose(goBack, openLink) }.keyboardShortcut(.cancelAction)
         }
@@ -59,18 +65,30 @@ struct SolveSheet: View {
         }
     }
 
+    // 좁은 칸에서는 단추가 이름 아래로 내려간다. 채점한 뒤에는 단추가 셋이고 노트의 문제집은 파일 이름이 길다.
     var collectionRow: some View {
         CardRow(last: true) {
-            LineIcon(symbol: "doc.text")
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(.solveCollection).lineLimit(1)
-                Text(model.collectionDetail).font(Theme.Typeface.caption)
-                    .foregroundStyle(
-                        model.collectionFailure != nil || model.asksToReplaceCollection ? Theme.Palette.warning : Theme.Palette.textTertiary
-                    )
-                    .lineLimit(2)
+            FoldingRow {
+                HStack(spacing: Theme.Space.m) {
+                    LineIcon(symbol: "doc.text")
+                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                        Text(.solveCollection).lineLimit(1)
+                        Text(model.collectionDetail).font(Theme.Typeface.caption)
+                            .foregroundStyle(
+                                model.collectionFailure != nil || model.asksToReplaceCollection
+                                    ? Theme.Palette.warning : Theme.Palette.textTertiary
+                            )
+                            .lineLimit(2)
+                    }
+                }
+            } control: {
+                collectionButtons
             }
-            Spacer(minLength: Theme.Space.m)
+        }
+    }
+
+    @ViewBuilder var collectionButtons: some View {
+        Group {
             if model.asksToReplaceCollection {
                 Button(.solveCollectionReplace) { model.replaceCollection() }.buttonStyle(.secondary)
             } else if let collection = model.collection, !model.buildingCollection {
@@ -81,10 +99,12 @@ struct SolveSheet: View {
                 ShareLink(item: collection.url) { Label(String(localized: .solveCollectionShare), systemImage: "square.and.arrow.up") }
                     .buttonStyle(.secondary)
             } else {
-                Button(model.collectionTitle) { Task { await model.buildCollection() } }
+                // 노트의 문제집은 PDF가 없어졌으면 문제를 다시 골라 만든다.
+                Button(model.collectionTitle) { if let onRemake { onRemake() } else { Task { await model.buildCollection() } } }
                     .buttonStyle(.prominent).disabled(model.buildingCollection)
             }
         }
+        .fixedSize()
     }
 
     // 끌어 놓기는 포인터와 iPad의 손가락 끌기가 함께 쓰고, 고르기 단추가 같은 일을 한다.

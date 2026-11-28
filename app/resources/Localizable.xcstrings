@@ -24816,6 +24816,226 @@
           }
         }
       }
+    },
+    "problem-source.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 노트"
+          }
+        }
+      }
+    },
+    "booklet.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 문제집"
+          }
+        }
+      }
+    },
+    "booklet.named": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@ 문제집"
+          }
+        }
+      }
+    },
+    "booklet.sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재료"
+          }
+        }
+      }
+    },
+    "booklet.problems": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제"
+          }
+        }
+      }
+    },
+    "booklet.problems-note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld · 고름 %2$lld"
+          }
+        }
+      }
+    },
+    "booklet.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제 %1$lld · 풀이 %2$lld"
+          }
+        }
+      }
+    },
+    "booklet.make": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF 만들기"
+          }
+        }
+      }
+    },
+    "booklet.remake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 만들기"
+          }
+        }
+      }
+    },
+    "booklet.source.assignment": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과제"
+          }
+        }
+      }
+    },
+    "booklet.source.past-exam": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "족보"
+          }
+        }
+      }
+    },
+    "booklet.source.lecture": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "렉처"
+          }
+        }
+      }
+    },
+    "booklet.source.exercise": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연습"
+          }
+        }
+      }
+    },
+    "booklet.source.textbook": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "교재 연습"
+          }
+        }
+      }
+    },
+    "booklet.move-to": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 문제집으로 옮기기"
+          }
+        }
+      }
+    },
+    "booklet.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "넣을 문제 없음"
+          }
+        }
+      }
+    },
+    "booklet.empty-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 노트의 단원에 이은 과제와 족보 문제, 노트의 정리 블록이 여기 뜹니다."
+          }
+        }
+      }
+    },
+    "booklet.pick-all": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두 넣기"
+          }
+        }
+      }
+    },
+    "booklet.pick-none": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두 빼기"
+          }
+        }
+      }
+    },
+    "plan.wrong-fixed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld개 중 %2$lld개 다시 맞힘"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

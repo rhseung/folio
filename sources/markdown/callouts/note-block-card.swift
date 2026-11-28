@@ -16,26 +16,12 @@ public struct NoteBlockCard: Equatable, Sendable {
         let note = ParsedNote(text)
         guard
             let quote = note.document.children.compactMap({ $0 as? BlockQuote }).first(where: { note.lines(of: $0)?.lowerBound == line }),
-            let header = quote.calloutHeader, callouts[header.type]?.makesCard ?? false, let lines = note.lines(of: quote)
+            let header = quote.calloutHeader, callouts[header.type]?.makesCard ?? false, let lines = note.lines(of: quote),
+            let body = note.calloutBody(quote), !body.text.isEmpty
         else { return nil }
-        let rows = note.bodyLines[(lines.lowerBound - 1)...(lines.upperBound - 1)].map { row in
-            let quoted = row.drop { $0 == " " }
-            guard quoted.hasPrefix(">") else { return String(quoted) }
-            let rest = quoted.dropFirst()
-            return String(rest.hasPrefix(" ") ? rest.dropFirst() : rest)
-        }
-        var body = Array(rows.dropFirst())
-        var id: String?
-        if let last = body.indices.last {
-            let (rest, found) = BlockID.strip(body[last])
-            body[last] = rest
-            id = found
-        }
-        let back = body.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         let title = header.title.trimmingCharacters(in: .whitespaces)
         let front = title.isEmpty ? header.type.prefix(1).uppercased() + header.type.dropFirst() : title
-        guard !back.isEmpty else { return nil }
-        return NoteBlockCard(type: header.type, front: front, back: back, blockID: id, lines: lines)
+        return NoteBlockCard(type: header.type, front: front, back: body.text, blockID: body.blockID, lines: lines)
     }
 
     // 카드가 기억하는 블록 ID로 콜아웃을 다시 찾는다. 원본에 맞춰 카드를 고칠 때 쓴다.

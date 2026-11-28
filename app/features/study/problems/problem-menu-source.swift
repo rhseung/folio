@@ -11,7 +11,9 @@ struct ProblemMenuSource: ItemMenuSource {
     let openLink: OpenLinkAction
     let sheets: ItemSheetsAction
 
-    var commands: [ProblemMenuCommand] { ProblemMenuCommand.commands(hasPage: set.materialId != nil) }
+    var commands: [ProblemMenuCommand] { ProblemMenuCommand.commands(hasPage: set.materialId != nil, fromNote: set.source == .note) }
+
+    private var other: ProblemKind { problem.bookletKind == .proof ? .solve : .proof }
 
     func row(_ command: ProblemMenuCommand) -> MenuRow {
         switch command {
@@ -29,6 +31,10 @@ struct ProblemMenuSource: ItemMenuSource {
                 .action {
                     openLink.solve(SolveRequest(course: courseId, set: set.id, problems: [problem.id]))
                 })
+        case .moveKind:
+            MenuRow(
+                command, .bookletMoveTo(other.stage.label), "arrow.left.arrow.right",
+                .action { workspace.run(ProblemKindSet(course: courseId, set: set.id, problem: problem.id, kind: other)) })
         case .edit:
             .edit(command) { sheets.present(.problem(course: courseId, set: set.id, problem: problem.id)) }
         case .remove:

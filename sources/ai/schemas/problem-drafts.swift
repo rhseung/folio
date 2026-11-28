@@ -81,11 +81,14 @@ public struct ProblemDrafts: StructuredResult, Equatable {
         public var figures: [RegionRef]?
         // 문제집 PDF의 칸 크기(half, full)다. 문제지를 뽑을 때만 채운다.
         public var size: String?
+        // 증명 문제집과 문제풀이 문제집 가운데 어디에 들어갈지(proof, solve)다. 문제지를 뽑을 때만 채운다.
+        public var kind: String?
 
         public init(
             number: String, parent: String? = nil, points: Double? = nil, page: Int? = nil, text: String, format: String = "written",
             options: [String] = [], answer: String? = nil, units: [String] = [], solution: String? = nil, solutionPage: Int? = nil,
-            lecturePages: [LecturePageRef]? = nil, region: RegionRef? = nil, figures: [RegionRef]? = nil, size: String? = nil
+            lecturePages: [LecturePageRef]? = nil, region: RegionRef? = nil, figures: [RegionRef]? = nil, size: String? = nil,
+            kind: String? = nil
         ) {
             self.number = number
             self.parent = parent
@@ -102,6 +105,7 @@ public struct ProblemDrafts: StructuredResult, Equatable {
             self.region = region
             self.figures = figures
             self.size = size
+            self.kind = kind
         }
 
         // 단원은 제목으로, 렉처는 프롬프트에 적은 이름(`lectures`의 키)으로 받는다. 없는 제목과 이름은 버린다. Claude가 지어내도
@@ -118,7 +122,8 @@ public struct ProblemDrafts: StructuredResult, Equatable {
                 solution: solution.flatMap { $0.isEmpty ? nil : $0 }, solutionPage: solutionPage,
                 lecturePages: (lecturePages ?? []).compactMap { ref in
                     lectures[ref.lecture].map { ProblemPage(materialId: $0, page: ref.page) }
-                }, region: region?.region, figures: (figures ?? []).compactMap(\.region), size: size.flatMap(ProblemSize.init(rawValue:)))
+                }, region: region?.region, figures: (figures ?? []).compactMap(\.region), size: size.flatMap(ProblemSize.init(rawValue:)),
+                kind: kind.flatMap(ProblemKind.init(rawValue:)))
         }
     }
 
@@ -156,6 +161,7 @@ public struct ProblemDrafts: StructuredResult, Equatable {
         properties.merging([
             "region": Schema.nullable(region), "figures": Schema.array(region),
             "size": Schema.nullable(Schema.enumeration(ProblemSize.allCases.map(\.rawValue))),
+            "kind": Schema.nullable(Schema.enumeration(ProblemKind.allCases.map(\.rawValue))),
         ]) { a, _ in a })
 
     static let group = Schema.object([

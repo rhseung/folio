@@ -22,6 +22,7 @@ struct PlanCourse {
     var exam: Exam
     var otherExams: [Exam] = []
     var sets: [ProblemSet] = []
+    var booklets: [Booklet] = []
     var cards: [StudyCard] = []
 
     static func at(_ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0) -> Date {
@@ -58,7 +59,9 @@ struct PlanCourse {
     }
 
     var file: CourseFile {
-        CourseFile(course: course, units: [matching, hall, paths, coloring], exams: [exam] + otherExams, problemSets: sets, notes: notes)
+        CourseFile(
+            course: course, units: [matching, hall, paths, coloring], exams: [exam] + otherExams, problemSets: sets, notes: notes,
+            booklets: booklets)
     }
 
     func study(now: Date, log: StudyLog = StudyLog(), settings: Settings = Settings()) -> CourseStudy {
@@ -382,9 +385,11 @@ struct ExamPlanTests {
         #expect(!course.exam.plan.contains { $0.title == "어제 오답" })
         #expect(study.solve(board.today[0], seed: 1)?.problems == set.problems.map(\.id))
 
-        // 다음 공부일에 맞힌 문제는 오답에서 빠진다.
+        // 다음 공부일에 맞힌 문제는 오답에서 빠지고, 줄은 다시 맞힌 만큼 찬다. 남은 문제만 다시 연다.
         let fixed = course.study(now: PlanCourse.at(12, 9, 12), log: StudyLog(solves: solves + [(PlanCourse.at(12, 9, 11), right)]))
-        #expect(fixed.planBoard([course.exam]).today.first?.kind == .wrong(PlanProgress(done: 0, total: 1)))
+        let row = try #require(fixed.planBoard([course.exam]).today.first)
+        #expect(row.kind == .wrong(PlanProgress(done: 1, total: 2)) && fixed.planBoard([course.exam]).wrong == 1)
+        #expect(fixed.solve(row, seed: 1)?.problems == [set.problems[1].id])
     }
 
     @Test func twoExamsOfACourseShareOneBoardWithNoteMakingFirst() throws {
@@ -441,16 +446,17 @@ struct ExamPlanTests {
         #expect(finished.isDone && finished.open.isEmpty && finished.commands(today: done.today) == [.done(true), .remove])
     }
 
-    @Test func aStepOpensItsNoteOrTheProblemsPage() throws {
+    @Test func aStepOpensItsNoteOrTheNotesBooklet() throws {
         var course = PlanCourse()
         let hall = course.noteId("기말 02 홀의 정리")
         try planned(&course, on: PlanCourse.at(12, 8), proofs: [hall])
         let board = course.study(now: PlanCourse.at(12, 8, 12)).planBoard([course.exam])
-        let courseId = course.course.id
         #expect(board.today[0].link(for: nil) == AppLink(.unit, course.coloring.id))
-        #expect(board.today[1].link(for: .read) == AppLink(.note, hall))
-        #expect(board.today[1].link(for: .proof) == .course(courseId, page: .problems))
-        #expect(board.today[1].link(for: .solve) == .course(courseId, page: .problems))
+        #expect(board.today[1].link(for: .read) == AppLink(.note, hall) && board.today[1].link(for: nil) == AppLink(.note, hall))
+        // 증명과 문제풀이는 그 노트의 문제집을 연다. 문제집이 없으면 같은 주소가 만들기를 연다.
+        #expect(board.today[1].link(for: .proof) == .booklet(hall, .proof))
+        #expect(board.today[1].link(for: .solve) == .booklet(hall, .solve))
+        #expect(board.today[1].companion(for: .proof) == nil)
     }
 
     // MARK: Progress

@@ -13,6 +13,7 @@ public struct CourseFile: Codable, Sendable, Equatable {
     public var policy: GradePolicy
     public var attendance: [Attendance]
     public var problemSets: [ProblemSet]
+    public var booklets: [Booklet]
     public var recordings: [Recording]
     public var notes: [NoteEntry]
     // 이 문서에 적용한 제안의 ID다. 비어 있으면 파일에 쓰지 않는다.
@@ -23,7 +24,7 @@ public struct CourseFile: Codable, Sendable, Equatable {
         assignments: [Assignment] = [],
         components: [GradeComponent] = [], scores: [ScoreEntry] = [], policy: GradePolicy = .init(), attendance: [Attendance] = [],
         problemSets: [ProblemSet] = [],
-        recordings: [Recording] = [], notes: [NoteEntry] = []
+        recordings: [Recording] = [], notes: [NoteEntry] = [], booklets: [Booklet] = []
     ) {
         self.course = course
         self.materials = materials
@@ -36,6 +37,7 @@ public struct CourseFile: Codable, Sendable, Equatable {
         self.policy = policy
         self.attendance = attendance
         self.problemSets = problemSets
+        self.booklets = booklets
         self.recordings = recordings
         self.notes = notes
     }
@@ -54,6 +56,7 @@ public struct CourseFile: Codable, Sendable, Equatable {
         policy = try c.decodeIfPresent(GradePolicy.self, forKey: .policy) ?? .init()
         attendance = try c.decodeIfPresent([Attendance].self, forKey: .attendance) ?? []
         problemSets = try c.decodeIfPresent([ProblemSet].self, forKey: .problemSets) ?? []
+        booklets = try c.decodeIfPresent([Booklet].self, forKey: .booklets) ?? []
         recordings = try c.decodeIfPresent([Recording].self, forKey: .recordings) ?? []
         notes = try c.decodeIfPresent([NoteEntry].self, forKey: .notes) ?? []
         appliedProposals = try c.decodeIfPresent([UUID].self, forKey: .appliedProposals)
@@ -81,6 +84,7 @@ public struct CourseFile: Codable, Sendable, Equatable {
         m.scores = Self.union(base.scores, rest.scores)
         m.attendance = Self.union(base.attendance, rest.attendance)
         m.problemSets = Self.union(base.problemSets, rest.problemSets)
+        m.booklets = Self.union(base.booklets, rest.booklets)
         m.recordings = Self.union(base.recordings, rest.recordings)
         m.notes = Self.union(base.notes, rest.notes)
         let applied = (base.appliedProposals ?? []) + (rest.appliedProposals ?? []).filter { !base.hasApplied($0) }
@@ -101,6 +105,7 @@ public struct CourseFile: Codable, Sendable, Equatable {
         Self.touch(&scores, before.scores, device, date)
         Self.touch(&attendance, before.attendance, device, date)
         Self.touch(&problemSets, before.problemSets, device, date)
+        Self.touch(&booklets, before.booklets, device, date)
         Self.touch(&recordings, before.recordings, device, date)
         Self.touch(&notes, before.notes, device, date)
     }

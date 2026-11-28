@@ -736,6 +736,84 @@ struct MaterialNoteStudyTests {
     @Test func unitDone() throws {
         try h.expectSame(["unit", "done", "EC4207/매칭"], setup: [Self.addUnit]) { _ in UnitDone(course: course, unit: Self.unit) }
     }
+
+    // MARK: Booklets
+
+    static let summary = uuid("A0000000-0000-4000-8000-0000000000F3")
+
+    // 매칭 단원에 이은 정리 노트(정리 하나와 그 증명)와, 그 단원의 증명 문제와 풀이 문제다.
+    static func summaryNote(_ gist: URL, _ h: Harness) throws {
+        try h.direct(UnitAdd(id: unit, course: Harness.graphTheory, title: "매칭"), gist: gist)
+        try ActionContext(gist: GISTStore(url: gist), device: h.device, now: h.now).editSettings { $0.newNoteMath = .latex }
+        try h.direct(
+            NoteAdd(
+                id: summary, course: Harness.graphTheory, title: "기말 01 매칭", kind: .unit,
+                body: "> [!theorem] Hall\n> $|N(S)| \\ge |S|$이면 포화하는 매칭이 있다.\n\n> [!proof]\n> 귀납법으로 보인다.\n", units: [unit]),
+            gist: gist)
+        try h.direct(
+            ProblemSetAdd(
+                id: set, course: Harness.graphTheory, title: "Exercise 1",
+                problems: [
+                    Problem(number: "1", text: "Prove that $G$ has a perfect matching.", unitIds: [unit]),
+                    Problem(number: "2", text: "Find a maximum matching.", unitIds: [unit]),
+                ]), gist: gist)
+    }
+
+    @Test func bookletTheorems() throws {
+        let noted: (URL) throws -> Void = { try Self.summaryNote($0, h) }
+        try h.expectSame(["booklet", "theorems", "EC4207/기말 01 매칭"], prepare: noted) { _ in
+            BookletTheorems(course: course, note: Self.summary)
+        }
+    }
+
+    @Test func bookletMake() throws {
+        let noted: (URL) throws -> Void = { try Self.summaryNote($0, h) }
+        try h.expectSame(["booklet", "make", "EC4207/기말 01 매칭", "proof"], prepare: noted) { _ in
+            BookletMake(course: course, note: Self.summary, kind: .proof)
+        }
+        try h.expectSame(["booklet", "make", "EC4207/기말 01 매칭", "solve", "--source", "exercise"], prepare: noted) { _ in
+            BookletMake(course: course, note: Self.summary, kind: .solve, sources: [.exercise])
+        }
+        // 문제가 없는 재료만 켜면 만들지 않는다.
+        let gist = try Harness.fixtureCopy()
+        try Self.summaryNote(gist, h)
+        #expect(h.cli(["booklet", "make", "EC4207/기말 01 매칭", "solve", "--source", "textbook"], gist: gist).code != 0)
+    }
+
+    @Test func bookletShowListsTheNotesTheoremsAndProblems() throws {
+        let gist = try Harness.fixtureCopy()
+        try Self.summaryNote(gist, h)
+        let shown = h.cli(["booklet", "show", "EC4207/기말 01 매칭", "proof"], gist: gist)
+        #expect(shown.code == 0, "\(shown.err)")
+        #expect(shown.out.contains("기말 01 매칭 Theorem 1 Hall") && shown.out.contains("Exercise 1 1") && !shown.out.contains("Exercise 1 2"))
+        #expect(h.cli(["booklet", "make", "EC4207/기말 01 매칭", "proof"], gist: gist).code == 0)
+        let json = h.cli(["booklet", "show", "EC4207/기말 01 매칭", "proof", "--json"], gist: gist)
+        #expect(json.out.contains(Booklet.id(note: Self.summary, kind: .proof).uuidString) && json.out.contains("\"graded\" : 0"))
+        // 패널과 명령줄의 채점은 노트로 문제집을 가리킨다.
+        #expect(
+            h.cli(
+                ["problem", "solve", "EC4207/Exercise 1", "1", "partial", "--mode", "handwriting", "--booklet", "기말 01 매칭"], gist: gist
+            ).code == 0)
+        #expect(h.cli(["booklet", "show", "EC4207/기말 01 매칭", "proof", "--json"], gist: gist).out.contains("\"graded\" : 1"))
+        // 그 노트의 문제집에 없는 문제의 채점은 문제집으로 세지 못한다.
+        #expect(h.cli(["problem", "solve", "EC4207/Exercise 1", "2", "correct", "--booklet", "기말 01 매칭"], gist: gist).code != 0)
+    }
+
+    // 문제집은 노트와 종류로 가리킨다. 종류는 과목의 페이지처럼 --section으로 받는다.
+    @Test func bookletLinkNamesTheNoteAndTheKind() throws {
+        let gist = try Harness.fixtureCopy()
+        try Self.summaryNote(gist, h)
+        let proof = h.cli(["link", "booklet", "EC4207/기말 01 매칭", "--section", "proof"], gist: gist)
+        #expect(proof.out.contains(AppLink.booklet(Self.summary, .proof).string), "\(proof.err)")
+        #expect(h.cli(["link", "booklet", "EC4207/기말 01 매칭"], gist: gist).out.contains(AppLink.booklet(Self.summary, .solve).string))
+        #expect(h.cli(["link", "booklet", "EC4207/기말 01 매칭", "--section", "read"], gist: gist).code != 0)
+    }
+
+    @Test func problemKind() throws {
+        try h.expectSame(["problem", "kind", "EC4207/Exercise 1", "3a", "proof"], setup: [Self.addSet]) { gist in
+            ProblemKindSet(course: course, set: Self.set, problem: try problemID(gist, "3a"), kind: .proof)
+        }
+    }
 }
 
 private func ymd(_ text: String) -> LocalDate {

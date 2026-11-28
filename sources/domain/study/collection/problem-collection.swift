@@ -40,13 +40,18 @@ public struct ProblemCollection: Sendable, Equatable {
     public var term: String?
     // 표지의 이름이다. 비어 있으면 표지에서 뺀다.
     public var author: String?
+    // 정리 노트의 문제집이면 표지에 그 노트와 종류를 적는다("기말 02 홀의 정리 – Proofs"). 과목의 연습 문제집에는 없다.
+    public var label: String?
     public var sections: [Section]
     public var art: [UUID: Art]
 
-    public init(course: String, term: String? = nil, author: String? = nil, sections: [Section], art: [UUID: Art] = [:]) {
+    public init(
+        course: String, term: String? = nil, author: String? = nil, label: String? = nil, sections: [Section], art: [UUID: Art] = [:]
+    ) {
         self.course = course
         self.term = term
         self.author = author
+        self.label = label
         self.sections = sections
         self.art = art
     }
@@ -126,7 +131,7 @@ public struct ProblemCollection: Sendable, Equatable {
     }
 
     private func cover(_ subtitle: String) -> String {
-        let line = [term, author].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let line = [label, term, author].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             .map(Self.escaped).joined(separator: " \\quad ")
         return ProblemCollectionTeX.cover(title: Self.escaped(course), subtitle: subtitle, line: line.isEmpty ? nil : line)
     }

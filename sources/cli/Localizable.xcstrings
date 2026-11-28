@@ -6589,6 +6589,160 @@
           }
         }
       }
+    },
+    "booklet.abstract": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제집: 정리 노트의 증명 문제집과 문제풀이 문제집 만들기, 넣을 문제와 채점 진행 보기"
+          }
+        }
+      }
+    },
+    "booklet.make.abstract": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 노트의 증명 문제집이나 문제풀이 문제집과 그 풀이집 PDF를 만들어 Study에 두고 계획의 그 단계에 잇기"
+          }
+        }
+      }
+    },
+    "booklet.make.discussion": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제집은 노트와 종류마다 하나이고, 다시 만들면 그 문제집의 문제와 PDF가 바뀐다. 문제는 그 노트 범위(노트에 이은 단원과 그 하위 단원)의 문제 가운데 그 종류의 문제다. 재료는 과제(assignment), 족보(past_exam), 렉처(lecture: 노트의 정리 블록과 Claude가 쓴 문제), 연습(exercise), 교재(textbook)이고, --source를 빼면 교재를 뺀 전부다. 목록은 booklet show로 본다. 문제를 하나씩 고르려면 folio run의 입력에 problems(문제 ID 배열)를 준다. 계획의 증명과 문제풀이 단계는 이 문제집의 문제 가운데 이 문제집으로 채점받은 문제 수로 찬다. 채점은 problem solve --booklet <노트>로 남긴다. 다시 그린 그림은 macOS에서만 넣는다.\n\n예시:\n  folio booklet make \"EC4207/매칭 정리\" solve --dry-run\n  folio booklet make \"EC4207/매칭 정리\" solve --source exercise --source textbook"
+          }
+        }
+      }
+    },
+    "booklet.help.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "<과목>/<정리 노트>"
+          }
+        }
+      }
+    },
+    "booklet.help.kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종류: proof(증명), solve(문제풀이)"
+          }
+        }
+      }
+    },
+    "booklet.make.help.source": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재료: assignment, past_exam, lecture, exercise, textbook. 빼면 교재를 뺀 전부. 여러 번 줄 수 있다"
+          }
+        }
+      }
+    },
+    "booklet.show.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ 문제집"
+          }
+        }
+      }
+    },
+    "booklet.show.made": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채점 %1$lld/%2$lld · %3$@"
+          }
+        }
+      }
+    },
+    "booklet.show.not-made": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 만들지 않았습니다. folio booklet make로 만듭니다"
+          }
+        }
+      }
+    },
+    "booklet.show.header.source": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재료"
+          }
+        }
+      }
+    },
+    "booklet.show.header.sets": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "묶음"
+          }
+        }
+      }
+    },
+    "booklet.show.header.problem": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제"
+          }
+        }
+      }
+    },
+    "booklet.show.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(꺼짐)"
+          }
+        }
+      }
+    },
+    "booklet.show.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld문제"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

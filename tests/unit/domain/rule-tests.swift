@@ -64,6 +64,9 @@ struct RuleTests {
         ("Attendance.sessionId", { $0.attendance[0].sessionId = UUID() }),
         ("ProblemSet.problems", { $0.problemSets[0].problems = [] }),
         ("ProblemSet.problemUnitIds", { $0.problemSets[0].problems[0].unitIds = [UUID()] }),
+        ("ProblemSet.note", { $0.problemSets[0].source = .note }),
+        ("ProblemSet.noteId", { $0.problemSets[0].noteId = UUID() }),
+        ("Booklet.noteId", { $0.booklets = [Booklet(device: device, at: now, noteId: UUID(), kind: .proof)] }),
         ("GradePolicy.minAttendanceRatio", { $0.policy.minAttendanceRatio = 75 }),
         ("CourseFile.id", { $0.units.append($0.units[0]) }),
     ]

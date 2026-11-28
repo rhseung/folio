@@ -150,6 +150,12 @@ struct ScreenRenders {
             if let note = workspace.study(of: studied.id)?.allCards.compactMap(\.card.noteId).first {
                 entries.append(("study-note-cards", Navigator.Entry(link: AppLink(.noteCards, note), course: studied.id)))
             }
+            // 문제집이 있는 노트는 그 문제집의 페이지를, 없는 종류는 재료와 문제를 고르는 만들기를 그린다.
+            if let booklet = studied.file.booklets.first {
+                let other: ProblemKind = booklet.kind == .proof ? .solve : .proof
+                entries.append(("study-booklet", Navigator.Entry(link: .booklet(booklet.noteId, booklet.kind), course: studied.id)))
+                entries.append(("study-booklet-make", Navigator.Entry(link: .booklet(booklet.noteId, other), course: studied.id)))
+            }
             if let set = studied.file.problemSets.first(where: { !$0.problems.isEmpty }) {
                 let solve = SolveRequest(course: studied.id, set: set.id, problems: set.problems.prefix(3).map(\.id))
                 entries.append(("study-solve", Navigator.Entry(link: solve.link, course: studied.id)))

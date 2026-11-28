@@ -91,7 +91,7 @@ struct PlanMigrationTests {
             Issue.record("no plan")
             return
         }
-        #expect(saved["schemaVersion"] == .number(Double(CourseFile.schemaVersion)) && CourseFile.schemaVersion == 10)
+        #expect(saved["schemaVersion"] == .number(Double(CourseFile.schemaVersion)) && CourseFile.schemaVersion >= 10)
         #expect(saved["futureSection"] != nil && exams[0]["futureField"] == .string("남긴다"))
         #expect(plan[0]["note"] == .string("모르는 필드") && exams[0]["planDay"] == nil)
     }

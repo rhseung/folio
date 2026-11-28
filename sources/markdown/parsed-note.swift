@@ -35,4 +35,18 @@ public struct ParsedNote {
     public var text: String {
         frontmatter.render(body: body)
     }
+
+    // 콜아웃의 머리 줄을 뺀 본문이다. 인용 표시(`>`)를 떼고, 마지막 줄의 블록 ID는 본문이 아니라서 따로 돌려준다.
+    public func calloutBody(_ quote: BlockQuote) -> (text: String, blockID: String?)? {
+        guard let lines = lines(of: quote) else { return nil }
+        var body = bodyLines[(lines.lowerBound - 1)...(lines.upperBound - 1)].dropFirst().map { row in
+            let quoted = row.drop { $0 == " " }
+            guard quoted.hasPrefix(">") else { return String(quoted) }
+            let rest = quoted.dropFirst()
+            return String(rest.hasPrefix(" ") ? rest.dropFirst() : rest)
+        }
+        var id: String?
+        if let last = body.indices.last { (body[last], id) = BlockID.strip(body[last]) }
+        return (body.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), id)
+    }
 }

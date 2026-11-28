@@ -40,7 +40,9 @@ final class SolveSheetModel {
     let problems: [UUID]
     let planItem: UUID?
     let minutes: Int
-    private let runId = UUID()
+    // 정리 노트의 문제집이면 그 문제집이다. 풀이 기록에 이 문제집의 ID를 적어, 계획의 단계가 채점받은 만큼 찬다.
+    let booklet: Booklet?
+    private let runId: UUID
     // 테스트는 가짜 프로바이더를 준다. 테스트 host는 이 Mac의 Claude에 닿지 않는다(`Workspace.claudeReady`).
     @ObservationIgnored var claudeStandIn: ClaudeClient?
 
@@ -73,28 +75,81 @@ final class SolveSheetModel {
         self.problems = problems
         self.planItem = planItem
         self.minutes = minutes
+        booklet = nil
+        runId = UUID()
         rows = Self.printed(workspace: workspace, course: course, problems: problems)
+    }
+
+    // 정리 노트의 문제집 페이지다. PDF는 문제집 만들기가 이미 만들었고, 이 문제집으로 받은 채점은 기록에서 다시 읽는다. 그래서
+    // 페이지를 떠났다 돌아오거나 앱을 다시 켜도 채점이 남아 있다.
+    init(workspace: Workspace, course: UUID, booklet: Booklet) {
+        self.workspace = workspace
+        self.course = course
+        mode = .handwriting
+        problems = booklet.problems
+        planItem = nil
+        minutes = 0
+        self.booklet = booklet
+        runId = booklet.id
+        rows = Self.printed(workspace: workspace, course: course, problems: problems, inPickedOrder: true)
+        guard let loaded = workspace.course(course), let study = workspace.study(of: course) else { return }
+        // 계획의 칩과 같은 날부터 센다. 지난 시험 때 받은 채점은 이 시험의 채점이 아니다.
+        let since = study.gradeStart(of: booklet)
+        for i in rows.indices {
+            guard let attempt = study.grade(of: rows[i].id, in: booklet, since: since) else { continue }
+            rows[i].graded = SolveModel.Graded(
+                verdict: attempt.verdict, basis: attempt.basis, reason: attempt.reason, feedback: attempt.feedback, answer: "")
+            rows[i].attempt = attempt.id
+        }
+        if let material = loaded.file.materials.first(where: { $0.id == booklet.materialId }) {
+            collection = Collection(
+                url: loaded.store.fileURL(material.path), problemsMaterial: booklet.materialId,
+                solutionsMaterial: booklet.solutionMaterialId)
+        }
     }
 
     var isMock: Bool { mode == .mock }
     var study: CourseStudy? { workspace.study(of: course) }
 
-    // 문제집에 찍힌 차례다. 묶음마다 문제지의 차례이고, Claude도 이 차례로 채점한다.
-    private static func printed(workspace: Workspace, course: UUID, problems: [UUID]) -> [Row] {
+    var title: String {
+        if let booklet { return String(localized: .bookletTitle(booklet.kind.stage.label)) }
+        return String(localized: isMock ? .solveModeMock : .solveSheetTitle)
+    }
+
+    private var noteTitle: String? { booklet.flatMap { b in workspace.course(course)?.file.notes.first { $0.id == b.noteId }?.title } }
+
+    // 낸 PDF를 Study에 들여올 때의 이름을 정한다. 노트의 문제집은 그 노트와 종류의 이름을 쓴다.
+    private func files(_ loaded: LoadedCourse) -> ProblemCollectionFiles {
+        ProblemCollectionFiles(
+            store: loaded.store, file: loaded.file, semester: nil, author: "", problems: [],
+            edition: booklet.map { ProblemCollectionFiles.Edition(note: noteTitle ?? "", kind: $0.kind) })
+    }
+
+    // 문제집에 찍힌 차례다. 묶음마다 문제지의 차례이고, Claude도 이 차례로 채점한다. 노트의 문제집은 묶음을 고른 차례로 찍는다
+    // (`ProblemCollectionFiles`).
+    private static func printed(workspace: Workspace, course: UUID, problems: [UUID], inPickedOrder: Bool = false) -> [Row] {
         guard let loaded = workspace.course(course), let study = workspace.study(of: course) else { return [] }
-        let sections = ProblemCollection.sections(sets: loaded.file.problemSets, picked: Set(problems))
+        var sets = loaded.file.problemSets
+        if inPickedOrder {
+            let first = { (set: ProblemSet) in problems.firstIndex { id in set.problems.contains { $0.id == id } } ?? Int.max }
+            sets = sets.enumerated().sorted { (first($0.element), $0.offset) < (first($1.element), $1.offset) }.map(\.element)
+        }
+        let sections = ProblemCollection.sections(sets: sets, picked: Set(problems))
         return sections.flatMap { section in
             section.items.compactMap { item -> Row? in
                 guard case .problem(let p) = item, let record = study.problems[p.id] else { return nil }
                 let set = loaded.file.problemSets.first { $0.id == record.setId }
                 let path = set.map { ProblemTree($0).path(to: p.id) } ?? []
                 let number = path.isEmpty ? p.number : path.joined(separator: " › ")
-                return Row(record: record, title: String(localized: .problemsNumbered(section.title, number)))
+                // 노트의 정리는 이름이 곧 제목이다("Theorem 1 Hall"). 묶음과 번호로 부르면 노트 이름이 줄마다 되풀이된다.
+                let title = record.source == .note ? number : String(localized: .problemsNumbered(section.title, number))
+                return Row(record: record, title: title)
             }
         }
     }
 
     var subtitle: String {
+        if let noteTitle { return [noteTitle, String(localized: .problemsCount(rows.count))].joined(separator: " · ") }
         let parts = [mode.label, String(localized: .problemsCount(rows.count))]
         return (isMock ? parts + [String(localized: .solveSheetUnitsHidden)] : parts).joined(separator: " · ")
     }
@@ -143,7 +198,7 @@ final class SolveSheetModel {
         let files = ProblemCollectionFiles(
             store: loaded.store, file: loaded.file,
             semester: workspace.transcript.semesters.first { $0.id == loaded.file.course.semesterId },
-            author: workspace.settings.study.coverName, problems: problems, art: await Self.art(loaded, picked: problems))
+            author: workspace.settings.study.coverName, problems: problems, art: await ProblemArtDrawing.rendered(loaded, picked: problems))
         let (now, calendar) = (workspace.now, workspace.calendar)
         do {
             let built = try await Task.detached { try files.build(at: now, calendar: calendar) }.value
@@ -157,21 +212,6 @@ final class SolveSheetModel {
         if let claudeStandIn { return claudeStandIn }
         guard workspace.claudeReady, let loaded = workspace.course(course) else { return nil }
         return workspace.claude(for: loaded)
-    }
-
-    // 고른 문제와 그 지문의 다시 그린 그림을 PDF로 그린다. 그리지 못한 그림은 빼서 자른 그림이 들어가게 한다.
-    private static func art(_ course: LoadedCourse, picked: [UUID]) async -> [UUID: ProblemCollectionFiles.Art] {
-        let wanted = Set(picked + course.file.problemSets.flatMap { s in picked.flatMap { ProblemTree(s).stems(of: $0).map(\.id) } })
-        var art: [UUID: ProblemCollectionFiles.Art] = [:]
-        for (id, doc) in course.store.problemArt() where wanted.contains(id) {
-            func pdf(_ svg: String?) async -> Data? {
-                guard let svg else { return nil }
-                return try? await FigurePDF.render(svg)
-            }
-            let a = ProblemCollectionFiles.Art(figure: await pdf(doc.model.figure), solution: await pdf(doc.model.solutionFigure))
-            if a.figure != nil || a.solution != nil { art[id] = a }
-        }
-        return art
     }
 
     func replaceCollection() {
@@ -320,7 +360,7 @@ final class SolveSheetModel {
     // 낸 PDF는 Study에 남긴다(#577). 다시 채점할 때는 이미 들여온 PDF를 또 들여오지 않는다.
     private func keep(_ submitted: URL, in loaded: LoadedCourse) {
         guard imported != submitted else { return }
-        let files = ProblemCollectionFiles(store: loaded.store, file: loaded.file, semester: nil, author: "", problems: [])
+        let files = files(loaded)
         try? ReceivedFile.renamed(submitted, to: files.answersFileName) { copy in
             workspace.importFiles([copy], into: CourseFolder.study.rawValue, course: course)
             imported = submitted

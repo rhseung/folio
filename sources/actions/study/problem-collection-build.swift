@@ -31,51 +31,8 @@ public struct ProblemCollectionBuild {
             problems: problems, sets: sets)
         guard files.collection.problemCount > 0 else { throw ActionError.rule(String(localized: .errorCollectionEmpty)) }
 
-        // 사용자가 손으로 만든 문제집이 같은 이름이면 덮어쓰지 않는다. 이 액션이 만든 PDF는 해시(`builtHash`)로 알아본다.
-        let targets = [files.problemsPath, files.solutionsPath]
-        var replaces: [String: Bool] = [:]
-        var changes: [Change] = []
-        for target in targets {
-            let exists = FileManager.default.fileExists(atPath: store.fileURL(target).path)
-            let made = file.materials.first { $0.path == target }?.builtHash
-            let ours = try exists && made != nil && made == store.hash(target)
-            if exists, !ours, !overwrite { throw ActionError.conflict(String(localized: .errorBuildWouldReplace(target))) }
-            replaces[target] = exists && !ours
-            changes.append(Change(exists ? .changed : .added, try ctx.relative(course, target)))
-        }
-        guard !ctx.dryRun else {
-            changes.forEach(ctx.record)
-            return
-        }
-
-        let built: [URL]
-        if let pdf, let solutionsPDF {
-            built = [try MaterialBuild.output(pdf, of: files.problemsTeX), try MaterialBuild.output(solutionsPDF, of: files.solutionsTeX)]
-        } else {
-            let made = try files.build(at: ctx.now, calendar: ctx.calendar)
-            built = [made.problems, made.solutions]
-        }
-        for (target, (source, change)) in zip(targets, zip(built, changes)) {
-            try ctx.io(change) {
-                try FileManager.default.createDirectory(
-                    at: store.fileURL(target).deletingLastPathComponent(), withIntermediateDirectories: true)
-                try store.replaceFile(target, with: source, keepOld: replaces[target] ?? false)
-            }
-        }
-
-        try ctx.edit(course) { f in
-            try store.refreshMaterials(in: &f, device: ctx.device, now: ctx.now)
-            var ids: [UUID] = []
-            for target in targets {
-                guard let i = f.materials.firstIndex(where: { $0.path == target }) else { continue }
-                try store.rehash(f.materials[i].id, in: &f, device: ctx.device, now: ctx.now)
-                f.materials[i].builtHash = f.materials[i].hash
-                ids.append(f.materials[i].id)
-            }
-            if ids.count == 2, let i = f.materials.firstIndex(where: { $0.id == ids[1] }), f.materials[i].solutionOf != ids[0] {
-                f.materials[i].solutionOf = ids[0]
-                f.materials[i].touch(by: ctx.device, at: ctx.now)
-            }
-        }
+        guard try files.place(ctx, course: course, store: store, file: file, pdf: pdf, solutionsPDF: solutionsPDF, overwrite: overwrite)
+        else { return }
+        try ctx.edit(course) { f in _ = try files.register(in: &f, store: store, ctx: ctx) }
     }
 }

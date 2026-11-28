@@ -27,7 +27,7 @@ public struct PlanBoard: Sendable, Equatable {
     public var notes: Int { today.count(where: \.kind.isNote) }
     public var wrong: Int { today.reduce(0) { if case .wrong(let progress) = $1.kind { $0 + progress.left } else { $0 } } }
     public var late: Int { today.count(where: \.isLate) }
-    // 오늘 남은 줄이다. 어제 오답은 남은 오답이 있을 때만 줄이 되므로 언제나 남은 줄이다.
+    // 오늘 남은 줄이다.
     public var left: Int { today.count { !$0.isDone } }
 
     public var nextNotes: Int { next.reduce(0) { n, day in n + day.rows.count(where: \.kind.isNote) } }

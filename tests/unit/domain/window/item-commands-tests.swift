@@ -53,6 +53,7 @@ struct ItemCommandsTests {
         ordered(CardMenuCommand.all)
         ordered(ProblemSetMenuCommand.commands(hasSheet: true, hasSolution: true))
         ordered(ProblemMenuCommand.commands(hasPage: true))
+        #expect(ProblemMenuCommand.commands(hasPage: false, fromNote: true) == [.solve])
         ordered(RequirementMenuCommand.commands)
         ordered(CodeMenuCommand.commands)
         let today = LocalDate(Date(timeIntervalSince1970: 1_793_000_000), in: Calendar(identifier: .gregorian))

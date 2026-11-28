@@ -1,0 +1,102 @@
+import FolioCore
+import FolioDomain
+import FolioStorage
+import Foundation
+
+@Action(
+    "booklet make", "정리 노트의 증명 문제집이나 문제풀이 문제집과 그 풀이집 PDF를 만들어 Study에 두고 계획의 그 단계에 잇기",
+    discussion:
+        "문제집은 노트와 종류마다 하나이고, 다시 만들면 그 문제집의 문제와 PDF가 바뀐다. 문제는 그 노트 범위(노트에 이은 단원과 그 하위 단원)의 문제 가운데 그 종류의 문제다. 재료는 과제(assignment), 족보(past_exam), 렉처(lecture: 노트의 정리 블록과 Claude가 쓴 문제), 연습(exercise), 교재(textbook)이고, --source를 빼면 교재를 뺀 전부다. 목록은 booklet show로 본다. 문제를 하나씩 고르려면 folio run의 입력에 problems(문제 ID 배열)를 준다. 계획의 증명과 문제풀이 단계는 이 문제집의 문제 가운데 이 문제집으로 채점받은 문제 수로 찬다. 채점은 problem solve --booklet <노트>로 남긴다.",
+    effect: .creates, done: "노트 '{note}'의 문제집을 만들었습니다",
+    examples: [
+        #"folio booklet make "EC4207/매칭 정리" solve --dry-run"#,
+        #"folio booklet make "EC4207/매칭 정리" solve --source exercise --source textbook"#,
+    ],
+    phrases: ["증명 문제집", "문제풀이 문제집", "정리 노트 문제집", "노트 문제집 만들기"],
+    cli: .manual(reason: "다시 그린 그림(SVG)을 WebKit으로 PDF로 그려 빌드에 넘긴다"), panel: true)
+public struct BookletMake {
+    @Arg var course: Course.ID
+    /// 정리 노트
+    @Arg var note: Note.ID
+    /// 종류: proof(증명), solve(문제풀이)
+    @Arg var kind: ProblemKind
+    /// 재료. 빼면 교재를 뺀 전부
+    @CLIName("source") var sources: [BookletSource] = []
+    /// 넣을 문제의 ID. 빼면 켠 재료에서 나온 문제 전부
+    @Hidden var problems: [UUID] = []
+    /// 앱이 빌드해 둔 문제집 PDF. 빌드 출력 폴더 밖의 파일은 받지 않는다. 빼면 직접 빌드한다
+    @Hidden var pdf: String?
+    /// 앱이 빌드해 둔 풀이집 PDF
+    @Hidden var solutionsPDF: String?
+    /// 같은 이름의 PDF가 Folio가 만든 것이 아니어도 바꾼다
+    var overwrite = false
+
+    // 이 문제집을 빌드할 파일이다. 다시 그린 그림은 WebKit이 PDF로 그리므로, 그릴 수 있는 쪽(명령줄)이 그려 넘겨 미리 빌드한다.
+    public func files(_ ctx: ActionContext, art: [UUID: ProblemCollectionFiles.Art] = [:]) throws -> ProblemCollectionFiles {
+        try files(BookletPlan(self, ctx), ctx, art: art)
+    }
+
+    private func files(_ plan: BookletPlan, _ ctx: ActionContext, art: [UUID: ProblemCollectionFiles.Art] = [:]) throws
+        -> ProblemCollectionFiles
+    {
+        ProblemCollectionFiles(
+            store: try ctx.store(course), file: plan.file, semester: try ctx.semester(of: plan.file.course),
+            author: try ctx.settings().study.coverName, problems: plan.problems, art: art, edition: plan.edition)
+    }
+
+    public func run(_ ctx: ActionContext) throws {
+        let store = try ctx.store(course)
+        let plan = try BookletPlan(self, ctx)
+        let files = try files(plan, ctx)
+        guard
+            try files.place(ctx, course: course, store: store, file: plan.file, pdf: pdf, solutionsPDF: solutionsPDF, overwrite: overwrite)
+        else { return }
+        try ctx.edit(course) { f in
+            if let theorems = plan.theorems { f.syncTheorems(theorems, of: note, by: ctx.device, at: ctx.now) }
+            let made = try files.register(in: &f, store: store, ctx: ctx)
+            var booklet = f.booklet(note: note, kind: kind) ?? Booklet(device: ctx.device, at: ctx.now, noteId: note, kind: kind)
+            booklet.problems = plan.problems
+            booklet.sources = plan.sources
+            booklet.materialId = made.problems
+            booklet.solutionMaterialId = made.solutions
+            booklet.touch(by: ctx.device, at: ctx.now)
+            f.booklets.removeAll { $0.id == booklet.id }
+            f.booklets.append(booklet)
+        }
+        ctx.made(Booklet.id(note: note, kind: kind))
+    }
+}
+
+// 만들 문제집에 들어갈 것이다. PDF를 빌드할 때와 문제집을 적을 때 같은 문제를 같은 차례로 쓴다.
+private struct BookletPlan {
+    // 노트의 정리 묶음을 지금의 블록에 맞춘 문서다.
+    let file: CourseFile
+    // 증명 문제집만 노트의 정리를 문제로 쓴다. 문제풀이 문제집을 만든다고 정리 묶음을 쓰거나 지우지 않는다.
+    let theorems: [NoteTheorem]?
+    let problems: [UUID]
+    let sources: [BookletSource]
+    let edition: ProblemCollectionFiles.Edition
+
+    init(_ make: BookletMake, _ ctx: ActionContext) throws {
+        let file = try ctx.file(make.course)
+        let store = try ctx.store(make.course)
+        let settings = try ctx.settings()
+        let entry = file.notes[try index(make.note, in: file.notes, .valueNote)]
+        guard entry.kind == .unit else { throw ActionError.rule(String(localized: .errorBookletNotTopic(entry.title))) }
+        theorems = make.kind == .proof ? try BookletDraft.theorems(of: entry, store: store, settings: settings) : nil
+        var synced = file
+        if let theorems { synced.syncTheorems(theorems, of: entry.id, by: ctx.device, at: ctx.now) }
+        self.file = synced
+        sources = BookletSource.allCases.filter { (make.sources.isEmpty ? BookletSource.defaults : make.sources).contains($0) }
+        edition = ProblemCollectionFiles.Edition(note: entry.title, kind: make.kind)
+
+        let study = CourseStudy(file: synced, cards: [], log: StudyLog(), settings: settings, calendar: ctx.calendar, now: ctx.now)
+        let pick = BookletPick(note: entry.id, kind: make.kind, sources: Set(sources))
+        let listed = pick.rows(in: study).map(\.id)
+        // 고른 문제는 목록의 차례로 둔다. 목록에 없는 문제(다른 노트의 범위, 다른 종류, 끈 재료)는 받지 않는다.
+        let wanted = Set(make.problems)
+        guard wanted.isSubset(of: listed) else { throw ActionError.rule(String(localized: .errorBookletUnknownProblem)) }
+        problems = wanted.isEmpty ? listed : listed.filter(wanted.contains)
+        guard !problems.isEmpty else { throw ActionError.rule(String(localized: .errorBookletEmpty)) }
+    }
+}
