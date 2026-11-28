@@ -685,12 +685,12 @@ struct MaterialNoteStudyTests {
     func proposed(_ gist: URL) throws {
         try tracked(gist)
         try h.direct(
-            ProblemSetPropose(course: course, material: Self.midtermID, problems: [Problem(number: "1", text: "홀의 정리를 쓰시오.")]),
+            ProblemSetPropose(course: course, material: Self.midtermID, problems: [Problem(number: "1", text: "Hall의 정리를 쓰시오.")]),
             gist: gist)
     }
 
     @Test func problemSetPropose() throws {
-        let problems = [Problem(number: "1", page: 1, text: "홀의 정리를 쓰시오.")]
+        let problems = [Problem(number: "1", page: 1, text: "Hall의 정리를 쓰시오.")]
         let file = try scratch("drafted.json", String(bytes: try JSONEncoder.folio.encode(problems), encoding: .utf8) ?? "")
         try h.expectSame(
             ["problem-set", "propose", "EC4207/2024 Midterm.pdf", "--file", file], prepare: tracked

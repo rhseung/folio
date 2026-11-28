@@ -41,8 +41,8 @@ struct ExamPlanActionTests {
             at: setup)
         try run(
             NoteAdd(
-                id: hall, course: Self.course, title: "기말 01 홀의 정리", kind: .unit,
-                body: "# 홀의 정리\n\n> [!theorem] Hall\n> 조건을 만족하면 완전 매칭이 있다.\n", units: [matching]), at: setup)
+                id: hall, course: Self.course, title: "기말 01 Hall의 정리", kind: .unit,
+                body: "# Hall의 정리\n\n> [!theorem] Hall\n> 조건을 만족하면 완전 매칭이 있다.\n", units: [matching]), at: setup)
         try run(
             NoteAdd(
                 id: brooks, course: Self.course, title: "기말 02 채색수", kind: .unit,
@@ -78,7 +78,7 @@ struct ExamPlanActionTests {
         try run(ExamPlanMake(course: Self.course, exam: exam), at: Self.at(12, 8))
         let e = try planned()
         #expect(e.planPeriod == ExamPlanPeriod(start: Self.day(12, 8), end: Self.day(12, 13)))
-        // 정리 블록이 있는 홀의 정리만 증명을 받는다. 엿새에 노트 둘이라 12/8과 12/11이다.
+        // 정리 블록이 있는 Hall의 정리만 증명을 받는다. 엿새에 노트 둘이라 12/8과 12/11이다.
         #expect(
             e.plan.map(\.target) == [
                 .makeNote(planar), .note(hall, .read), .note(hall, .proof), .note(hall, .solve), .note(brooks, .read),

@@ -45,7 +45,7 @@ public struct Booklet: Entity {
 extension CourseFile {
     public func booklet(note: UUID, kind: ProblemKind) -> Booklet? { booklets.first { $0.noteId == note && $0.kind == kind } }
 
-    // 문제집은 이름을 저장하지 않고 노트와 종류로 부른다("기말 02 홀의 정리 증명 문제집").
+    // 문제집은 이름을 저장하지 않고 노트와 종류로 부른다("기말 02 Hall의 정리 증명 문제집").
     public func name(of booklet: Booklet) -> String {
         String(localized: .bookletName(notes.first { $0.id == booklet.noteId }?.title ?? "", booklet.kind.stage.label))
     }

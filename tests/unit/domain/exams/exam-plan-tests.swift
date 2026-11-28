@@ -3,7 +3,7 @@ import FolioDomain
 import Foundation
 import Testing
 
-// 그래프 이론의 기말이다. 범위는 매칭(자식: 홀의 정리, 증가 경로)과 채색이고, 정리 노트는 홀의 정리와 증가 경로에만 있다.
+// 그래프 이론의 기말이다. 범위는 매칭(자식: Hall의 정리, 증가 경로)과 채색이고, 정리 노트는 Hall의 정리와 증가 경로에만 있다.
 struct PlanCourse {
     static let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
@@ -37,13 +37,13 @@ struct PlanCourse {
     init() {
         course = Course(device: device, at: made, title: "그래프 이론")
         matching = FolioDomain.Unit(device: device, at: made, title: "매칭", order: 0)
-        hall = FolioDomain.Unit(device: device, at: made, title: "홀의 정리", order: 0, parentId: matching.id)
+        hall = FolioDomain.Unit(device: device, at: made, title: "Hall의 정리", order: 0, parentId: matching.id)
         paths = FolioDomain.Unit(device: device, at: made, title: "증가 경로", order: 1, parentId: matching.id)
         coloring = FolioDomain.Unit(device: device, at: made, title: "채색", order: 1)
         exam = Exam(device: device, at: made, title: "기말고사", start: Self.at(12, 14, 9), end: Self.at(12, 14, 11))
         exam.addedScopeUnitIds = [matching.id, hall.id, paths.id, coloring.id]
         note("기말 10 증가 경로", [paths.id])
-        note("기말 02 홀의 정리", [hall.id])
+        note("기말 02 Hall의 정리", [hall.id])
     }
 
     @discardableResult
@@ -142,12 +142,12 @@ struct ExamPlanTests {
         let outside = FolioDomain.Unit(device: course.device, at: course.made, title: "평면 그래프", order: 2)
         course.note("기말 11 평면 그래프", [outside.id])
         // 숫자를 수로 읽어 1, 02, 10의 차례다. 범위 밖 단원의 노트와 낱개 노트가 아닌 노트는 뺀다.
-        #expect(course.file.examNotes(of: course.exam).map(\.title) == ["기말 1 매칭의 기초", "기말 02 홀의 정리", "기말 10 증가 경로"])
+        #expect(course.file.examNotes(of: course.exam).map(\.title) == ["기말 1 매칭의 기초", "기말 02 Hall의 정리", "기말 10 증가 경로"])
     }
 
     @Test func aScopeUnitWithNoNoteNeedsOneAndParentsAreLeftToTheirChildren() {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         var notes = course.file.planNotes(of: course.exam, proofs: [hall])
         // 매칭은 자식이 범위에 있어 자식으로 본다. 노트가 없는 것은 채색뿐이다.
         #expect(notes.missing == [course.coloring.id])
@@ -167,7 +167,7 @@ struct ExamPlanTests {
 
     @Test func theFirstPlanRunsFromTodayToTheDayBeforeTheExam() throws {
         let course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리"), paths = course.noteId("기말 10 증가 경로")
+        let hall = course.noteId("기말 02 Hall의 정리"), paths = course.noteId("기말 10 증가 경로")
         let study = course.study(now: PlanCourse.at(12, 8, 15))
         let placed = try #require(study.place(course.exam, proofs: [hall], settings: Settings(), calendar: PlanCourse.calendar))
         #expect(placed.period == ExamPlanPeriod(start: PlanCourse.day(12, 8), end: PlanCourse.day(12, 13)))
@@ -268,7 +268,7 @@ struct ExamPlanTests {
     @Test func aPlanIsPlacedAgainOnlyWhenItsBasisChanges() throws {
         var course = PlanCourse()
         let settings = Settings(), calendar = PlanCourse.calendar
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         let today = PlanCourse.day(12, 1)
         func needs(_ course: PlanCourse, proofs: Set<UUID> = [hall], today: LocalDate = today) -> Bool {
             course.file.needsPlan(course.exam, proofs: proofs, today: today, settings: settings, calendar: calendar)
@@ -323,13 +323,13 @@ struct ExamPlanTests {
 
     @Test func aNoteIsOneRowWithItsStagesInOrder() throws {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리"), paths = course.noteId("기말 10 증가 경로")
+        let hall = course.noteId("기말 02 Hall의 정리"), paths = course.noteId("기말 10 증가 경로")
         try planned(&course, on: PlanCourse.at(12, 8), proofs: [hall])
         let read = try #require(course.exam.plan.first { $0.target == .note(hall, .read) })
         let study = course.study(now: PlanCourse.at(12, 8, 20), log: course.checks([read.id], at: PlanCourse.at(12, 8, 19)))
         let board = study.planBoard([course.exam])
 
-        #expect(board.today.map(\.title) == ["정리 노트 만들기", "기말 02 홀의 정리"])
+        #expect(board.today.map(\.title) == ["정리 노트 만들기", "기말 02 Hall의 정리"])
         #expect(board.today[0].kind == .makeNote(unit: course.coloring.id) && board.today[0].subject == "채색")
         #expect(board.today[1].steps.map(\.stage) == [.read, .proof, .solve])
         #expect(board.today[1].steps.map(\.isDone) == [true, false, false])
@@ -342,7 +342,7 @@ struct ExamPlanTests {
 
     @Test func unfinishedItemsOfPastDaysSitOnTodayAsLateWithoutChangingTheFile() throws {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         try planned(&course, on: PlanCourse.at(12, 8), proofs: [hall])
         let read = try #require(course.exam.plan.first { $0.target == .note(hall, .read) })
         let stored = course.exam.plan
@@ -359,7 +359,7 @@ struct ExamPlanTests {
 
         // 이틀 뒤에는 그날의 노트와 한 블록에 있다. 밀린 줄도 노트 이름 순서를 따른다.
         let later = course.study(now: PlanCourse.at(12, 11, 9), log: log).planBoard([course.exam])
-        #expect(later.today.map(\.title) == ["정리 노트 만들기", "기말 02 홀의 정리", "기말 10 증가 경로"])
+        #expect(later.today.map(\.title) == ["정리 노트 만들기", "기말 02 Hall의 정리", "기말 10 증가 경로"])
         #expect(later.today.map(\.isLate) == [true, true, false] && later.next.isEmpty)
     }
 
@@ -448,7 +448,7 @@ struct ExamPlanTests {
 
     @Test func aStepOpensItsNoteOrTheNotesBooklet() throws {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         try planned(&course, on: PlanCourse.at(12, 8), proofs: [hall])
         let board = course.study(now: PlanCourse.at(12, 8, 12)).planBoard([course.exam])
         #expect(board.today[0].link(for: nil) == AppLink(.unit, course.coloring.id))
@@ -497,7 +497,7 @@ struct ExamPlanTests {
 
     @Test func postponingKeepsTheProgressOfWhatItMoves() throws {
         var course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         try planned(&course, on: PlanCourse.at(12, 8), proofs: [hall])
         let read = try #require(course.exam.plan.first { $0.target == .note(hall, .read) })
         let proof = try #require(course.exam.plan.first { $0.target == .note(hall, .proof) })
@@ -549,10 +549,10 @@ struct ExamPlanTests {
 
     @Test func placedItemsAreNamedFromTheirTarget() {
         let course = PlanCourse()
-        let hall = course.noteId("기말 02 홀의 정리")
+        let hall = course.noteId("기말 02 Hall의 정리")
         let day = PlanCourse.day(12, 1)
         let file = course.file
-        #expect(file.title(of: ExamPlanItem(day: day, target: .note(hall, .proof))) == "기말 02 홀의 정리 증명")
+        #expect(file.title(of: ExamPlanItem(day: day, target: .note(hall, .proof))) == "기말 02 Hall의 정리 증명")
         #expect(file.title(of: ExamPlanItem(day: day, target: .makeNote(course.coloring.id))) == "채색 정리 노트 만들기")
         #expect(file.title(of: ExamPlanItem(day: day, target: .mock)) == "모의고사")
         #expect(file.title(of: ExamPlanItem(day: day, target: .custom, title: "교재 3장")) == "교재 3장")

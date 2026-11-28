@@ -17,17 +17,17 @@ struct BookletModelTests {
         let homework: ProblemSet
     }
 
-    // 홀의 정리 노트(정리 하나와 그 증명, 증명 없는 따름정리 하나)와 그 단원의 과제(증명 하나, 풀이 둘), 교재 문제 하나다.
+    // Hall의 정리 노트(정리 하나와 그 증명, 증명 없는 따름정리 하나)와 그 단원의 과제(증명 하나, 풀이 둘), 교재 문제 하나다.
     func made() throws -> Made {
         let workspace = try fixtureWorkspace()
-        let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "홀의 정리"))?.made)
+        let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "Hall의 정리"))?.made)
         workspace.run(
             SettingsSet(
                 settings: {
                     var s = workspace.settings; s.newNoteMath = .latex; return s
                 }()))
         let body = """
-            # 홀의 정리
+            # Hall의 정리
 
             > [!theorem] Hall
             > 모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$이면 $X$를 포화하는 매칭이 있다.
@@ -39,7 +39,7 @@ struct BookletModelTests {
             > 정규 이분 그래프에는 완전 매칭이 있다.
             """
         let note = try #require(
-            workspace.run(NoteAdd(course: graphTheory, title: "기말 02 홀의 정리", kind: .unit, body: body, units: [unit]))?.made)
+            workspace.run(NoteAdd(course: graphTheory, title: "기말 02 Hall의 정리", kind: .unit, body: body, units: [unit]))?.made)
         let problems = [
             Problem(number: "1", text: "Find a maximum matching.", unitIds: [unit], solution: "Take $x_1y_1$."),
             Problem(number: "2", text: "Prove that $G$ has a perfect matching.", unitIds: [unit]),
@@ -61,7 +61,7 @@ struct BookletModelTests {
     @Test func theBuilderListsTheSourcesAndTheNotesProblemsOfTheKind() throws {
         let m = try made()
         let proof = model(m, .proof)
-        #expect(proof.exists && proof.title == "증명 문제집" && proof.subtitle == "그래프 이론 · 기말 02 홀의 정리")
+        #expect(proof.exists && proof.title == "증명 문제집" && proof.subtitle == "그래프 이론 · 기말 02 Hall의 정리")
         #expect(proof.sheet == nil && proof.booklet == nil)
         // 노트의 정리가 맨 앞이고 묶음의 문제는 묶음과 번호로 부른다. 교재는 꺼져 있다.
         #expect(proof.rows.map(\.title) == ["Theorem 1 Hall", "Corollary 1", "HW06 · 2번"])
@@ -70,7 +70,7 @@ struct BookletModelTests {
         // 노트의 정리는 만들 때 영어로 옮긴다. 과제의 문제는 뽑을 때 영어로 썼다.
         #expect(proof.rows.map(\.translates) == [true, true, false])
         #expect(proof.sources.map(\.title) == ["과제", "족보", "렉처"] && proof.sources.map(\.isOn) == [true, true, true])
-        #expect(proof.sources.map(\.count) == ["문제 1", "문제 0", "문제 2"] && proof.sources[2].detail == "기말 02 홀의 정리")
+        #expect(proof.sources.map(\.count) == ["문제 1", "문제 0", "문제 2"] && proof.sources[2].detail == "기말 02 Hall의 정리")
         #expect(proof.problemsNote(proof.rows) == "3 · 고름 3" && proof.footer == "문제 3 · 풀이 1" && proof.canMake)
         // 목록을 보는 것만으로는 노트의 정리를 묶음으로 쓰지 않는다.
         #expect(m.workspace.course(graphTheory)?.file.theoremSet(of: m.note) == nil)
@@ -124,7 +124,7 @@ struct BookletModelTests {
         let booklet = try #require(file.booklet(note: m.note, kind: .proof))
         let theorems = try #require(file.theoremSet(of: m.note))
         #expect(booklet.problems == [theorems.problems[0].id, m.homework.problems[1].id] && proof.booklet == booklet)
-        #expect(file.materials.first { $0.id == booklet.materialId }?.path == "Study/EC4207-기말 02 홀의 정리-Proofs.pdf")
+        #expect(file.materials.first { $0.id == booklet.materialId }?.path == "Study/EC4207-기말 02 Hall의 정리-Proofs.pdf")
         // 정리와 증명은 영어로 찍힌다. 문제의 글은 노트의 글 그대로 남는다.
         #expect(theorems.problems[0].text.contains("포화하는 매칭이 있다") && theorems.problems[0].currentEnglish != nil)
         let printed = try tex(m, booklet)
@@ -134,9 +134,9 @@ struct BookletModelTests {
 
         // 문제집이 생기면 같은 화면이 그 문제집의 페이지를 보인다. 문제는 문제집에 찍힌 차례다.
         let sheet = try #require(proof.sheet)
-        #expect(sheet.title == "증명 문제집" && sheet.subtitle == "기말 02 홀의 정리 · 문제 2")
+        #expect(sheet.title == "증명 문제집" && sheet.subtitle == "기말 02 Hall의 정리 · 문제 2")
         #expect(sheet.rows.map(\.title) == ["Theorem 1 Hall", "HW06 · 2번"])
-        #expect(sheet.collection?.url.lastPathComponent == "EC4207-기말 02 홀의 정리-Proofs.pdf" && !sheet.isGraded)
+        #expect(sheet.collection?.url.lastPathComponent == "EC4207-기말 02 Hall의 정리-Proofs.pdf" && !sheet.isGraded)
         #expect(proof.sheet === sheet)
 
         // 계획의 증명 단계는 이 문제집으로 받은 채점만큼 찬다.
@@ -307,7 +307,7 @@ struct BookletModelTests {
         let m = try made()
         let course = try #require(m.workspace.course(graphTheory))
         try FileManager.default.createDirectory(at: course.store.fileURL("Study"), withIntermediateDirectories: true)
-        try Data("%PDF by hand".utf8).write(to: course.store.fileURL("Study/EC4207-기말 02 홀의 정리-Problems.pdf"))
+        try Data("%PDF by hand".utf8).write(to: course.store.fileURL("Study/EC4207-기말 02 Hall의 정리-Problems.pdf"))
         let solve = model(m, .solve)
         await solve.make()
         #expect(solve.asksToReplace && solve.notice != nil && solve.booklet == nil)

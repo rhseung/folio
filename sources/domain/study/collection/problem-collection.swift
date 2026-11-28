@@ -40,7 +40,7 @@ public struct ProblemCollection: Sendable, Equatable {
     public var term: String?
     // 표지의 이름이다. 비어 있으면 표지에서 뺀다.
     public var author: String?
-    // 정리 노트의 문제집이면 표지에 그 노트와 종류를 적는다("기말 02 홀의 정리 – Proofs"). 과목의 연습 문제집에는 없다.
+    // 정리 노트의 문제집이면 표지에 그 노트와 종류를 적는다("기말 02 Hall의 정리 – Proofs"). 과목의 연습 문제집에는 없다.
     public var label: String?
     public var sections: [Section]
     public var art: [UUID: Art]

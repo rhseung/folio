@@ -24,7 +24,7 @@ struct BookletMigrationTests {
             "notes": .array([
                 .object(
                     stamp.merging([
-                        "id": .string(note.uuidString), "path": .string("Notes/기말 02 홀의 정리.md"), "kind": .string("topic"),
+                        "id": .string(note.uuidString), "path": .string("Notes/기말 02 Hall의 정리.md"), "kind": .string("topic"),
                         "unitIds": .array([]), "tags": .array([]), "math": .string("latex"),
                     ]) { a, _ in a })
             ]),

@@ -35,7 +35,7 @@ struct NoteSectionTests {
 
         ## 정리
 
-        > [!theorem] 베르주
+        > [!theorem] Berge
         > 증강 경로가 없다. ^berge
 
         끝
@@ -43,7 +43,7 @@ struct NoteSectionTests {
 
     @Test func aHeadingRunsToTheNextOneAsHigh() {
         #expect(note.section(heading: "정의", block: nil) == "## 정의\n\n짝짓기는 간선 집합이다. ^def\n\n### 예시\n\n- 하나\n    - 안쪽 ^inner\n- 둘 ^two")
-        #expect(note.section(heading: "정리", block: nil) == "## 정리\n\n> [!theorem] 베르주\n> 증강 경로가 없다. ^berge\n\n끝")
+        #expect(note.section(heading: "정리", block: nil) == "## 정리\n\n> [!theorem] Berge\n> 증강 경로가 없다. ^berge\n\n끝")
         // Obsidian은 대소문자를 무시하고 제목의 글을 맞춘다.
         #expect(note.section(heading: " 예시 ", block: nil)?.hasPrefix("### 예시\n") == true)
         #expect(note.section(heading: "없는 제목", block: nil) == nil)
@@ -61,7 +61,7 @@ struct NoteSectionTests {
         #expect(note.section(heading: nil, block: "def") == "짝짓기는 간선 집합이다. ^def")
         #expect(note.section(heading: nil, block: "inner") == "- 안쪽 ^inner")
         #expect(note.section(heading: nil, block: "two") == "- 둘 ^two")
-        #expect(note.section(heading: nil, block: "berge") == "> [!theorem] 베르주\n> 증강 경로가 없다. ^berge")
+        #expect(note.section(heading: nil, block: "berge") == "> [!theorem] Berge\n> 증강 경로가 없다. ^berge")
         #expect(note.section(heading: nil, block: "nope") == nil)
     }
 

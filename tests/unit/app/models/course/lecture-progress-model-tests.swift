@@ -146,7 +146,7 @@ struct LectureProgressModelTests {
                 locale: "ko-KR",
                 lines: [
                     .init(start: 0, end: 20, text: "매칭"), .init(start: 20, end: 60, text: "증가 경로"),
-                    .init(start: 61, end: 80, text: "홀의 정리"),
+                    .init(start: 61, end: 80, text: "Hall의 정리"),
                 ]), of: recording)
 
         let ctx = ActionContext(gist: try #require(workspace.gist), device: workspace.device, now: workspace.now)

@@ -7,7 +7,7 @@ import Testing
 // 문제집의 문제와 풀이는 영어로 쓴다(#577). 노트의 정리에서 온 증명 문제는 옮긴 영어 글로 찍고, 옮기지 못한 정리가 든 문제집은
 // 만들지 않는다.
 struct ProblemEnglishTests {
-    static let statement = "홀의 조건이면 $X$를 포화하는 매칭이 있다."
+    static let statement = "Hall의 조건이면 $X$를 포화하는 매칭이 있다."
     static let proof = "$|X|$에 대한 귀납법으로 보인다."
 
     let theorems = [
@@ -26,7 +26,7 @@ struct ProblemEnglishTests {
 
     func made(_ list: [NoteTheorem]? = nil) -> Made {
         var course = PlanCourse()
-        let note = course.noteId("기말 02 홀의 정리")
+        let note = course.noteId("기말 02 Hall의 정리")
         let homework = ProblemSet(
             device: course.device, at: course.made, title: "HW06", source: .assignment,
             problems: [Problem(number: "2", text: "Prove that $G$ has a perfect matching.", unitIds: [course.hall.id])])
@@ -91,7 +91,7 @@ struct ProblemEnglishTests {
 
         // 진술을 고치면 그 정리만 다시 옮긴다. 예전 영어 글은 찍지 않는다.
         var edited = theorems
-        edited[0].statement = "홀의 조건은 $X$를 포화하는 매칭이 있을 필요충분조건이다."
+        edited[0].statement = "Hall의 조건은 $X$를 포화하는 매칭이 있을 필요충분조건이다."
         m.file.syncTheorems(edited, of: m.note, by: m.course.device, at: m.course.made)
         #expect(jobs(m) == ["Theorem 1 Hall"] && m.set.problems[0].currentEnglish == nil)
         #expect(m.set.printed(m.set.problems[0]).text == edited[0].statement)

@@ -18,7 +18,7 @@ struct NoteAnchorTests {
             - 안쪽 ^inner
         - 둘 ^two
 
-        > [!theorem] 베르주
+        > [!theorem] Berge
         > 증강 경로가 없다. ^berge
         """
 
@@ -40,7 +40,7 @@ struct NoteAnchorTests {
         #expect(line(at: ParsedNote.location(in: body, heading: nil, block: "def"), in: body) == "짝짓기는")
         #expect(line(at: ParsedNote.location(in: body, heading: nil, block: "inner"), in: body) == "    - 안쪽 ^inner")
         #expect(line(at: ParsedNote.location(in: body, heading: nil, block: "two"), in: body) == "- 둘 ^two")
-        #expect(line(at: ParsedNote.location(in: body, heading: nil, block: "berge"), in: body) == "> [!theorem] 베르주")
+        #expect(line(at: ParsedNote.location(in: body, heading: nil, block: "berge"), in: body) == "> [!theorem] Berge")
         #expect(ParsedNote.location(in: body, heading: nil, block: "nope") == nil)
     }
 

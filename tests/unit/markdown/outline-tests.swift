@@ -30,7 +30,7 @@ struct NoteOutlineTests {
 
         ##### 더 깊은 제목
 
-        ## [[note:6F1C1C4E-0000-0000-0000-000000000000|베르주]]의 정리[^1]
+        ## [[note:6F1C1C4E-0000-0000-0000-000000000000|Berge]]의 정리[^1]
 
         [^1]: 각주
         """
@@ -38,7 +38,7 @@ struct NoteOutlineTests {
     @Test func onlyTheBodysTopLevelHeadingsCount() {
         let outline = NoteOutline(text)
         #expect(outline.entries.map(\.level) == [1, 2, 3, 4, 5, 2])
-        #expect(outline.entries.map(\.title) == ["매칭", "정의", "증강 경로와 M \\oplus P", "깊은 제목", "더 깊은 제목", "베르주의 정리"])
+        #expect(outline.entries.map(\.title) == ["매칭", "정의", "증강 경로와 M \\oplus P", "깊은 제목", "더 깊은 제목", "Berge의 정리"])
         #expect(outline.entries[2].anchor == "**증강** 경로와 $M \\oplus P$")
         #expect(outline.entries[1].id == "정의-^def")
     }

@@ -137,7 +137,7 @@ private struct Builder {
 
         let cards = [
             StudyCard(device: device, at: made, unitId: matching, front: "증가 경로", back: "매칭에 들지 않은 두 꼭짓점을 잇고 매칭 간선과 아닌 간선을 번갈아 지나는 경로"),
-            StudyCard(device: device, at: made, unitId: matching, front: "홀의 조건", back: "모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$"),
+            StudyCard(device: device, at: made, unitId: matching, front: "Hall의 조건", back: "모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$"),
             StudyCard(device: device, at: made, unitId: coloring, front: "채색수", back: "인접한 꼭짓점이 다른 색이 되도록 칠하는 데 필요한 최소 색 수"),
         ]
         try run(CardSave(course: course, cards: cards), at: made)
@@ -331,9 +331,9 @@ private struct Builder {
                 body: "# 매칭의 기초\n\n> [!definition] 매칭\n> 공통 끝점이 없는 간선의 집합이다.\n", units: [matching]), at: made)
         let theorem = try run(
             NoteAdd(
-                course: course, title: "기말 02 홀의 정리", kind: .unit,
+                course: course, title: "기말 02 Hall의 정리", kind: .unit,
                 body: """
-                    # 홀의 정리
+                    # Hall의 정리
 
                     ## 용어
 
@@ -385,7 +385,7 @@ private struct Builder {
                 solution: solution), at: made)
     }
 
-    // 홀의 정리 노트의 문제집이다. 그 단원의 과제에서 풀이 문제 둘로 문제풀이 문제집을 만들어 하나만 채점받아, 문제풀이 칩이
+    // Hall의 정리 노트의 문제집이다. 그 단원의 과제에서 풀이 문제 둘로 문제풀이 문제집을 만들어 하나만 채점받아, 문제풀이 칩이
     // 채점받은 만큼 찬 모습을 보인다. 증명 문제집은 만들지 않아, 증명 칩이 노트의 정리와 과제의 증명 문제를 고르는 만들기를 연다.
     func booklet(_ course: UUID, note: UUID, unit: UUID) throws {
         let made = at(11, 2, 20)
@@ -424,7 +424,7 @@ private struct Builder {
                 feedback: ["The matching saturates $X$."], run: booklet), at: at(11, 4, 9, 30))
     }
 
-    // 홀의 정리 노트의 절에 이은 카드다. 공부 기간(11/3부터)에 여섯 장 가운데 석 장을 넘겨, 정독 칩이 넘긴 만큼 찬 모습과
+    // Hall의 정리 노트의 절에 이은 카드다. 공부 기간(11/3부터)에 여섯 장 가운데 석 장을 넘겨, 정독 칩이 넘긴 만큼 찬 모습과
     // 노트 옆 카드 칸의 앞뒤 카드와 참거짓 카드를 보인다.
     func noteCards(_ course: UUID, note: UUID, unit: UUID) throws {
         func card(_ front: String, _ back: String, _ section: String, answer: Bool? = nil) -> StudyCard {
@@ -438,11 +438,11 @@ private struct Builder {
         let cards = [
             card("이웃 집합 $N(S)$", "$S$의 꼭짓점 가운데 하나와 이웃한 꼭짓점의 집합", "용어"),
             card("$X$를 포화하는 매칭", "$X$의 모든 꼭짓점을 덮는 매칭", "용어"),
-            card("홀의 조건", "모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$", "정리와 증명"),
+            card("Hall의 조건", "모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$", "정리와 증명"),
             card(
-                "홀의 조건을 만족하는 이분 그래프에는 완전 매칭이 있다.", "$X$를 포화하는 매칭이 있을 뿐이다. 완전 매칭에는 $|X| = |Y|$도 필요하다.", "정리와 증명",
+                "Hall의 조건을 만족하는 이분 그래프에는 완전 매칭이 있다.", "$X$를 포화하는 매칭이 있을 뿐이다. 완전 매칭에는 $|X| = |Y|$도 필요하다.", "정리와 증명",
                 answer: false),
-            card("모든 $k$-정규 이분 그래프($k \\ge 1$)에는 완전 매칭이 있다.", "홀의 조건을 만족하고 양쪽의 크기가 같다.", "정리와 증명", answer: true),
+            card("모든 $k$-정규 이분 그래프($k \\ge 1$)에는 완전 매칭이 있다.", "Hall의 조건을 만족하고 양쪽의 크기가 같다.", "정리와 증명", answer: true),
             card("극대 매칭은 최대 매칭이다.", "더 넣을 간선이 없어도 더 큰 매칭이 있을 수 있다.", "헷갈리는 것 비교", answer: false),
         ]
         try run(CardSave(course: course, cards: cards), at: at(11, 2, 20))
@@ -457,12 +457,12 @@ private struct Builder {
         let store = try ctx.store(course)
         guard let slides = try ctx.file(course).materials.first(where: { $0.path.hasPrefix("Lectures/") }) else { return }
         let lines: [(Int, String)] = [
-            (0, "지난 시간에 이분 그래프에서 최대 매칭을 정의했습니다."), (95, "오늘은 홀의 정리를 증명하고 시작하겠습니다."),
-            (240, "집합 S의 이웃 N(S)가 S보다 작으면 S를 모두 짝지을 수 없겠죠."), (410, "그 반대가 성립한다는 것이 홀의 정리입니다."),
+            (0, "지난 시간에 이분 그래프에서 최대 매칭을 정의했습니다."), (95, "오늘은 Hall의 정리를 증명하고 시작하겠습니다."),
+            (240, "집합 S의 이웃 N(S)가 S보다 작으면 S를 모두 짝지을 수 없겠죠."), (410, "그 반대가 성립한다는 것이 Hall의 정리입니다."),
             (620, "증명은 S의 크기에 대한 귀납법으로 합니다."), (905, "여기서 경우를 둘로 나눕니다."),
             (1180, "이제 증가 경로를 봅시다. 매칭에 들지 않은 꼭짓점에서 시작해서"), (1420, "매칭 간선과 아닌 간선을 번갈아 지나는 경로입니다."),
-            (1700, "베르주의 정리: 최대 매칭이 아니면 증가 경로가 있다."), (2050, "이 정리가 헝가리안 방법의 바탕입니다."),
-            (2380, "쾨니그의 정리로 넘어가면, 이분 그래프에서 최대 매칭의 크기는"), (2610, "최소 꼭짓점 덮개의 크기와 같습니다."),
+            (1700, "Berge의 정리: 최대 매칭이 아니면 증가 경로가 있다."), (2050, "이 정리가 헝가리안 방법의 바탕입니다."),
+            (2380, "König의 정리로 넘어가면, 이분 그래프에서 최대 매칭의 크기는"), (2610, "최소 꼭짓점 덮개의 크기와 같습니다."),
             (3020, "과제 5번에 이것을 쓰는 문제가 있습니다."), (3400, "다음 시간에는 일반 그래프의 매칭, 터트의 정리를 봅니다."),
         ]
         let transcript = LectureTranscript(

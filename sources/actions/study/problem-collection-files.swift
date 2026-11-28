@@ -109,7 +109,7 @@ public struct ProblemCollectionFiles: Sendable {
         }
     }
 
-    // Study에 두는 이름이다. 노트의 문제집은 "EC4207-기말 02 홀의 정리-Proofs"처럼 노트와 종류를 쓴다.
+    // Study에 두는 이름이다. 노트의 문제집은 "EC4207-기말 02 Hall의 정리-Proofs"처럼 노트와 종류를 쓴다.
     var problemsName: String { edition.map { "\(code)-\($0.note)-\($0.word)" } ?? "\(code)-Practice-Problems" }  // strings: data, 파일 이름
     var solutionsName: String {
         edition.map { "\(code)-\($0.note)-\($0.word)-Solutions" } ?? "\(code)-Practice-Solutions"  // strings: data, 파일 이름

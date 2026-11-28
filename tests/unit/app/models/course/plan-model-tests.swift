@@ -29,8 +29,8 @@ struct PlanModelTests {
         let hall = try #require(
             workspace.run(
                 NoteAdd(
-                    course: graphTheory, title: "기말 01 홀의 정리", kind: .unit,
-                    body: "# 홀의 정리\n\n> [!theorem] Hall\n> 조건을 만족하면 완전 매칭이 있다.\n", units: [matching]))?.made)
+                    course: graphTheory, title: "기말 01 Hall의 정리", kind: .unit,
+                    body: "# Hall의 정리\n\n> [!theorem] Hall\n> 조건을 만족하면 완전 매칭이 있다.\n", units: [matching]))?.made)
         let paths = try #require(
             workspace.run(NoteAdd(course: graphTheory, title: "기말 02 증가 경로", kind: .unit, body: "# 증가 경로\n", units: [matching]))?
                 .made)
@@ -43,7 +43,7 @@ struct PlanModelTests {
         let model = PlanModel(workspace: p.workspace, scope: .course(graphTheory))
         let board = model.board
         // 나흘에 노트 둘이라 오늘과 모레다. 노트 만들기는 첫날 맨 앞이다.
-        #expect(board.today.map(\.title) == ["정리 노트 만들기", "기말 01 홀의 정리"])
+        #expect(board.today.map(\.title) == ["정리 노트 만들기", "기말 01 Hall의 정리"])
         #expect(board.today[1].steps.map(\.stage) == [.read, .proof, .solve])
         #expect(model.detail(board.today[0]) == "채색 단원" && model.detail(board.today[1]).isEmpty)
         #expect(model.badge(board.today[0])?.text == "노트 없음" && model.steps(board.today[0]).isEmpty)
@@ -150,7 +150,7 @@ struct PlanModelTests {
         let row = try #require(model.board.today.last)
         model.remove(row)
         let pending = try #require(model.pending)
-        #expect(pending.question.contains("기말 01 홀의 정리 정독") && pending.refusal == nil)
+        #expect(pending.question.contains("기말 01 Hall의 정리 정독") && pending.refusal == nil)
         pending.perform()
         #expect(model.board.today.map(\.title) == ["정리 노트 만들기"])
         p.workspace.replanExams()
