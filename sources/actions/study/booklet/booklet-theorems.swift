@@ -17,7 +17,7 @@ public struct BookletTheorems {
     public func run(_ ctx: ActionContext) throws {
         let file = try ctx.file(course)
         let entry = file.notes[try index(note, in: file.notes, .valueNote)]
-        let theorems = BookletDraft.theorems(of: entry, store: try ctx.store(course), settings: try ctx.settings())
+        let theorems = try BookletDraft.theorems(of: entry, store: try ctx.store(course), settings: try ctx.settings())
         try ctx.edit(course) { f in f.syncTheorems(theorems, of: note, by: ctx.device, at: ctx.now) }
         if let set = try ctx.file(course).theoremSet(of: note) { ctx.made(set.id) }
     }

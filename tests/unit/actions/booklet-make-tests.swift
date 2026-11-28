@@ -171,6 +171,20 @@ struct BookletMakeTests {
         #expect(after.problems[0].solution == before.problems[0].solution)
     }
 
+    @Test func aNoteThatCannotBeReadKeepsItsTheorems() throws {
+        try run(BookletTheorems(course: Self.course, note: note))
+        let before = try #require(try file().theoremSet(of: note))
+        // 노트 파일을 읽지 못하면(iCloud에서 아직 내려받지 않았다) 정리가 없는 노트로 읽지 않는다. 묶음을 지우지 않고 알린다.
+        try FileManager.default.removeItem(at: try store.fileURL("Notes/기말 02 홀의 정리.md"))
+        #expect(throws: (any Error).self) { try run(BookletTheorems(course: Self.course, note: note)) }
+        #expect(throws: (any Error).self) { try run(BookletMake(course: Self.course, note: note, kind: .proof), dryRun: true) }
+        #expect(try file().theoremSet(of: note) == before)
+        // 읽기만 하는 목록은 지금의 묶음을 그대로 보인다.
+        let ctx = ActionContext(gist: gist, device: device, now: now)
+        let shown = BookletDraft.file(try file(), note: note, store: try store, settings: try ctx.settings(), device: device, now: now)
+        #expect(shown.theoremSet(of: note) == before)
+    }
+
     @Test func asciimathNotesBecomeTeX() throws {
         let ascii = UUID()
         try ActionContext(gist: gist, device: device, now: now).editSettings { $0.newNoteMath = .asciimath }

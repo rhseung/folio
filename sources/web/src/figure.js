@@ -224,7 +224,7 @@ export function source(text) {
   }
 }
 
-// 정리 노트의 문제집은 노트의 수식을 TeX로 PDF에 넣는다(FolioActions의 NoteTheorems). AsciiMath 노트는 미리보기와 같은
+// 정리 노트의 문제집은 노트의 수식을 TeX로 PDF에 넣는다(`NoteFigureFinish.tex(asciimath:)`와 `BookletDraft.theorems`가 부른다). AsciiMath 노트는 미리보기와 같은
 // 변환기로 바꿔야 노트에서 본 수식과 PDF의 수식이 같다.
 export function asciimath(source) {
   return toTeX(source, "asciimath");

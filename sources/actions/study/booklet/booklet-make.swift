@@ -83,7 +83,7 @@ private struct BookletPlan {
         let settings = try ctx.settings()
         let entry = file.notes[try index(make.note, in: file.notes, .valueNote)]
         guard entry.kind == .unit else { throw ActionError.rule(String(localized: .errorBookletNotTopic(entry.title))) }
-        theorems = make.kind == .proof ? BookletDraft.theorems(of: entry, store: store, settings: settings) : nil
+        theorems = make.kind == .proof ? try BookletDraft.theorems(of: entry, store: store, settings: settings) : nil
         var synced = file
         if let theorems { synced.syncTheorems(theorems, of: entry.id, by: ctx.device, at: ctx.now) }
         self.file = synced
