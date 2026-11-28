@@ -37,6 +37,7 @@ struct TheoremTranslating {
     }
 
     func run(picked: [UUID], progress: @escaping (_ done: Int, _ total: Int) -> Void) async -> Outcome {
+        sync(picked)
         guard let loaded = workspace.course(course) else { return .ready }
         let jobs = Self.jobs(loaded, picked: picked)
         guard !jobs.isEmpty else { return .ready }
@@ -56,6 +57,17 @@ struct TheoremTranslating {
         // 예전 글을 옮긴 것이라 남는다.
         let left = workspace.course(course).map { Self.jobs($0, picked: picked).count } ?? jobs.count
         return left == 0 ? .ready : .failed(left)
+    }
+
+    // 고른 정리가 든 묶음을 노트의 지금 블록에 먼저 맞춘다. 노트를 고친 뒤라면 문서의 묶음은 고치기 전의 블록이다. 그 글을
+    // 옮기면 쓸 때 맞춘 블록과 해시가 달라 옮긴 글이 버려지고, Claude 호출만 쓰고 첫 빌드가 거절된다. 바뀐 것이 없으면 파일을
+    // 건드리지 않으므로, 문제집 만들기(`BookletModel.make`)가 이미 맞춘 뒤에 다시 불러도 된다.
+    private func sync(_ picked: [UUID]) {
+        guard let loaded = workspace.course(course) else { return }
+        let wanted = Set(picked)
+        let notes = loaded.file.problemSets.filter { set in set.holdsEnglish && set.problems.contains { wanted.contains($0.id) } }
+            .compactMap(\.noteId)
+        for note in notes { _ = try? workspace.runThrowing(BookletTheorems(course: course, note: note)) }
     }
 
     private func translate(_ job: ProblemEnglish.Job, with client: ClaudeClient) async {

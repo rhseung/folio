@@ -258,6 +258,27 @@ struct BookletModelTests {
         #expect(asked?.contains("some matching saturates") == true && asked?.contains("포화하는") == false)
     }
 
+    // 노트를 고친 뒤 묶음을 맞추지 않은 채 연습 문제집을 만들어도, 고친 블록을 옮겨 한 번에 만든다.
+    @Test func aPracticeCollectionTranslatesTheNotesBlocksAsTheyAreNow() async throws {
+        let m = try made()
+        m.workspace.run(BookletTheorems(course: graphTheory, note: m.note))
+        let course = try #require(m.workspace.course(graphTheory))
+        let note = try #require(try course.store.note(id: m.note))
+        let body = try course.store.read(note).replacingOccurrences(of: "귀납법", with: "강한 귀납법")
+        m.workspace.run(NoteWrite(course: graphTheory, note: course.store.notePath(of: note.url), text: body))
+
+        let theorem = NoteTheorem.problemID(note: m.note, name: "Theorem 1 Hall")
+        let sheet = SolveSheetModel(
+            workspace: m.workspace, course: graphTheory, mode: .handwriting, problems: [theorem], planItem: nil, minutes: 0)
+        let fake = FakeProvider(responses: [FakeProvider.reply(Self.hall)])
+        sheet.claudeStandIn = ClaudeClient(provider: fake)
+        await sheet.buildCollection()
+        #expect(sheet.collectionFailure == nil && sheet.collection != nil)
+        let asked = await fake.requests
+        let ask = asked.first?.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined() ?? ""
+        #expect(asked.count == 1 && ask.contains("강한 귀납법"))
+    }
+
     @Test func remakingStartsFromTheBookletAndKeepsItsGrades() async throws {
         let m = try made()
         let solve = model(m, .solve)
