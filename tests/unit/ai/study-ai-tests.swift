@@ -109,6 +109,23 @@ struct StudyAITests {
         #expect(ProblemDrafts.schema["properties"]?["problems"]?["items"]?["properties"]?["size"] != nil)
     }
 
+    // 증명 문제집과 문제풀이 문제집 가운데 어디에 들어갈지는 뽑을 때 Claude가 적는다. 모르는 값과 빠진 값은 적지 않은 것으로 읽어
+    // 글로 어림하게 한다.
+    @Test func extractionReadsWhetherAProblemIsAProofOrASolve() async throws {
+        let reply =
+            #"{"problems":[{"number":"1","text":"Prove it.","format":"written","options":[],"units":[],"kind":"proof"},{"number":"2","text":"Find x.","format":"written","options":[],"units":[],"kind":"solve"},{"number":"3","text":"Show that y.","format":"written","options":[],"units":[],"kind":"essay"},{"number":"4","text":"z","format":"short","options":[],"units":[]}]}"#
+        let fake = FakeProvider(responses: [FakeProvider.reply(reply)])
+        let problems = try await ClaudeClient(provider: fake).extractProblems(
+            sheet: .pdf(Data("%PDF".utf8)), solution: nil, units: [], source: .pastExam
+        ).problems
+        #expect(problems.map(\.kind) == [.proof, .solve, nil, nil])
+        #expect(problems.map(\.bookletKind) == [.proof, .solve, .proof, .solve])
+        let request = try #require(await fake.requests.first)
+        let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
+        #expect(system.contains("Set \"kind\" to proof"))
+        #expect(ProblemDrafts.schema["properties"]?["problems"]?["items"]?["properties"]?["kind"] != nil)
+    }
+
     @Test func extractionNamesEachUnitsLecturePagesAndMapsThePicksBack() async throws {
         let reply =
             #"{"problems":[{"number":"1","parent":null,"points":null,"page":null,"text":"Hall 정리를 쓰시오.","format":"written","options":[],"answer":null,"units":[],"solution":null,"solutionPage":null,"lecturePages":[{"lecture":"L1","page":9},{"lecture":"L9","page":2}]}]}"#
