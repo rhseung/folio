@@ -36,11 +36,13 @@ extension CourseStudy {
     public func cards(ofNote note: UUID) -> [CardRecord] { allCards.filter { $0.card.noteId == note } }
 
     // 카드 칸이 따르는 시험이다. 정독의 진행은 시험마다 그 시험의 기간부터 세는데, 칸은 노트만 알고 시험을 모른다.
-    // 이 노트의 정독을 놓은 시험이 여럿이면 이미 시작한 기간 가운데 가장 늦게 시작한 시험을 따른다. 아직 시작하지 않은 기간을 따르면
-    // 지금 넘긴 카드가 계획의 칩에서는 세어지고 칸에서는 세어지지 않는다. 시작한 기간이 없으면 가장 먼저 시작할 시험이고,
-    // 계획에 없는 노트는 nil이다.
-    public func readExam(ofNote note: UUID) -> Exam? {
-        let exams = file.exams.filter { exam in exam.plan.contains { !$0.isRemoved && $0.target == .note(note, .read) } }
+    public func readExam(ofNote note: UUID) -> Exam? { planExam(ofNote: note, stage: .read) }
+
+    // 노트의 한 단계를 여는 화면(카드 칸, 문제집 페이지)이 따르는 시험이다. 이 노트의 그 단계를 놓은 시험이 여럿이면 이미 시작한
+    // 기간 가운데 가장 늦게 시작한 시험을 따른다. 아직 시작하지 않은 기간을 따르면 지금 한 것이 계획의 칩에서는 세어지고 화면에서는
+    // 세어지지 않는다. 시작한 기간이 없으면 가장 먼저 시작할 시험이고, 계획에 없는 노트는 nil이다.
+    public func planExam(ofNote note: UUID, stage: PlanStage) -> Exam? {
+        let exams = file.exams.filter { exam in exam.plan.contains { !$0.isRemoved && $0.target == .note(note, stage) } }
         // 기간이 없는 시험은 처음부터 세므로 가장 일찍 시작한 것으로 본다.
         func startsEarlier(_ a: Exam, _ b: Exam) -> Bool {
             guard let b = b.readStart else { return false }

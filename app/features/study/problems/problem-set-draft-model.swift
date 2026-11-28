@@ -28,7 +28,7 @@ final class ProblemSetDraftModel {
             + pdfs.map { SelectOption(id: Optional($0.id), label: ($0.path as NSString).lastPathComponent, detail: $0.path, isFile: true) }
     }
 
-    var sourceOptions: [(ProblemSource, String)] { ProblemSource.allCases.filter { $0 != .claude }.map { ($0, $0.label) } }
+    var sourceOptions: [(ProblemSource, String)] { ProblemSource.chosenByHand.map { ($0, $0.label) } }
 
     var unitOptions: [SelectOption<UUID>] {
         UnitTree.outline(course.file.units).map { SelectOption(id: $0.unit.id, label: $0.unit.title, depth: $0.depth) }

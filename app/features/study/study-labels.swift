@@ -39,6 +39,7 @@ extension ProblemSource {
         case .exercise: String(localized: .problemSourceExercise)
         case .assignment: String(localized: .problemSourceAssignment)
         case .claude: String(localized: .problemSourceClaude)
+        case .note: String(localized: .problemSourceNote)
         }
     }
 }

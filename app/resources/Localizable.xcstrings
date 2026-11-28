@@ -24816,6 +24816,17 @@
           }
         }
       }
+    },
+    "problem-source.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 노트"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

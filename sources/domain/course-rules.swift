@@ -70,6 +70,10 @@ extension ExamPlanItem {
     static func name(_ item: ExamPlanItem, in file: CourseFile) -> String { file.title(of: item) }
 }
 
+extension Booklet {
+    static func name(_ booklet: Booklet, in file: CourseFile) -> String { file.name(of: booklet) }
+}
+
 extension ProblemSet {
     var problemUnitIds: [UUID] {
         get { problems.flatMap(\.unitIds) }
@@ -200,6 +204,17 @@ extension CourseFile: Document {
             Ref(\.materialId, to: Material.self, as: String(localized: .modelLabelProblemMaterial), onDelete: .nullify)
             Ref(\.solutionMaterialId, to: Material.self, as: String(localized: .modelLabelSolutionMaterial), onDelete: .nullify)
             Refs(\.problemUnitIds, to: Unit.self, onDelete: .nullify)
+            // 정리 묶음은 노트의 블록에서 만든 것이라 노트를 지우면 함께 지운다.
+            Ref(\.noteId, to: NoteEntry.self, onDelete: .cascade)
+            Check("ProblemSet.note", String(localized: .ruleProblemSetNote)) { p, _ in (p.source == .note) == (p.noteId != nil) }
+        }
+        Items(\.booklets, noun: String(localized: .modelNounBooklet), name: Booklet.name) {
+            Ref(\.noteId, to: NoteEntry.self, onDelete: .cascade)
+            Ref(\.materialId, to: Material.self, as: String(localized: .modelLabelProblemMaterial), onDelete: .nullify)
+            Ref(\.solutionMaterialId, to: Material.self, as: String(localized: .modelLabelSolutionMaterial), onDelete: .nullify)
+            Check("Booklet.unique", String(localized: .ruleBookletUnique)) { b, f in
+                f.booklets.count { $0.noteId == b.noteId && $0.kind == b.kind } == 1
+            }
         }
         Items(\.recordings, noun: ItemKind.recording.noun, name: \.file) {
             Ref(\.sessionId, to: Session.self, onDelete: .nullify)

@@ -14,11 +14,17 @@ extension Transcript: StoredModel {
 }
 
 extension CourseFile: StoredModel {
-    public static let schemaVersion = 10
+    public static let schemaVersion = 11
     public static let migrations: [Int: @Sendable (inout JSONValue) throws -> Void] = [
         1: dropSessionKind, 2: dropSessionIndex, 3: dropExamKind, 4: splitRolesByOrigin, 5: keepNoteLinksOnSessions, 6: spellOutRepeats,
-        7: identifyThenKeepOnlyEditedLinks, 8: identifyProblems, 9: keepOnlyWrittenPlanItems,
+        7: identifyThenKeepOnlyEditedLinks, 8: identifyProblems, 9: keepOnlyWrittenPlanItems, 10: keepProblemsUnsorted,
     ]
+
+    // v11은 정리 노트의 문제집을 더한다: 문제집(`booklets`), 문제의 종류(`kind`), 정리 묶음의 노트(`noteId`)와 출처 `note`.
+    // 모두 새 칸이라 옮길 값이 없다. 이미 뽑아 둔 문제는 종류를 적지 않은 채로 두어 `Problem.bookletKind`가 글로 어림하게 한다.
+    // 여기서 어림을 적어 버리면 어림 규칙을 고쳐도 예전 문제가 따라오지 않는다. 버전은 올린다. 예전 빌드가 모르는 출처를 읽다가
+    // 과목을 열지 못하는 대신, 새 버전의 파일이라고 알리게 하기 위해서다.
+    static func keepProblemsUnsorted(_ raw: inout JSONValue) throws {}
 
     // 계획의 단위가 단원에서 정리 노트로 바뀌었다. 앱이 놓은 예전 항목(단원, 문제 묶음, 섞어 풀기, 오답)은 새 규칙으로 다시 놓으므로
     // 지우고, 사용자가 쓴 할 일만 대상 없는 항목으로 남긴다. 예전 기준도 지워 다음에 열 때 새로 놓게 한다.

@@ -3927,6 +3927,50 @@
           }
         }
       }
+    },
+    "model.noun.booklet": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제집"
+          }
+        }
+      }
+    },
+    "booklet.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@ 문제집"
+          }
+        }
+      }
+    },
+    "rule.booklet.unique": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 노트에 같은 종류의 문제집은 하나만 둡니다"
+          }
+        }
+      }
+    },
+    "rule.problem-set.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 노트의 정리 묶음만 노트를 가리킵니다"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

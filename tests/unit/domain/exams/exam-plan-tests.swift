@@ -22,6 +22,7 @@ struct PlanCourse {
     var exam: Exam
     var otherExams: [Exam] = []
     var sets: [ProblemSet] = []
+    var booklets: [Booklet] = []
     var cards: [StudyCard] = []
 
     static func at(_ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0) -> Date {
@@ -58,7 +59,9 @@ struct PlanCourse {
     }
 
     var file: CourseFile {
-        CourseFile(course: course, units: [matching, hall, paths, coloring], exams: [exam] + otherExams, problemSets: sets, notes: notes)
+        CourseFile(
+            course: course, units: [matching, hall, paths, coloring], exams: [exam] + otherExams, problemSets: sets, notes: notes,
+            booklets: booklets)
     }
 
     func study(now: Date, log: StudyLog = StudyLog(), settings: Settings = Settings()) -> CourseStudy {

@@ -12,13 +12,15 @@ public struct ProblemSet: Entity {
     public var source: ProblemSource
     public var materialId: UUID?
     public var solutionMaterialId: UUID?
+    // 정리 노트의 정리 묶음이면 그 노트다. 묶음의 문제는 노트의 정리류 블록을 따라간다(`CourseFile.syncTheorems`).
+    public var noteId: UUID?
     public var problems: [Problem]
     // 소문제들이 함께 딸린 지문이다. 문제지에서 뽑은 묶음에만 있다.
     public var groups: [ProblemGroup]
 
     public init(
         id: UUID = UUID(), device: DeviceID, at date: Date, title: String, source: ProblemSource = .exercise, materialId: UUID? = nil,
-        solutionMaterialId: UUID? = nil, problems: [Problem] = [], groups: [ProblemGroup] = []
+        solutionMaterialId: UUID? = nil, noteId: UUID? = nil, problems: [Problem] = [], groups: [ProblemGroup] = []
     ) {
         self.id = id
         self.createdAt = date
@@ -28,6 +30,7 @@ public struct ProblemSet: Entity {
         self.source = source
         self.materialId = materialId
         self.solutionMaterialId = solutionMaterialId
+        self.noteId = noteId
         self.problems = problems
         self.groups = groups
     }
@@ -42,6 +45,7 @@ public struct ProblemSet: Entity {
         source = try c.decode(ProblemSource.self, forKey: .source)
         materialId = try c.decodeIfPresent(UUID.self, forKey: .materialId)
         solutionMaterialId = try c.decodeIfPresent(UUID.self, forKey: .solutionMaterialId)
+        noteId = try c.decodeIfPresent(UUID.self, forKey: .noteId)
         problems = try c.decode([Problem].self, forKey: .problems)
         groups = try c.decodeIfPresent([ProblemGroup].self, forKey: .groups) ?? []
     }
@@ -57,12 +61,13 @@ public struct ProblemSet: Entity {
         try c.encode(source, forKey: .source)
         try c.encodeIfPresent(materialId, forKey: .materialId)
         try c.encodeIfPresent(solutionMaterialId, forKey: .solutionMaterialId)
+        try c.encodeIfPresent(noteId, forKey: .noteId)
         try c.encode(problems, forKey: .problems)
         if !groups.isEmpty { try c.encode(groups, forKey: .groups) }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, createdAt, updatedAt, updatedBy, title, source, materialId, solutionMaterialId, problems, groups
+        case id, createdAt, updatedAt, updatedBy, title, source, materialId, solutionMaterialId, noteId, problems, groups
     }
 
     public func problem(_ id: UUID) -> Problem? { problems.first { $0.id == id } }
