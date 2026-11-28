@@ -10,6 +10,8 @@ public struct AppLink: Hashable, Sendable {
         case problemSet = "problem-set"
         // 정리 노트 하나의 카드다. ID는 노트의 것이다. 노트 옆 칸에 열어 읽으면서 넘긴다.
         case noteCards = "note-cards"
+        // 정리 노트 하나의 문제집이다. ID는 노트의 것이고 종류(`booklet`)가 경로에 붙는다. 문제집이 아직 없으면 만들기를 연다.
+        case booklet
         case person, recording
 
         public enum Home: Sendable {
@@ -27,7 +29,8 @@ public struct AppLink: Hashable, Sendable {
             case .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: .app
             case .semester: .transcript
             case .person: .catalog
-            case .course, .session, .unit, .note, .noteCards, .material, .assignment, .exam, .problemSet, .recording: .course
+            case .course, .session, .unit, .note, .noteCards, .booklet, .material, .assignment, .exam, .problemSet, .recording:
+                .course
             case .card: .study
             }
         }
@@ -49,7 +52,7 @@ public struct AppLink: Hashable, Sendable {
             case .note: [.block, .heading]
             case .recording: [.time]
             case .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .person, .course, .session,
-                .unit, .noteCards, .assignment, .exam, .problemSet, .card:
+                .unit, .noteCards, .booklet, .assignment, .exam, .problemSet, .card:
                 []
             }
         }
@@ -58,7 +61,7 @@ public struct AppLink: Hashable, Sendable {
             switch self {
             case .course, .settings: true
             case .today, .grades, .requirements, .people, .codes, .whatsNew, .lms, .semester, .person, .session, .unit, .note,
-                .noteCards, .material, .assignment, .exam, .problemSet, .card, .recording:
+                .noteCards, .booklet, .material, .assignment, .exam, .problemSet, .card, .recording:
                 false
             }
         }
@@ -137,11 +140,13 @@ public struct AppLink: Hashable, Sendable {
     public private(set) var settingsPage: SettingsPage?
     public private(set) var lmsPage: LMSPage?
     public private(set) var solve: Solve?
+    // 문제집의 종류다. 창의 기록이 증명 문제집과 문제풀이 문제집을 다른 걸음으로 보도록 앵커가 아니라 경로에 둔다.
+    public private(set) var booklet: ProblemKind?
     public private(set) var anchor: Anchor?
 
     init(
         kind: Kind, id: UUID?, page: CoursePage?, settingsPage: SettingsPage? = nil, lmsPage: LMSPage? = nil, solve: Solve? = nil,
-        anchor: Anchor?
+        booklet: ProblemKind? = nil, anchor: Anchor?
     ) {
         self.kind = kind
         self.id = kind.isPlace ? nil : id
@@ -149,6 +154,8 @@ public struct AppLink: Hashable, Sendable {
         self.settingsPage = kind == .settings ? settingsPage : nil
         self.lmsPage = kind == .lms ? lmsPage : nil
         self.solve = kind == .course && page == .solve ? solve ?? Solve() : nil
+        // 종류 없이 만든 문제집 링크는 문제풀이다. 모든 종류를 ID 하나로 만드는 곳(`init(_:_:anchor:)`)이 있어 비워 둘 수 없다.
+        self.booklet = kind == .booklet ? booklet ?? .solve : nil
         self.anchor = anchor.flatMap { kind.anchors.contains($0.kind) && $0.isValid ? $0 : nil }
     }
 
@@ -169,6 +176,10 @@ public struct AppLink: Hashable, Sendable {
         AppLink(kind: .lms, id: nil, page: nil, lmsPage: page, anchor: nil)
     }
 
+    public static func booklet(_ note: UUID, _ kind: ProblemKind) -> AppLink {
+        AppLink(kind: .booklet, id: note, page: nil, booklet: kind, anchor: nil)
+    }
+
     public init(_ kind: Kind, _ id: UUID, anchor: Anchor? = nil) {
         precondition(!kind.isPlace, "\(kind) takes no ID")
         self.init(kind: kind, id: id, page: nil, anchor: anchor)
@@ -177,7 +188,8 @@ public struct AppLink: Hashable, Sendable {
     public var withoutAnchor: AppLink { with(nil) }
 
     public func with(_ anchor: Anchor?) -> AppLink {
-        AppLink(kind: kind, id: id, page: page, settingsPage: settingsPage, lmsPage: lmsPage, solve: solve, anchor: anchor)
+        AppLink(
+            kind: kind, id: id, page: page, settingsPage: settingsPage, lmsPage: lmsPage, solve: solve, booklet: booklet, anchor: anchor)
     }
 
     // MARK: Text
@@ -193,6 +205,7 @@ public struct AppLink: Hashable, Sendable {
         case .classroom(let n): s += "/\(n)"
         case nil: break
         }
+        if let booklet { s += "/\(booklet.rawValue)" }
         if let query = solve?.query, !query.isEmpty { s += "?" + query }
         switch anchor {
         case .page(let n): s += "#page=\(n)"
@@ -255,6 +268,11 @@ public struct AppLink: Hashable, Sendable {
         }
 
         guard parts.count >= 2, let id = UUID(uuidString: parts[1]) else { return nil }
+        if kind == .booklet {
+            guard parts.count == 3, let booklet = ProblemKind(rawValue: parts[2].lowercased()) else { return nil }
+            self.init(kind: kind, id: id, page: nil, booklet: booklet, anchor: nil)
+            return
+        }
         var page: CoursePage?
         if parts.count == 3, kind == .course {
             guard let p = CoursePage(rawValue: parts[2].lowercased()) else { return nil }
@@ -370,7 +388,7 @@ extension AppLink {
         case .assignment: holds = { $0.assignments.contains { $0.id == id } }
         case .exam: holds = { $0.exams.contains { $0.id == id } }
         case .problemSet: holds = { $0.problemSets.contains { $0.id == id } }
-        case .note, .noteCards: holds = { $0.notes.contains { $0.id == id } }
+        case .note, .noteCards, .booklet: holds = { $0.notes.contains { $0.id == id } }
         case .recording: holds = { $0.recordings.contains { $0.id == id } }
         case .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .person, .card: return nil
         }

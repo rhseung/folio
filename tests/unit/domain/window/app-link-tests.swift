@@ -23,6 +23,18 @@ struct AppLinkTests {
         #expect(AppLink(string: link.string + "#용어")?.anchor == nil)
     }
 
+    // 정리 노트의 문제집은 노트의 ID와 종류로 가리킨다. 종류가 경로에 있어 두 문제집은 창의 기록에서 다른 걸음이다.
+    @Test func aNotesBookletIsAddressedByTheNoteAndItsKind() throws {
+        let proof = AppLink.booklet(id, .proof), solve = AppLink.booklet(id, .solve)
+        #expect(proof.string == "folio://booklet/6F9619FF-8B86-D011-B42D-00C04FC964FF/proof")
+        #expect(AppLink(string: proof.string) == proof && AppLink(string: solve.string) == solve && proof != solve)
+        #expect(proof.booklet == .proof && proof.withoutAnchor == proof && proof.kind.home == .course)
+        // 종류가 없거나 모르는 종류면 어느 문제집인지 알 수 없다.
+        #expect(AppLink(string: "folio://booklet/\(id.uuidString)") == nil && AppLink(string: proof.string + "s") == nil)
+        #expect(AppLink(.note, id).booklet == nil)
+        #expect(try JSONDecoder().decode(AppLink.self, from: JSONEncoder().encode(solve)) == solve)
+    }
+
     @Test func aSolveLinkKeepsWhatItSolves() {
         let problem = UUID(), plan = UUID(), run = UUID()
         let solve = AppLink.Solve(run: run, problems: [problem, id], plan: plan, mode: .mock, shuffled: true, minutes: 50)
@@ -207,6 +219,7 @@ struct AppLinkTests {
 
         #expect(AppLink(.note, note).course(in: [b, a]) == a.course.id)
         #expect(AppLink(.noteCards, note).course(in: [b, a]) == a.course.id && AppLink(.noteCards, UUID()).course(in: [a, b]) == nil)
+        #expect(AppLink.booklet(note, .proof).course(in: [b, a]) == a.course.id && AppLink.booklet(UUID(), .solve).course(in: [a]) == nil)
         #expect(AppLink(.exam, exam.id).course(in: [b, a]) == a.course.id)
         #expect(AppLink.course(b.course.id).course(in: [a, b]) == b.course.id)
         #expect(AppLink(.exam, UUID()).course(in: [a, b]) == nil)

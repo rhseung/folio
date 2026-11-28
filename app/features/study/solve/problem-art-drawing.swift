@@ -27,6 +27,21 @@ struct ProblemArtDrawing {
             sets: course.file.problemSets, picked: Set(picked), sheets: sheets, drawn: Set(course.store.problemArt().keys))
     }
 
+    // 고른 문제와 그 지문의 다시 그린 그림을 PDF로 그린다. 그리지 못한 그림은 빼서 자른 그림이 들어가게 한다.
+    static func rendered(_ course: LoadedCourse, picked: [UUID]) async -> [UUID: ProblemCollectionFiles.Art] {
+        let wanted = Set(picked + course.file.problemSets.flatMap { s in picked.flatMap { ProblemTree(s).stems(of: $0).map(\.id) } })
+        var art: [UUID: ProblemCollectionFiles.Art] = [:]
+        for (id, doc) in course.store.problemArt() where wanted.contains(id) {
+            func pdf(_ svg: String?) async -> Data? {
+                guard let svg else { return nil }
+                return try? await FigurePDF.render(svg)
+            }
+            let a = ProblemCollectionFiles.Art(figure: await pdf(doc.model.figure), solution: await pdf(doc.model.solutionFigure))
+            if a.figure != nil || a.solution != nil { art[id] = a }
+        }
+        return art
+    }
+
     // 지문을 먼저 그린다. 문제의 풀이용 그림이 다시 그린 지문의 그림 위에 그려야 하기 때문이다.
     func run(_ jobs: [ProblemArt.Job], progress: @escaping (Int) -> Void) async -> Outcome {
         var outcome = Outcome()

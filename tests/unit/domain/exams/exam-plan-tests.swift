@@ -446,16 +446,17 @@ struct ExamPlanTests {
         #expect(finished.isDone && finished.open.isEmpty && finished.commands(today: done.today) == [.done(true), .remove])
     }
 
-    @Test func aStepOpensItsNoteOrTheProblemsPage() throws {
+    @Test func aStepOpensItsNoteOrTheNotesBooklet() throws {
         var course = PlanCourse()
         let hall = course.noteId("기말 02 홀의 정리")
         try planned(&course, on: PlanCourse.at(12, 8), proofs: [hall])
         let board = course.study(now: PlanCourse.at(12, 8, 12)).planBoard([course.exam])
-        let courseId = course.course.id
         #expect(board.today[0].link(for: nil) == AppLink(.unit, course.coloring.id))
-        #expect(board.today[1].link(for: .read) == AppLink(.note, hall))
-        #expect(board.today[1].link(for: .proof) == .course(courseId, page: .problems))
-        #expect(board.today[1].link(for: .solve) == .course(courseId, page: .problems))
+        #expect(board.today[1].link(for: .read) == AppLink(.note, hall) && board.today[1].link(for: nil) == AppLink(.note, hall))
+        // 증명과 문제풀이는 그 노트의 문제집을 연다. 문제집이 없으면 같은 주소가 만들기를 연다.
+        #expect(board.today[1].link(for: .proof) == .booklet(hall, .proof))
+        #expect(board.today[1].link(for: .solve) == .booklet(hall, .solve))
+        #expect(board.today[1].companion(for: .proof) == nil)
     }
 
     // MARK: Progress

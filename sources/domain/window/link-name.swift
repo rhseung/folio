@@ -8,12 +8,14 @@ public enum LinkName: Equatable, Sendable {
     case replay(day: String?)
     // 정리 노트 하나의 카드 칸이다. 노트와 나란히 열리므로 노트의 이름만 쓰면 두 칸이 같은 이름이 된다.
     case noteCards(note: String)
+    // 정리 노트의 문제집이다. 노트의 이름에 종류를 붙여 부른다.
+    case booklet(note: String, kind: ProblemKind)
     case page(AppLink.CoursePage)
 
     // 항목 자신의 이름이다. 과목 페이지는 항목이 아니라 과목 안의 자리라서, 탭은 과목 이름을 보인다.
     public var namesItem: Bool {
         switch self {
-        case .item, .replay, .noteCards: true
+        case .item, .replay, .noteCards, .booklet: true
         case .page: false
         }
     }
@@ -30,6 +32,7 @@ public enum LinkName: Equatable, Sendable {
             case .unit: file?.units.first { $0.id == id }.map { .item($0.title) }
             case .note: file?.notes.first { $0.id == id }.map { .item($0.title) }
             case .noteCards: file?.notes.first { $0.id == id }.map { .noteCards(note: $0.title) }
+            case .booklet: file?.notes.first { $0.id == id }.map { .booklet(note: $0.title, kind: link.booklet ?? .solve) }
             case .material: file?.materials.first { $0.id == id }.map { .item(Self.fileName($0.path)) }
             case .assignment: file?.assignments.first { $0.id == id }.map { .item($0.title) }
             case .exam: file?.exams.first { $0.id == id }.map { .item($0.title) }

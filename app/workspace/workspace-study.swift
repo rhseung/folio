@@ -57,6 +57,15 @@ extension Workspace {
         return study
     }
 
+    // 노트의 정리 묶음을 지금의 블록에 맞춘 문서로 센 공부다. 문제집 만들기의 목록은 정리 문제를 묶음으로 쓰기 전에 보인다.
+    // 노트 파일을 읽으므로 화면은 `notesRevision`이나 `studyRevision`이 바뀔 때만 다시 부른다. 카드는 목록에 쓰지 않아 읽지 않는다.
+    func bookletStudy(of courseId: UUID, note: UUID) -> CourseStudy? {
+        guard let course = course(courseId) else { return nil }
+        let file = BookletDraft.file(course.file, note: note, store: course.store, settings: settings, device: device, now: now)
+        return CourseStudy(
+            file: file, cards: [], log: (studyEvents[courseId] ?? []).studyLog, settings: settings, calendar: calendar, now: now)
+    }
+
     // 계획이 아직 없거나 기준(기간, 기간 뒤, 정리 노트 목록, 시험 날짜)이 바뀐 시험의 계획을 다시 놓는다. 공부일이 바뀌었다고
     // 다시 놓지 않는다. 기준이 그대로인 시험은 건너뛰므로 여러 번 불러도 한 번만 쓴다.
     func replanExams() {

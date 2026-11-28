@@ -24,7 +24,7 @@ struct LinkTarget: ParsableArguments {
         if heading != nil, !kind.anchors.contains(.heading) { throw usage(.linkAnchorOnlyNote) }
         if block != nil, !kind.anchors.contains(.block) { throw usage(.linkAnchorOnlyNote) }
         if time != nil, !kind.anchors.contains(.time) { throw usage(.linkTimeOnlyRecording) }
-        if section != nil, !kind.hasPages { throw usage(.linkSectionOnlyCourse) }
+        if section != nil, !kind.hasPages, kind != .booklet { throw usage(.linkSectionOnlyCourse) }
         if kind.isPlace, !ref.isEmpty { throw usage(.linkPlaceTakesNoRef(kind.rawValue)) }
         switch kind {
         case .today, .grades, .requirements, .people, .codes, .whatsNew, .lms:
@@ -44,6 +44,11 @@ struct LinkTarget: ParsableArguments {
             return try card(r)
         case .note, .noteCards:
             return try item(r) { c, name in try note(r, name, in: c) }
+        case .booklet:
+            // 문제집은 노트와 종류로 가리킨다. 종류는 과목의 페이지처럼 --section으로 받고, 빼면 문제풀이다.
+            let (c, name) = try r.split(ref)
+            let (id, title) = try note(r, name, in: c)
+            return done(.booklet(id, try page(ProblemKind.self) ?? .solve), title: "\(c.code)/\(title)")
         case .session, .unit, .exam, .assignment, .problemSet, .material, .recording:
             guard let item = ItemKind(link: kind) else { throw usage(.linkBadAnchor) }
             return try self.item(r) { c, name in try r.named(item, name, in: c) }

@@ -82,8 +82,8 @@ struct AppLinkCoverageTests {
                 case .settings: .settings
                 case .whatsNew: .whatsNew
                 case .lms: .lms
-                case .semester, .course, .session, .unit, .note, .noteCards, .material, .assignment, .exam, .card, .problemSet, .person,
-                    .recording:
+                case .semester, .course, .session, .unit, .note, .noteCards, .booklet, .material, .assignment, .exam, .card, .problemSet,
+                    .person, .recording:
                     nil
                 }
             if let place {
@@ -96,7 +96,7 @@ struct AppLinkCoverageTests {
                 case .course: course
                 case .session: fixture.session
                 case .unit: fixture.unit
-                case .note, .noteCards: fixture.note
+                case .note, .noteCards, .booklet: fixture.note
                 case .material: fixture.material
                 case .assignment: fixture.assignment
                 case .exam: fixture.exam

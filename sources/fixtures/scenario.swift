@@ -365,6 +365,46 @@ private struct Builder {
         let read = try ctx.file(course).exams.first { $0.id == exam }?.plan.first { $0.target == .note(basics, .read) }
         if let read { try run(ExamPlanCheck(course: course, items: [read.id]), at: at(11, 3, 21)) }
         try noteCards(course, note: theorem, unit: hall)
+        try booklet(course, note: theorem, unit: hall)
+    }
+
+    // 홀의 정리 노트의 문제집이다. 그 단원의 과제에서 풀이 문제 둘로 문제풀이 문제집을 만들어 하나만 채점받아, 문제풀이 칩이
+    // 채점받은 만큼 찬 모습을 보인다. 증명 문제집은 만들지 않아, 증명 칩이 노트의 정리와 과제의 증명 문제를 고르는 만들기를 연다.
+    func booklet(_ course: UUID, note: UUID, unit: UUID) throws {
+        let made = at(11, 2, 20)
+        let problems = [
+            Problem(
+                number: "1", text: "Find a matching that saturates $X$ in the bipartite graph whose adjacency lists are given below.",
+                unitIds: [unit], solution: "Take the edges $x_1y_2$, $x_2y_1$ and $x_3y_3$.", size: .half),
+            Problem(
+                number: "2", text: "Prove that every $k$-regular bipartite graph with $k \\ge 1$ has a perfect matching.", unitIds: [unit]),
+            Problem(
+                number: "3", text: "Find a set $S \\subseteq X$ that violates Hall's condition, or explain why none exists.",
+                unitIds: [unit],
+                size: .half),
+            Problem(
+                number: "4", text: "Show that a bipartite graph has a matching of size $|X| - \\max_S (|S| - |N(S)|)$.", unitIds: [unit]),
+        ]
+        let set = try run(ProblemSetAdd(course: course, title: "HW06", source: .assignment, problems: problems), at: made)
+        let picked = [problems[0].id, problems[2].id]
+        let ctx = ActionContext(gist: gist, device: device, now: at(11, 3, 20), calendar: Scenario.calendar)
+        let files = try BookletMake(course: course, note: note, kind: .solve, problems: picked).files(ctx)
+        // 화면을 그릴 때마다 TeX을 컴파일하지 않도록, 빌드해 둔 것처럼 자리표시자 PDF를 넘긴다.
+        func built(_ tex: URL) throws -> String {
+            let folder = TexEngine.outputFolder(for: tex)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let pdf = folder.appending(path: tex.deletingPathExtension().lastPathComponent + ".pdf")
+            try Data("%PDF-1.4\n".utf8).write(to: pdf)
+            return pdf.path
+        }
+        let booklet = try run(
+            BookletMake(
+                course: course, note: note, kind: .solve, problems: picked, pdf: try built(files.problemsTeX),
+                solutionsPDF: try built(files.solutionsTeX)), at: at(11, 3, 20))
+        try run(
+            ProblemSolve(
+                course: course, set: set, problem: problems[0].id, verdict: .correct, basis: .solution, mode: .handwriting,
+                feedback: ["The matching saturates $X$."], run: booklet), at: at(11, 4, 9, 30))
     }
 
     // 홀의 정리 노트의 절에 이은 카드다. 공부 기간(11/3부터)에 여섯 장 가운데 석 장을 넘겨, 정독 칩이 넘긴 만큼 찬 모습과

@@ -799,6 +799,16 @@ struct MaterialNoteStudyTests {
         #expect(h.cli(["problem", "solve", "EC4207/Exercise 1", "2", "correct", "--booklet", "기말 01 매칭"], gist: gist).code != 0)
     }
 
+    // 문제집은 노트와 종류로 가리킨다. 종류는 과목의 페이지처럼 --section으로 받는다.
+    @Test func bookletLinkNamesTheNoteAndTheKind() throws {
+        let gist = try Harness.fixtureCopy()
+        try Self.summaryNote(gist, h)
+        let proof = h.cli(["link", "booklet", "EC4207/기말 01 매칭", "--section", "proof"], gist: gist)
+        #expect(proof.out.contains(AppLink.booklet(Self.summary, .proof).string), "\(proof.err)")
+        #expect(h.cli(["link", "booklet", "EC4207/기말 01 매칭"], gist: gist).out.contains(AppLink.booklet(Self.summary, .solve).string))
+        #expect(h.cli(["link", "booklet", "EC4207/기말 01 매칭", "--section", "read"], gist: gist).code != 0)
+    }
+
     @Test func problemKind() throws {
         try h.expectSame(["problem", "kind", "EC4207/Exercise 1", "3a", "proof"], setup: [Self.addSet]) { gist in
             ProblemKindSet(course: course, set: Self.set, problem: try problemID(gist, "3a"), kind: .proof)

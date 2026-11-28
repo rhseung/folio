@@ -44,6 +44,18 @@ extension ProblemSource {
     }
 }
 
+extension BookletSource {
+    var label: String {
+        switch self {
+        case .assignment: String(localized: .bookletSourceAssignment)
+        case .pastExam: String(localized: .bookletSourcePastExam)
+        case .lecture: String(localized: .bookletSourceLecture)
+        case .exercise: String(localized: .bookletSourceExercise)
+        case .textbook: String(localized: .bookletSourceTextbook)
+        }
+    }
+}
+
 extension ProblemFormat {
     var label: String {
         switch self {

@@ -16,9 +16,11 @@ struct CourseView: View {
         if let course = model.course {
             let workspace = model.workspace
             Group {
-                // 노트의 카드 칸과 풀기는 과목 열 없이 칸 전체를 쓴다. 옆 칸의 노트나 문제지와 자리를 나눠야 하기 때문이다.
+                // 노트의 카드 칸과 문제집, 풀기는 과목 열 없이 칸 전체를 쓴다. 옆 칸의 노트나 문제지와 자리를 나눠야 하기 때문이다.
                 if model.place.kind == .noteCards, let note = model.place.id {
                     NoteCardsView(workspace: workspace, course: course, noteId: note).id(note)
+                } else if model.place.kind == .booklet, let note = model.place.id, let kind = model.place.booklet {
+                    BookletView(workspace: workspace, course: course, noteId: note, kind: kind).id(model.place)
                 } else if model.section == .solve, let query = model.place.solve {
                     SolveScreen(workspace: workspace, request: SolveRequest(course: course.id, query: query))
                         .id(query)
