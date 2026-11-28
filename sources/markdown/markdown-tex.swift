@@ -1,0 +1,124 @@
+import Foundation
+import Markdown
+
+// 노트의 마크다운 조각을 LaTeX 본문으로 옮긴다. 문제집 PDF는 문제의 글을 LaTeX 본문 그대로 넣는데(#575), 정리 노트의 정리와
+// 증명은 마크다운이다. 문제의 글이 쓰는 부분집합(`LaTeXText`가 읽는 것)만 낸다: 빈 줄 문단, 굵게와 기울임, 코드, 목록, 수식.
+// 그 부분집합에 없는 것(그림, 임베드, 각주)은 빼고, 표는 줄마다 칸을 띄어 적는다. 앱이 같은 글을 화면에도 그리기 때문이다.
+public enum MarkdownTeX {
+    // `syntax`는 노트의 수식 문법이고 `$…$`와 `$$…$$`가 따른다. `asciimath`는 AsciiMath 수식을 TeX로 바꾼다. 변환기는 웹 번들에
+    // 있어서 부르는 쪽이 넘긴다.
+    public static func body(
+        _ markdown: String, syntax: MathFence.Syntax = .latex, asciimath: (String) -> String = { $0 }
+    ) -> String {
+        let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false).map { BlockID.strip(String($0)).text }
+        let document = Document(parsing: MathProtection.protect(lines.joined(separator: "\n")))
+        return withoutActuallyEscaping(asciimath) { asciimath in
+            var writer = Writer(syntax: syntax, asciimath: asciimath)
+            return writer.blocks(Array(document.children))
+        }
+    }
+
+    // 사람이 쓴 글을 LaTeX 글자로 바꾼다.
+    public static func escaped(_ text: String) -> String {
+        text.map { c -> String in
+            switch c {
+            case "\\": "\\textbackslash{}"
+            case "~": "\\textasciitilde{}"
+            case "^": "\\textasciicircum{}"
+            case "#", "$", "%", "&", "_", "{", "}": "\\\(c)"
+            default: String(c)
+            }
+        }.joined()
+    }
+
+    private struct Writer {
+        let syntax: MathFence.Syntax
+        let asciimath: (String) -> String
+
+        func tex(_ source: String, _ written: MathFence.Syntax) -> String {
+            let source = source.trimmingCharacters(in: .whitespacesAndNewlines)
+            return written == .asciimath ? asciimath(source) : source
+        }
+
+        mutating func blocks(_ nodes: [Markup]) -> String {
+            nodes.map { block($0) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        }
+
+        mutating func block(_ node: Markup) -> String {
+            switch node {
+            case let p as Paragraph:
+                return inlines(Array(p.inlineChildren)).trimmingCharacters(in: .whitespaces)
+            case let h as Heading:
+                return "\\textbf{\(inlines(Array(h.inlineChildren)))}"
+            case let c as CodeBlock:
+                let code = c.code.trimmingCharacters(in: .newlines)
+                if c.language == MathProtection.blockLanguage { return "\\[\n\(tex(code, syntax))\n\\]" }
+                if let fence = MathFence.syntax(c.language) { return "\\[\n\(tex(code, fence))\n\\]" }
+                return code.split(separator: "\n", omittingEmptySubsequences: false).map { "\\texttt{\(MarkdownTeX.escaped(String($0)))}" }
+                    .joined(separator: " \\\\\n")
+            case let l as UnorderedList:
+                return list("itemize", Array(l.listItems))
+            case let l as OrderedList:
+                return list("enumerate", Array(l.listItems))
+            case let t as Markdown.Table:
+                let rows = [Array(t.head.cells)] + t.body.rows.map { Array($0.cells) }
+                return rows.map { row in row.map { inlines(Array($0.inlineChildren)) }.joined(separator: " \\quad ") }
+                    .joined(separator: " \\\\\n")
+            case is ThematicBreak, is HTMLBlock:
+                return ""
+            default:
+                return blocks(Array(node.children))
+            }
+        }
+
+        mutating func list(_ environment: String, _ items: [ListItem]) -> String {
+            let body = items.map { "\\item " + blocks(Array($0.children)) }
+            return (["\\begin{\(environment)}"] + body + ["\\end{\(environment)}"]).joined(separator: "\n")
+        }
+
+        // 파서는 닫히지 않은 대괄호에서 글을 여러 마디로 끊는다. 위키 링크가 한 마디에 담기도록 이웃한 글을 이어서 읽는다.
+        mutating func inlines(_ nodes: [Markup]) -> String {
+            var out = "", run = ""
+            for node in nodes {
+                if let text = node as? Markdown.Text {
+                    run += text.string
+                    continue
+                }
+                out += MarkdownTeX.escaped(Self.plain(run)) + inline(node)
+                run = ""
+            }
+            return out + MarkdownTeX.escaped(Self.plain(run))
+        }
+
+        mutating func inline(_ node: Markup) -> String {
+            switch node {
+            case let c as InlineCode:
+                if c.code.first == MathProtection.marker { return "$\(tex(String(c.code.dropFirst()), syntax))$" }
+                return "\\texttt{\(MarkdownTeX.escaped(c.code))}"
+            case let e as Emphasis:
+                return "\\emph{\(inlines(Array(e.children)))}"
+            case let s as Strong:
+                return "\\textbf{\(inlines(Array(s.children)))}"
+            // 문제의 글에서 줄 끝은 줄바꿈으로 그려지므로, 문단 안에서 손으로 꺾은 줄은 띄어쓰기로 잇는다.
+            case is SoftBreak:
+                return " "
+            case is LineBreak:
+                return " \\\\\n"
+            case is Image, is InlineHTML:
+                return ""
+            default:
+                return inlines(Array(node.children))
+            }
+        }
+
+        // 위키 링크는 보이는 이름만 남기고 각주 표시는 뺀다. 문제집 PDF에는 링크와 각주가 갈 곳이 없다.
+        static func plain(_ text: String) -> String {
+            let linked = text.replacing(WikiLink.pattern) { m in
+                if m.1 == "!" { return "" }
+                if let alias = m.5.map({ String($0).trimmingCharacters(in: .whitespaces) }), !alias.isEmpty { return alias }
+                return (WikiLink(m).target as NSString).lastPathComponent
+            }
+            return linked.replacing(/\[\^[^\]\s]+\]/, with: "")
+        }
+    }
+}
