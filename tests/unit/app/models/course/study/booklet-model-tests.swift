@@ -243,6 +243,19 @@ struct BookletModelTests {
         sheet.claudeStandIn = ClaudeClient(provider: FakeProvider(responses: [FakeProvider.reply(Self.hall)]))
         await sheet.buildCollection()
         #expect(sheet.collectionFailure == nil && sheet.collection != nil && sheet.translating == nil)
+
+        // 채점에는 찍힌 영어 글을 준다. 노트의 한국어 글을 주지 않는다.
+        let grader = FakeProvider(responses: [
+            FakeProvider.reply(#"{"grades":[{"item":1,"verdict":"correct","reason":null,"feedback":[],"page":2}]}"#)
+        ])
+        sheet.claudeStandIn = ClaudeClient(provider: grader)
+        let pdf = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".pdf")
+        try Data("%PDF-1.4".utf8).write(to: pdf)
+        sheet.submit(pdf)
+        await sheet.grade()
+        let asked = await grader.requests.last?.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
+        #expect(sheet.gradeFailure == nil && sheet.rows.first?.graded?.verdict == .correct)
+        #expect(asked?.contains("some matching saturates") == true && asked?.contains("포화하는") == false)
     }
 
     @Test func remakingStartsFromTheBookletAndKeepsItsGrades() async throws {

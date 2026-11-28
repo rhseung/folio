@@ -336,10 +336,15 @@ final class SolveSheetModel {
             gradeFailure = "\(error)"
             return
         }
+        // 채점에는 문제집에 찍힌 글을 준다. 노트의 정리는 영어로 옮겨 찍으므로(`ProblemSet.printed`), 노트의 한국어 글을 주면
+        // 사용자가 본 문제와 채점 기준의 문제가 달라진다. 행이 든 문제는 화면을 열 때의 값이라 옮긴 글이 없을 수 있어서,
+        // 지금 문서의 문제에서 읽는다.
         let asked = ungraded.map { row in
-            CollectionProblem(
-                set: loaded.file.problemSets.first { $0.id == row.record.setId }?.title ?? "", problem: row.record.problem,
-                stems: loaded.file.problemSets.first { $0.id == row.record.setId }.map { ProblemTree($0).stems(of: row.id) } ?? [])
+            let set = loaded.file.problemSets.first { $0.id == row.record.setId }
+            let problem = set?.problems.first { $0.id == row.id } ?? row.record.problem
+            return CollectionProblem(
+                set: set?.title ?? "", problem: set?.printed(problem) ?? problem,
+                stems: set.map { ProblemTree($0).stems(of: row.id) } ?? [])
         }
         let grades: [CollectionGrade]
         do { grades = try await client.gradeCollection(asked, submitted: pdf, mock: isMock) } catch {
