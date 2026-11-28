@@ -385,9 +385,11 @@ struct ExamPlanTests {
         #expect(!course.exam.plan.contains { $0.title == "어제 오답" })
         #expect(study.solve(board.today[0], seed: 1)?.problems == set.problems.map(\.id))
 
-        // 다음 공부일에 맞힌 문제는 오답에서 빠진다.
+        // 다음 공부일에 맞힌 문제는 오답에서 빠지고, 줄은 다시 맞힌 만큼 찬다. 남은 문제만 다시 연다.
         let fixed = course.study(now: PlanCourse.at(12, 9, 12), log: StudyLog(solves: solves + [(PlanCourse.at(12, 9, 11), right)]))
-        #expect(fixed.planBoard([course.exam]).today.first?.kind == .wrong(PlanProgress(done: 0, total: 1)))
+        let row = try #require(fixed.planBoard([course.exam]).today.first)
+        #expect(row.kind == .wrong(PlanProgress(done: 1, total: 2)) && fixed.planBoard([course.exam]).wrong == 1)
+        #expect(fixed.solve(row, seed: 1)?.problems == [set.problems[1].id])
     }
 
     @Test func twoExamsOfACourseShareOneBoardWithNoteMakingFirst() throws {

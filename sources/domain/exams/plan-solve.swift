@@ -32,7 +32,8 @@ extension CourseStudy {
     public func solve(_ row: PlanRow, seed: UInt64) -> PlanSolve? {
         switch row.kind {
         case .wrong:
-            let wrong = allProblems.filter(\.status.needsWork)
+            // 줄이 세는 문제와 같은 문제를 연다. 오늘 이미 다시 맞힌 문제는 뺀다.
+            let wrong = carriedWrong.filter(\.status.needsWork)
             return wrong.isEmpty
                 ? nil : PlanSolve(problems: wrong.map(\.problem.id), mode: .fitting(nil, formats: wrong.map(\.problem.format)))
         case .mock:
