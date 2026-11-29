@@ -57,13 +57,21 @@ public struct NoteTheoremBlock: Equatable, Sendable {
 
     // 정리의 증명은 같은 자리에서 그 뒤에 처음 나오는 콜아웃이 증명일 때 그 콜아웃이다. 미리보기가 증명을 정리에 붙여 그리는
     // 규칙(바로 다음 블록)보다 넓다. 정리 노트는 정리와 증명 사이에 그림과 그 설명 목록을 두므로, 바로 다음 블록만 보면 증명을
-    // 하나도 잇지 못한다. 다른 콜아웃이나 제목, 가로줄이 먼저 나오면 그 뒤의 증명은 이 정리의 것이 아니다.
+    // 하나도 잇지 못한다. 다른 콜아웃이나 제목, 가로줄이 먼저 나오면 그 뒤의 증명은 이 정리의 것이 아니다. 목록 안에 든
+    // 콜아웃도 사이에 낀 콜아웃이다. 이 파일은 목록 안의 콜아웃도 정리로 찾으므로, 건너뛰면 그 정리 뒤의 증명이 앞 정리에 붙는다.
     private static func proof(after index: Int, in nodes: [Markup]) -> BlockQuote? {
         for node in nodes[(index + 1)...] {
             if node is Heading || node is ThematicBreak { return nil }
-            guard let quote = node as? BlockQuote, let header = quote.calloutHeader else { continue }
+            guard let quote = node as? BlockQuote, let header = quote.calloutHeader else {
+                if holdsCallout(node) { return nil }
+                continue
+            }
             return header.type == CalloutKind.proof ? quote : nil
         }
         return nil
+    }
+
+    private static func holdsCallout(_ node: Markup) -> Bool {
+        node.children.contains { ($0 as? BlockQuote)?.calloutHeader != nil || holdsCallout($0) }
     }
 }

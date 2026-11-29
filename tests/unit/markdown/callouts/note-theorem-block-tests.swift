@@ -53,6 +53,15 @@ struct NoteTheoremBlockTests {
         #expect(NoteTheoremBlock.all(in: heading).map(\.proof) == [nil])
         let rule = "> [!theorem] 가\n> 본문\n\n---\n\n> [!proof]\n> 가로줄 뒤의 증명\n"
         #expect(NoteTheoremBlock.all(in: rule).map(\.proof) == [nil])
+        // 목록 안에 든 콜아웃도 사이에 낀 콜아웃이다. 목록 뒤의 증명은 앞 정리의 것도, 목록 안 정리의 것도 아니다.
+        let nested = "> [!theorem] 가\n> 본문\n\n- 설명\n\n  > [!lemma] 나\n  > 본문\n\n> [!proof]\n> 목록 뒤의 증명\n"
+        #expect(NoteTheoremBlock.all(in: nested).map(\.name) == ["Theorem 1 가", "Lemma 1 나"])
+        #expect(NoteTheoremBlock.all(in: nested).map(\.proof) == [nil, nil])
+        let listed = "> [!theorem] 가\n> 본문\n\n1. 설명\n\n   > [!example] 예\n   > 예의 본문\n\n> [!proof]\n> 예 뒤의 증명\n"
+        #expect(NoteTheoremBlock.all(in: listed).map(\.proof) == [nil])
+        // 콜아웃이 없는 목록은 건너뛴다.
+        let plain = "> [!theorem] 가\n> 본문\n\n- 설명\n  - 더 자세한 설명\n\n> [!proof]\n> 목록 뒤의 증명\n"
+        #expect(NoteTheoremBlock.all(in: plain).map(\.proof) == ["목록 뒤의 증명"])
         // 콜아웃이 아닌 인용문은 본문이라 건너뛴다.
         let quote = "> [!theorem] 가\n> 본문\n\n> 그냥 인용문\n\n> [!proof]\n> 인용문 뒤의 증명\n"
         #expect(NoteTheoremBlock.all(in: quote).map(\.proof) == ["인용문 뒤의 증명"])
