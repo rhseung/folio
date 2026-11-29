@@ -1,5 +1,6 @@
 import FolioCore
 import FolioDomain
+import FolioMarkdown
 import FolioStorage
 import Foundation
 
@@ -58,6 +59,8 @@ public struct ProblemCollectionFiles: Sendable {
             chosen = chosen.enumerated().sorted { (first($0.element), $0.offset) < (first($1.element), $1.offset) }.map(\.element)
         }
 
+        chosen = chosen.map { $0.holdsEnglish ? $0 : Self.inTeX($0) }
+
         // 그림이 있는 묶음만 문제지를 빌드 폴더에 복사한다. 경로에 공백과 한글이 있어도 graphicx가 읽도록 이름을 새로 짓는다.
         var sheets: [String: URL] = [:], names: [UUID: String] = [:]
         for set in chosen {
@@ -105,6 +108,30 @@ public struct ProblemCollectionFiles: Sendable {
             label: edition.map { ProblemCollection.label(note: entry?.currentEnglishTitle, word: $0.word) },
             sections: ProblemCollection.sections(sets: chosen, picked: picked, sheets: names, notes: file.notes), art: arts)
         folder = TexOutput.folder(for: store.url.appending(path: CourseFolder.study.rawValue))
+    }
+
+    // 문제의 글은 LaTeX 본문이어야 하지만, 예전 문제와 손으로 넣은 문제에는 마크다운으로 적힌 글이 있다(`- ` 목록, 백틱, 맨
+    // `_ & # %`). 화면은 그런 글을 마크다운으로 그리므로(`LaTeXText.isMarkdown`) 문제집도 같은 글을 LaTeX 본문으로 옮겨 찍는다.
+    // 그대로 넣으면 TeX이 컴파일하지 못하거나(`rdt_send`, `&&`, `seq #`) `%` 뒤의 글이 사라진다. 노트의 정리는 `MarkdownTeX`가
+    // 만든 글이라 부르는 쪽이 건드리지 않는다.
+    static func inTeX(_ set: ProblemSet) -> ProblemSet {
+        let tex = { (text: String) in LaTeXText.isMarkdown(text) ? MarkdownTeX.body(text) : text }
+        var set = set
+        set.groups = set.groups.map { group in
+            var group = group
+            group.text = tex(group.text)
+            return group
+        }
+        set.problems = set.problems.map { problem in
+            var problem = problem
+            problem.text = tex(problem.text)
+            problem.options = problem.options.map(tex)
+            problem.solution = problem.solution.map(tex)
+            // 참·거짓의 답은 정해진 값이라 그대로 둔다. 풀이집이 그 값을 영어로 바꿔 찍는다.
+            if problem.format != .trueFalse { problem.answer = problem.answer.map(tex) }
+            return problem
+        }
+        return set
     }
 
     // 문제나 지문 하나의 다시 그린 그림(`ProblemArt`)을 PDF로 그린 것이다. SVG를 PDF로 그리는 일은 WebKit이 하므로 앱과

@@ -110,4 +110,41 @@ struct ProblemCollectionBuildTests {
         #expect(f.collection.course == "EC4207" && f.collection.label == nil && f.untitled.isEmpty)
         #expect(f.collection.problemsTeX.contains("\\prob[half]{Exercise 1 \\,--\\, Problem 2}{}"))
     }
+
+    // 예전 문제와 손으로 넣은 문제에는 마크다운으로 적힌 글이 있다. 화면이 마크다운으로 그리는 글은 문제집도 LaTeX 본문으로
+    // 옮겨 찍는다. 그대로 넣으면 TeX이 컴파일하지 못하거나 `%` 뒤의 글이 사라진다. LaTeX 본문으로 적힌 글은 그대로다.
+    @Test func aProblemWrittenInMarkdownIsPrintedAsLaTeX() throws {
+        let old = UUID()
+        let stem = ProblemGroup(
+            number: "2", text: "The FSMs are given.\n\n- t1: rdt_send(data): send pkt0\n- t2: rdt_rcv && (corrupt || isNAK): resend")
+        try run(
+            ProblemSetAdd(
+                id: old, course: Self.course, title: "rdt",
+                problems: [
+                    Problem(
+                        number: "2a", parent: "2", text: "Give the transitions for `pkt0`.", format: .choice,
+                        options: ["t1 & t2", "$t_3$"],
+                        answer: "t1 & t2", solution: "seq #가 같으면 duplicate입니다. 100% 다시 보냅니다."),
+                    Problem(
+                        number: "3", text: "Show that \\textbf{every} ACK carries a seq \\#.",
+                        solution: "By \\emph{induction}, 100\\% of them."),
+                    Problem(number: "4", text: "거짓인가?", format: .trueFalse, answer: Problem.trueFalseOptions[1]),
+                ], groups: [stem]))
+        let f = ProblemCollectionFiles(store: try store, file: try file(), semester: nil, author: "", sets: [old])
+        let problems = f.collection.problemsTeX, solutions = f.collection.solutionsTeX
+        #expect(
+            problems.contains(
+                "\\begin{itemize}\n\\item t1: rdt\\_send(data): send pkt0\n\\item t2: rdt\\_rcv \\&\\& (corrupt || isNAK): resend\n\\end{itemize}"
+            ))
+        #expect(problems.contains("Give the transitions for \\texttt{pkt0}.") && problems.contains("\\item t1 \\& t2\n\\item $t_3$"))
+        #expect(solutions.contains("\\answer{t1 \\& t2}") && solutions.contains("seq \\#가 같으면 duplicate입니다. 100\\% 다시 보냅니다."))
+        // LaTeX 본문으로 적힌 글은 다시 옮기지 않는다.
+        #expect(
+            problems.contains("Show that \\textbf{every} ACK carries a seq \\#.")
+                && solutions.contains("By \\emph{induction}, 100\\% of them."))
+        // 참·거짓의 답은 정해진 값이라 그대로 읽어 영어로 찍는다.
+        #expect(solutions.contains("\\answer{False}"))
+        // 묶음의 글은 바뀌지 않는다. 찍을 때만 옮긴다.
+        #expect(try file().problemSets.first { $0.id == old }?.groups.first?.text == stem.text)
+    }
 }
