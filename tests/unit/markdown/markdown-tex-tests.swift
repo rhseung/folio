@@ -8,6 +8,9 @@ struct MarkdownTeXTests {
         let tex = MarkdownTeX.body("모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$이면 100%_확실히_ **포화**한다. ^hall")
         #expect(tex == "모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$이면 100\\%\\emph{확실히} \\textbf{포화}한다.")
         #expect(MarkdownTeX.body("a_b & c#d {e} ~f") == "a\\_b \\& c\\#d \\{e\\} \\textasciitilde{}f")
+        // 한 문단의 물결표 둘은 범위 두 개다. 파서가 그 사이를 취소선으로 읽어도 물결표가 남는다.
+        #expect(
+            MarkdownTeX.body("pkt2~5를 두고 번호 0~7을 씁니다.") == "pkt2\\textasciitilde{}5를 두고 번호 0\\textasciitilde{}7을 씁니다.")
     }
 
     @Test func aWrappedParagraphIsOneLineAndABlankLineSplitsParagraphs() {

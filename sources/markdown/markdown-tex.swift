@@ -105,6 +105,10 @@ public enum MarkdownTeX {
                 return "\\emph{\(inlines(Array(e.children)))}"
             case let s as Strong:
                 return "\\textbf{\(inlines(Array(s.children)))}"
+            // 파서는 한 문단에 `~`가 둘 있으면 그 사이를 취소선으로 읽는다. 문제의 글에서 `~`는 범위(`pkt2~5`, `0~7`)라서
+            // 물결표를 되살린다. 되살리지 않으면 `pkt25`, `07`로 찍힌다.
+            case let s as Strikethrough:
+                return "\\textasciitilde{}" + inlines(Array(s.children)) + "\\textasciitilde{}"
             // 문제의 글에서 줄 끝은 줄바꿈으로 그려지므로, 문단 안에서 손으로 꺾은 줄은 띄어쓰기로 잇는다.
             case is SoftBreak:
                 return " "
