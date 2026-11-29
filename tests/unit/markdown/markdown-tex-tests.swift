@@ -14,6 +14,9 @@ struct MarkdownTeXTests {
         #expect(MarkdownTeX.body("'quoted' and \u{201C}인용\u{201D}") == "`quoted' and ``인용''")
         #expect(MarkdownTeX.body("\u{201C}\u{2018}a\u{2019}\u{201D}") == "``{}`a'{}''")
         #expect(MarkdownTeX.body("`printf(\"x\")`") == "\\texttt{printf(\"x\")}")
+        // 한 문단의 물결표 둘은 범위 두 개다. 파서가 그 사이를 취소선으로 읽어도 물결표가 남는다.
+        #expect(
+            MarkdownTeX.body("pkt2~5를 두고 번호 0~7을 씁니다.") == "pkt2\\textasciitilde{}5를 두고 번호 0\\textasciitilde{}7을 씁니다.")
     }
 
     @Test func aWrappedParagraphIsOneLineAndABlankLineSplitsParagraphs() {
