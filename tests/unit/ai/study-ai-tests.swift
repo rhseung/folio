@@ -264,6 +264,8 @@ struct StudyAITests {
             #expect(system.contains(SolutionWriting.rule) && !system.joined().contains("solutions in English"))
         }
         #expect(SolutionWriting.rule.contains("in Korean") && SolutionWriting.rule.contains("never translate or transliterate a term"))
+        // 풀이는 문장마다 줄을 나눠 쓴다. 문장이 한 문단에 이어지면 풀이집에서 읽기 어렵다.
+        #expect(SolutionWriting.rule.contains("one sentence per line") && SolutionWriting.rule.contains("never run on"))
     }
 
     // 문제집 그림은 자른 그림을 이미지로 보내고, 지문의 다시 그린 그림 위에 답을 그리게 한다. 검사에 걸린 그림은 그 결과를 붙여

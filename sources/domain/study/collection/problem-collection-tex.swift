@@ -169,9 +169,13 @@ enum ProblemCollectionTeX {
 
         """#  // strings: data, LaTeX 매크로
 
+    // 풀이는 한국어라 줄 간격을 넓힌다. 틀의 원래 줄 간격은 영어 풀이에 맞춘 값이어서 한글 문단이 빽빽하게 찍힌다. 회색 상자의 문제
+    // 글은 영어라 원래 줄 간격으로 둔다. `\Needspace`의 줄 수는 넓어진 줄 높이에 맞춰 줄였다. "Solution" 머리 앞뒤의 `\nobreak`는
+    // 머리나 그 위의 줄만 쪽 끝에 남고 풀이용 그림이 다음 쪽으로 넘어가는 것을 막는다.
     private static let solutionsMacros = #"""
-        \setlength{\parskip}{1.6mm}
-        \setlist{nosep,leftmargin=*,topsep=0.5mm,itemsep=0.8mm}
+        \linespread{1.3}
+        \setlength{\parskip}{2.4mm}
+        \setlist{nosep,leftmargin=*,topsep=1mm,itemsep=1.4mm}
         \newcommand{\qedsym}{\hfill$\blacksquare$}
         \NewDocumentCommand{\problemset}{m m m}{%
           \clearpage\markboth{#1}{#1}\addcontentsline{toc}{section}{#2}%
@@ -179,21 +183,21 @@ enum ProblemCollectionTeX {
           \if\relax\detokenize{#3}\relax\else\vspace{1mm}{\small\color{taggray}#3\par}\fi
           \vspace{2mm}{\color{rulegray}\hrule height 0.8pt}\vspace{3mm}}
         \NewDocumentCommand{\solstem}{m m +m}{%
-          \par\addvspace{6mm}\Needspace{8\baselineskip}%
+          \par\addvspace{6mm}\Needspace{6\baselineskip}%
           \noindent\colorbox{stmtbg}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
-            \setlength{\parskip}{1mm}{\bfseries #1 \,--\, #2}\par #3}}\par}
+            \linespread{1}\selectfont\setlength{\parskip}{1mm}{\bfseries #1 \,--\, #2}\par #3}}\par}
         \NewDocumentCommand{\sol}{m m +m +m}{%
-          \par\addvspace{6mm}\Needspace{14\baselineskip}%
+          \par\addvspace{6mm}\Needspace{11\baselineskip}%
           \addcontentsline{toc}{subsection}{#1}%
           \noindent\colorbox{stmtbg}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
-            \setlength{\parskip}{1mm}{\bfseries #1}%
+            \linespread{1}\selectfont\setlength{\parskip}{1mm}{\bfseries #1}%
             \if\relax\detokenize{#2}\relax\else\quad{\color{taggray}#2}\fi\par #3}}\par
           \vspace{1mm}#4\par}
         \NewDocumentCommand{\answer}{+m}{\par{\bfseries Answer.}\ #1\par}
         \NewDocumentCommand{\method}{m o}{%
-          \par\addvspace{3mm}\Needspace{5\baselineskip}%
-          {\color{rulegray!60}\hrule height 0.3pt}\vspace{1.2mm}%
-          {\bfseries Solution #1}\IfValueT{#2}{\ \ {\color{taggray}(#2)}}\par}
+          \par\addvspace{3mm}\Needspace{4\baselineskip}%
+          {\color{rulegray!60}\hrule height 0.3pt}\nobreak\vspace{1.2mm}%
+          {\bfseries Solution #1}\IfValueT{#2}{\ \ {\color{taggray}(#2)}}\par\nobreak}
 
         """#  // strings: data, LaTeX 매크로
 
