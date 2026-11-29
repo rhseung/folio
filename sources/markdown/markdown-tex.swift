@@ -14,7 +14,9 @@ public enum MarkdownTeX {
         figure: (String) -> String = { _ in "" }
     ) -> String {
         let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false).map { BlockID.strip(String($0)).text }
-        let document = Document(parsing: MathProtection.protect(lines.joined(separator: "\n")))
+        // 파서가 곧은 따옴표와 `--`, `...`를 굽은 따옴표와 줄표, 줄임표 글자로 바꾸지 않게 한다. 문제집의 한글 조판은 굽은 따옴표를
+        // 전각 문장부호로 보고 뒤를 띄워서 `router's`가 `router’ s`로 찍힌다. 곧은 글자로 두면 TeX이 영문 글꼴의 글자로 바꾼다.
+        let document = Document(parsing: MathProtection.protect(lines.joined(separator: "\n")), options: [.disableSmartOpts])
         return withoutActuallyEscaping(asciimath) { asciimath in
             withoutActuallyEscaping(figure) { figure in
                 var writer = Writer(syntax: syntax, asciimath: asciimath, figure: figure)

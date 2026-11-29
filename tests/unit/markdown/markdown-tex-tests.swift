@@ -8,6 +8,10 @@ struct MarkdownTeXTests {
         let tex = MarkdownTeX.body("모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$이면 100%_확실히_ **포화**한다. ^hall")
         #expect(tex == "모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$이면 100\\%\\emph{확실히} \\textbf{포화}한다.")
         #expect(MarkdownTeX.body("a_b & c#d {e} ~f") == "a\\_b \\& c\\#d \\{e\\} \\textasciitilde{}f")
+        // 따옴표와 줄표, 줄임표는 쓴 그대로 둔다. 굽은 따옴표 글자로 바꾸면 문제집의 한글 조판이 그 뒤를 띄운다.
+        #expect(
+            MarkdownTeX.body("a router's \"best-effort\" service, A--B, and so on...")
+                == "a router's \"best-effort\" service, A--B, and so on...")
     }
 
     @Test func aWrappedParagraphIsOneLineAndABlankLineSplitsParagraphs() {
