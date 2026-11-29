@@ -23,7 +23,7 @@ public struct Problem: Codable, Sendable, Equatable, Identifiable {
     // 칸을 잘라 보인다. 소문제들이 함께 보는 그림은 소문제가 아니라 지문(`ProblemGroup`)에 있다.
     public var region: ProblemRegion?
     public var figures: [ProblemRegion]
-    // 문제집 PDF의 칸 크기다. 정하지 않았으면 `layoutSize`가 형식으로 고른다.
+    // 문제집 PDF의 칸 크기다. 정하지 않았으면 `layoutSize`가 형식과 풀이 분량으로 고른다.
     public var size: ProblemSize?
     // 증명 문제집에 들어갈지 문제풀이 문제집에 들어갈지다. 적지 않았으면 `bookletKind`가 글과 형식으로 어림한다.
     public var kind: ProblemKind?
@@ -107,7 +107,9 @@ public struct Problem: Codable, Sendable, Equatable, Identifiable {
         case size, kind, english
     }
 
-    public var layoutSize: ProblemSize { size ?? .fallback(for: format) }
+    public func layoutSize(halfLines: Int = SettingItem.studyHalfPageLines.int) -> ProblemSize {
+        size ?? .fallback(for: format, solution: solution, halfLines: halfLines)
+    }
 
     public var bookletKind: ProblemKind { kind ?? .guess(text: text, format: format) }
 

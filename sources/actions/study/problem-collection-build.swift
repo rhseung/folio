@@ -29,7 +29,7 @@ public struct ProblemCollectionBuild {
         for set in sets { _ = try index(set, in: file.problemSets, .valueProblemSet) }
         let files = ProblemCollectionFiles(
             store: store, file: file, semester: try ctx.semester(of: file.course), author: try ctx.settings().study.coverName,
-            problems: problems, sets: sets)
+            problems: problems, sets: sets, halfLines: try ctx.settings().study.halfPageLines)
         guard files.collection.problemCount > 0 else { throw ActionError.rule(String(localized: .errorCollectionEmpty)) }
 
         guard try files.place(ctx, course: course, store: store, file: file, pdf: pdf, solutionsPDF: solutionsPDF, overwrite: overwrite)

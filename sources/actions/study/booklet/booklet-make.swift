@@ -48,7 +48,8 @@ public struct BookletMake {
     {
         ProblemCollectionFiles(
             store: try ctx.store(course), file: plan.file, semester: try ctx.semester(of: plan.file.course),
-            author: try ctx.settings().study.coverName, problems: plan.problems, art: art, edition: plan.edition)
+            author: try ctx.settings().study.coverName, problems: plan.problems, art: art, edition: plan.edition,
+            halfLines: try ctx.settings().study.halfPageLines)
     }
 
     public func run(_ ctx: ActionContext) throws {

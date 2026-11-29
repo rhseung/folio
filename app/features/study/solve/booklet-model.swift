@@ -226,7 +226,7 @@ final class BookletModel {
             store: loaded.store, file: loaded.file,
             semester: workspace.transcript.semesters.first { $0.id == loaded.file.course.semesterId },
             author: workspace.settings.study.coverName, problems: picked, art: await ProblemArtDrawing.rendered(loaded, picked: picked),
-            edition: ProblemCollectionFiles.Edition(note: noteId, kind: kind))
+            edition: ProblemCollectionFiles.Edition(note: noteId, kind: kind), halfLines: workspace.settings.study.halfPageLines)
         let (now, calendar) = (workspace.now, workspace.calendar)
         do {
             let built = try await Task.detached { try files.build(at: now, calendar: calendar) }.value

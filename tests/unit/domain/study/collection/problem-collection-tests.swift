@@ -186,7 +186,7 @@ struct ProblemCollectionTests {
         let collection = ProblemCollection(
             course: "C",
             sections: [ProblemCollection.Section(title: "Final 01 Matchings", named: true, items: [.problem(theorem)])])
-        #expect(collection.problemsTeX.contains("\\prob[full]{Theorem 3 Hall}{}{%\nStatement.\n}"))
+        #expect(collection.problemsTeX.contains("\\prob[half]{Theorem 3 Hall}{}{%\nStatement.\n}"))
         #expect(collection.solutionsTeX.contains("\\sol{Theorem 3 Hall}{}{%\nStatement.\n}"))
         #expect(collection.problemsTeX.contains(#"\problemset{Final 01 Matchings}{Final 01 Matchings}{}"#))
         #expect(!collection.problemsTeX.contains("Problem Theorem") && !collection.solutionsTeX.contains("Problem Theorem"))
@@ -243,9 +243,60 @@ struct ProblemCollectionTests {
         #expect(plain["size"] == nil)
         let sized = Problem(number: "1", size: .half)
         #expect(try JSONDecoder().decode(Problem.self, from: JSONEncoder().encode(sized)).size == .half)
-        #expect(Problem(number: "1", format: .written).layoutSize == .full)
-        #expect(Problem(number: "1", format: .short).layoutSize == .half)
-        #expect(Problem(number: "1", format: .written, size: .half).layoutSize == .half)
+        #expect(Problem(number: "1", format: .written).layoutSize() == .full)
+        #expect(Problem(number: "1", format: .short).layoutSize() == .half)
+        #expect(Problem(number: "1", format: .written, size: .half).layoutSize() == .half)
+    }
+
+    // 풀이집의 한 줄은 영문 90자, 한글 45자다. 원문의 줄마다 따로 세고, 명령은 기호 하나, 환경의 테두리와 그림 자리는 0이다.
+    @Test func theSolutionsLinesAreCountedPerSourceRow() {
+        #expect(ProblemSize.solutionLines("") == 0)
+        #expect(ProblemSize.solutionLines("Apply Hall's theorem.") == 1)
+        #expect(ProblemSize.solutionLines(String(repeating: "a", count: 90)) == 1)
+        #expect(ProblemSize.solutionLines(String(repeating: "a", count: 91)) == 2)
+        #expect(ProblemSize.solutionLines(String(repeating: "가", count: 45)) == 1)
+        #expect(ProblemSize.solutionLines(String(repeating: "가", count: 46)) == 2)
+        // 문단 둘, 줄바꿈 하나, 목록의 항목 둘이다. 빈 줄과 `\begin`, `\end`만 있는 줄은 세지 않는다.
+        let listed = "첫 문단입니다.\n\n둘째 줄 \\\\ 셋째 줄\n\\begin{enumerate}\n\\item 하나\n\\item 둘\n\\end{enumerate}"
+        #expect(ProblemSize.solutionLines(listed) == 5)
+        // 긴 명령도 기호 하나로 센다(`xxA `로 네 글자). 명령 이름의 글자 수로 세면 수식이 많은 짧은 풀이가 길게 나온다.
+        #expect(ProblemSize.solutionLines(String(repeating: "$\\overline{\\mathcal{A}}$ ", count: 22)) == 1)
+        #expect(ProblemSize.solutionLines("그림을 봅니다.\n\n\\notefigure{assets/hall.svg}\n\n따라서 성립합니다.") == 2)
+    }
+
+    // 크기를 정하지 않은 서술형 문제는 풀이가 기준 줄 수 안에 들면 반 쪽이다. 풀이가 없으면 분량을 몰라 한 쪽을 준다.
+    @Test func anUnsizedWrittenProblemTakesHalfAPageWhenItsSolutionIsShort() {
+        let rows = { (n: Int) in Array(repeating: "한 줄입니다.", count: n).joined(separator: "\n") }
+        #expect(ProblemSize.fallback(for: .written, solution: rows(12), halfLines: 12) == .half)
+        #expect(ProblemSize.fallback(for: .written, solution: rows(13), halfLines: 12) == .full)
+        #expect(ProblemSize.fallback(for: .written, solution: rows(13), halfLines: 13) == .half)
+        #expect(ProblemSize.fallback(for: .written, solution: nil, halfLines: 12) == .full)
+        #expect(ProblemSize.fallback(for: .written, solution: "  \n", halfLines: 12) == .full)
+        #expect(ProblemSize.fallback(for: .choice, solution: rows(40), halfLines: 12) == .half)
+        #expect(SettingItem.studyHalfPageLines.int == 12 && StudySettings().halfPageLines == 12)
+        // 정한 크기가 먼저다. 문제집은 설정의 줄 수로 칸을 고른다.
+        let long = Problem(number: "1", text: "Prove it.", solution: rows(13))
+        #expect(Problem(number: "2", solution: rows(40), size: .half).layoutSize(halfLines: 1) == .half)
+        #expect(long.layoutSize() == .full && long.layoutSize(halfLines: 13) == .half)
+        let section = ProblemCollection.Section(title: "HW", items: [.problem(long)])
+        #expect(ProblemCollection(course: "C", sections: [section]).problemsTeX.contains("\\prob[full]{HW \\,--\\, Problem 1}"))
+        #expect(
+            ProblemCollection(course: "C", sections: [section], halfLines: 13).problemsTeX.contains("\\prob[half]{HW \\,--\\, Problem 1}"))
+    }
+
+    // 풀이에 줄을 더해도 줄 수가 줄지 않고, 반 쪽인지는 줄 수와 기준의 비교로만 정해진다.
+    @Test func addingToASolutionNeverShrinksIt() async {
+        let pieces = [
+            "증명합니다.", "$x \\le y$", "\\item 경우를 나눕니다.", "", "\\begin{align*}", "a &= b \\\\ c &= d", "\\end{align*}",
+            String(repeating: "길", count: 60),
+        ]
+        await propertyCheck(input: Gen.int(in: 0...7).array(of: 0...20), Gen.int(in: 0...7), Gen.int(in: 1...40)) { picks, extra, limit in
+            let rows = picks.map { pieces[$0] }
+            let (short, long) = (rows.joined(separator: "\n"), (rows + [pieces[extra]]).joined(separator: "\n"))
+            let lines = ProblemSize.solutionLines(short)
+            #expect(lines <= ProblemSize.solutionLines(long))
+            #expect((ProblemSize.fallback(for: .written, solution: short, halfLines: limit) == .half) == (lines > 0 && lines <= limit))
+        }
     }
 
     static func label(_ item: ProblemCollection.Item) -> String {

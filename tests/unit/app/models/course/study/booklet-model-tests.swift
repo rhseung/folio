@@ -146,7 +146,7 @@ struct BookletModelTests {
         #expect(file.notes.first { $0.id == m.note }?.currentEnglishTitle == "Final 02 Hall's Theorem")
         #expect(theorems.problems[0].number == "Theorem 1 Hall" && theorems.problems[0].currentEnglish?.name == "Theorem 1 Hall's Theorem")
         // 칸 머리는 정리의 이름뿐이다. 노트의 제목은 절 제목에 한 번 찍힌다.
-        #expect(printed.contains(#"\prob[full]{Theorem 1 Hall's Theorem}{}"#) && answers.contains(#"\sol{Theorem 1 Hall's Theorem}{}"#))
+        #expect(printed.contains(#"\prob[half]{Theorem 1 Hall's Theorem}{}"#) && answers.contains(#"\sol{Theorem 1 Hall's Theorem}{}"#))
         for tex in [printed, answers] {
             #expect(tex.contains("Final 02 Hall's Theorem \u{2013} Proofs") && !tex.contains("Problem Theorem"))
             #expect(!tex.contains("Hall의 정리") && !tex.contains("그래프 이론") && tex.contains(#"{\LARGE\bfseries EC4207}"#))
@@ -252,7 +252,7 @@ struct BookletModelTests {
         #expect(proof.failure == nil && booklet.problems.count == 1)
         #expect(await good.requests.count == 1)
         let titled = try tex(m, booklet)
-        #expect(titled.contains(#"\prob[full]{Theorem 1 Hall}{}"#) && titled.contains(#"\problemset{Final 02 Hall's Theorem}"#))
+        #expect(titled.contains(#"\prob[half]{Theorem 1 Hall}{}"#) && titled.contains(#"\problemset{Final 02 Hall's Theorem}"#))
     }
 
     // 정리가 없는 문제집은 Claude 없이도 만든다. 영어 제목이 없으면 표지에 노트의 제목을 빼고 찍고, Claude가 있으면 그때 옮긴다.
@@ -389,7 +389,7 @@ struct BookletModelTests {
         let course = try #require(m.workspace.course(graphTheory))
         let files = ProblemCollectionFiles(store: course.store, file: course.file, semester: nil, author: "", problems: [theorem])
         let printed = try String(contentsOf: files.problemsTeX, encoding: .utf8)
-        #expect(printed.contains(#"\prob[full]{Theorem 1 Hall's Theorem}{}"#))
+        #expect(printed.contains(#"\prob[half]{Theorem 1 Hall's Theorem}{}"#))
     }
 
     // 노트를 고친 뒤 묶음을 맞추지 않은 채 연습 문제집을 만들어도, 고친 블록을 옮겨 한 번에 만든다.

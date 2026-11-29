@@ -126,7 +126,7 @@ struct BookletMakeTests {
         // 정리가 맨 앞이고, 정리는 영어로 옮긴 이름과 글로 찍는다. 칸 머리는 정리의 이름뿐이고 과제의 문제는 묶음 이름과 번호다.
         // 절 제목과 표지에는 노트의 영어 제목을 찍는다. 파일 이름은 PDF에 찍는 글자가 아니라서 노트의 제목 그대로다.
         let tex = f.collection.problemsTeX
-        let theorem = try #require(tex.range(of: #"\prob[full]{Theorem 1 Hall's Theorem}{}"#))
+        let theorem = try #require(tex.range(of: #"\prob[half]{Theorem 1 Hall's Theorem}{}"#))
         let assigned = try #require(tex.range(of: #"{HW06 \,--\, Problem 2}{}"#))
         #expect(theorem.lowerBound < assigned.lowerBound && !tex.contains("Problem 1}") && !tex.contains("Problem 3}"))
         #expect(!tex.contains("Problem Theorem"))
