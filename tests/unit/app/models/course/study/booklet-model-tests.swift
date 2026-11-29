@@ -138,9 +138,10 @@ struct BookletModelTests {
         #expect(theorems.problems[0].text.contains("포화하는 매칭이 있다") && theorems.problems[0].currentEnglish != nil)
         let printed = try tex(m, booklet)
         #expect(printed.contains("some matching saturates $X$.") && !printed.contains("포화하는") && !printed.contains("귀납법"))
-        // 풀이집의 풀이는 노트의 증명 그대로다. 사용자가 읽고 이해하는 글이라 옮기지 않는다.
+        // 풀이집의 풀이는 노트의 증명 그대로다. 사용자가 읽고 이해하는 글이라 옮기지 않는다. Claude가 쓴 풀이는 LaTeX 명령이
+        // 없어 마크다운으로 읽히고, 마크다운 파서가 작은따옴표를 굽은 따옴표로 바꾼다.
         let answers = try tex(m, booklet, solutions: true)
-        #expect(answers.contains("$|X|$에 대한 귀납법으로 보인다.") && answers.contains("Apply Hall's theorem."))
+        #expect(answers.contains("$|X|$에 대한 귀납법으로 보인다.") && answers.contains("Apply Hall\u{2019}s theorem."))
         // 노트의 제목과 정리의 이름도 영어로 찍힌다. 과목은 영어 이름이 없어 코드만 찍힌다. 옮긴 제목은 노트에 적어 둔다.
         #expect(file.notes.first { $0.id == m.note }?.currentEnglishTitle == "Final 02 Hall's Theorem")
         #expect(theorems.problems[0].number == "Theorem 1 Hall" && theorems.problems[0].currentEnglish?.name == "Theorem 1 Hall's Theorem")
