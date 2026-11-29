@@ -19,8 +19,14 @@ public enum BookletDraft {
         let tex = { (body: String) in
             MarkdownTeX.body(body, syntax: syntax) { NoteFigureFinish.tex(asciimath: $0) ?? "\\text{\(MarkdownTeX.escaped($0))}" }
         }
+        // 증명의 그림은 풀이집에 찍으므로 자리를 남긴다(`NoteProofFigure`). 진술은 문제로 찍는 글이라 그림을 두지 않는다.
+        let proof = { (body: String) in
+            MarkdownTeX.body(
+                body, syntax: syntax, asciimath: { NoteFigureFinish.tex(asciimath: $0) ?? "\\text{\(MarkdownTeX.escaped($0))}" },
+                figure: NoteProofFigure.mark)
+        }
         return NoteTheoremBlock.all(in: text, callouts: CalloutTable(settings)).map { block in
-            NoteTheorem(name: block.name, statement: tex(block.body), proof: block.proof.map(tex))
+            NoteTheorem(name: block.name, statement: tex(block.body), proof: block.proof.map(proof))
         }
     }
 

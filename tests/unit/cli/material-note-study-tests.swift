@@ -766,7 +766,7 @@ struct MaterialNoteStudyTests {
         }
     }
 
-    static let theoremEnglish = (text: "If $|N(S)| \\ge |S|$, some matching saturates $X$.", solution: "By induction.")
+    static let theoremEnglish = (text: "If $|N(S)| \\ge |S|$, some matching saturates $X$.", name: "Theorem 1 Hall")
 
     // 정리를 묶음으로 쓰고 영어로 옮긴 글과 노트의 영어 제목을 넣은 정리 노트다. 증명 문제집은 영어 글이 있는 정리만 찍고, 그
     // 노트의 제목도 영어 제목으로 찍는다.
@@ -777,8 +777,8 @@ struct MaterialNoteStudyTests {
         try h.direct(
             ProblemEnglishWrite(
                 course: Harness.graphTheory, set: NoteTheorem.setID(note: summary),
-                problem: NoteTheorem.problemID(note: summary, name: "Theorem 1 Hall"), name: "Theorem 1 Hall", text: theoremEnglish.text,
-                solution: theoremEnglish.solution), gist: gist)
+                problem: NoteTheorem.problemID(note: summary, name: "Theorem 1 Hall"), name: "Theorem 1 Hall", text: theoremEnglish.text),
+            gist: gist)
     }
 
     @Test func problemEnglish() throws {
@@ -787,27 +787,27 @@ struct MaterialNoteStudyTests {
             try h.direct(BookletTheorems(course: Harness.graphTheory, note: Self.summary), gist: gist)
         }
         let text = try scratch("statement.tex", Self.theoremEnglish.text)
-        let solution = try scratch("proof.tex", Self.theoremEnglish.solution)
         try h.expectSame(
-            [
-                "problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Theorem 1 Hall's Theorem", "--text", text,
-                "--solution", solution,
-            ], prepare: synced
+            ["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Theorem 1 Hall's Theorem", "--text", text],
+            prepare: synced
         ) { _ in
             ProblemEnglishWrite(
                 course: course, set: NoteTheorem.setID(note: Self.summary),
                 problem: NoteTheorem.problemID(note: Self.summary, name: "Theorem 1 Hall"), name: "Theorem 1 Hall's Theorem",
-                text: Self.theoremEnglish.text, solution: Self.theoremEnglish.solution)
+                text: Self.theoremEnglish.text)
         }
         // 영어 이름이 없으면 받지 않는다.
         let gist = try Harness.fixtureCopy()
         try synced(gist)
-        let unnamed = h.cli(
-            ["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--text", text, "--solution", solution], gist: gist)
+        let unnamed = h.cli(["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--text", text], gist: gist)
         #expect(unnamed.code != 0)
-        let korean = h.cli(
-            ["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Hall의 정리", "--text", text, "--solution", solution],
+        // 증명은 옮기지 않는다. 풀이집에는 노트의 증명을 그대로 찍으므로 --solution은 없는 옵션이다.
+        let solved = h.cli(
+            ["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Theorem 1 Hall", "--text", text, "--solution", text],
             gist: gist)
+        #expect(solved.code != 0)
+        let korean = h.cli(
+            ["problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Hall의 정리", "--text", text], gist: gist)
         #expect(korean.code != 0 && korean.err.contains("--name"), "\(korean)")
     }
 
@@ -847,7 +847,7 @@ struct MaterialNoteStudyTests {
             ProblemEnglishWrite(
                 course: Harness.graphTheory, set: NoteTheorem.setID(note: Self.summary),
                 problem: NoteTheorem.problemID(note: Self.summary, name: "Theorem 1 Hall"), name: "Theorem 1 Hall",
-                text: Self.theoremEnglish.text, solution: Self.theoremEnglish.solution), gist: gist)
+                text: Self.theoremEnglish.text), gist: gist)
         let untitled = h.cli(["booklet", "make", "EC4207/기말 01 매칭", "proof", "--dry-run"], gist: gist)
         #expect(untitled.code != 0 && untitled.err.contains("기말 01 매칭") && untitled.err.contains("booklet title"), "\(untitled)")
         #expect(h.cli(["booklet", "make", "EC4207/기말 01 매칭", "solve", "--dry-run"], gist: gist).code == 0)
@@ -870,8 +870,7 @@ struct MaterialNoteStudyTests {
         let english = h.cli(
             [
                 "problem", "english", "EC4207/기말 01 매칭", "Theorem 1 Hall", "--name", "Theorem 1 Hall's Theorem", "--text",
-                try scratch("statement.tex", Self.theoremEnglish.text), "--solution",
-                try scratch("proof.tex", Self.theoremEnglish.solution),
+                try scratch("statement.tex", Self.theoremEnglish.text),
             ], gist: gist)
         #expect(english.code == 0, "\(english.err)")
         #expect(h.cli(["booklet", "title", "EC4207/기말 01 매칭", "Final 01 Matchings"], gist: gist).code == 0)

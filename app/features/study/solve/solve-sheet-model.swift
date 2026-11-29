@@ -345,7 +345,7 @@ final class SolveSheetModel {
             let problem = set?.problems.first { $0.id == row.id } ?? row.record.problem
             return CollectionProblem(
                 set: set.map { $0.printedTitle(notes: loaded.file.notes) ?? $0.title } ?? "", problem: set?.printed(problem) ?? problem,
-                stems: set.map { ProblemTree($0).stems(of: row.id) } ?? [])
+                stems: set.map { ProblemTree($0).stems(of: row.id) } ?? [], named: set?.holdsEnglish ?? false)
         }
         let grades: [CollectionGrade]
         do { grades = try await client.gradeCollection(asked, submitted: pdf, mock: isMock) } catch {

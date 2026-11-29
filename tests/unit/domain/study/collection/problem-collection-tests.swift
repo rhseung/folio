@@ -66,16 +66,16 @@ struct ProblemCollectionTests {
         let tex = collection.problemsTeX
         #expect(tex.contains("\\problemset{Midterm}{Midterm}{}"))
         // 크기를 정하지 않은 문제는 형식으로 고른다. 참·거짓은 반 쪽, 서술은 한 쪽이다. 정한 크기가 이긴다.
-        #expect(tex.contains("\\prob[half]{Midterm}{1}{(10pt)}{%\nIs $K_{3,3}$ planar?\n}"))
-        #expect(tex.contains("\\prob[half]{Midterm}{2a}{}"))
-        #expect(tex.contains("\\prob[full]{Midterm}{2b}{}"))
-        #expect(tex.contains("\\prob[half]{Midterm}{3}{(2.5pt)}"))
+        #expect(tex.contains("\\prob[half]{Midterm \\,--\\, Problem 1}{(10pt)}{%\nIs $K_{3,3}$ planar?\n}"))
+        #expect(tex.contains("\\prob[half]{Midterm \\,--\\, Problem 2a}{}"))
+        #expect(tex.contains("\\prob[full]{Midterm \\,--\\, Problem 2b}{}"))
+        #expect(tex.contains("\\prob[half]{Midterm \\,--\\, Problem 3}{(2.5pt)}"))
         #expect(
             tex.contains(
                 "\\stem{Midterm}{Problem 2}{%\nLet $G$ be the graph below.\n\n\\sheetfigure{sheet-1.pdf}{2}{0.1900}{0.2900}{0.5200}{0.2700}\n}"
             ))
         #expect(tex.components(separatedBy: "\\stem{Midterm}").count == 2)
-        let stem = try #require(tex.range(of: "\\stem{Midterm}")), first = try #require(tex.range(of: "{2a}"))
+        let stem = try #require(tex.range(of: "\\stem{Midterm}")), first = try #require(tex.range(of: "Problem 2a}"))
         #expect(stem.lowerBound < first.lowerBound)
         #expect(tex.contains("{\\small Fall 2026 \\quad Kim}"))
         #expect(tex.contains("EC4207 Graph Theory \\,--\\, Problem Collection"))
@@ -101,7 +101,7 @@ struct ProblemCollectionTests {
         #expect(!cover.contains("\\quad") && !cover.isEmpty)
         #expect(tex.contains("{\\LARGE\\bfseries MA1001 50\\% 미적분}"))
         #expect(tex.contains("\\problemset{HW \\#1 \\& 2}{HW \\#1 \\& 2}{}"))
-        #expect(tex.contains("{1\\_a}"))
+        #expect(tex.contains("{HW \\#1 \\& 2 \\,--\\, Problem 1\\_a}"))
     }
 
     // 정리의 이름에 든 수식은 수식으로 찍고 밖의 글자만 바꾼다. 짝이 맞지 않는 `$`와 중괄호가 깨진 수식은 글자다. 그대로 넣으면
@@ -119,12 +119,13 @@ struct ProblemCollectionTests {
             ])
         let collection = ProblemCollection(course: "C", sections: ProblemCollection.sections(sets: [s], picked: Set(s.problems.map(\.id))))
         for tex in [collection.problemsTeX, collection.solutionsTeX] {
-            #expect(tex.contains("{Final 02}{Proposition 2 A Stalled $S$ Violates Hall's Condition \\& $|N(S)| < |S_{k}|$}"))
-            #expect(tex.contains("{Final 02}{Lemma 1 Costs \\$5 \\& up}"))
-            #expect(tex.contains("{Final 02}{Lemma 2 Broken \\$x\\_\\{1\\$ Braces}"))
-            #expect(tex.contains("{Final 02}{Lemma 3 Swapped \\$\\}x\\{\\$ Braces}"))
-            #expect(tex.contains("{Final 02}{Lemma 4 Half \\$50\\%\\$}"))
-            #expect(tex.contains("{Final 02}{Lemma 5 Set $\\{a\\}$}"))
+            #expect(
+                tex.contains("{Final 02 \\,--\\, Problem Proposition 2 A Stalled $S$ Violates Hall's Condition \\& $|N(S)| < |S_{k}|$}"))
+            #expect(tex.contains("{Final 02 \\,--\\, Problem Lemma 1 Costs \\$5 \\& up}"))
+            #expect(tex.contains("{Final 02 \\,--\\, Problem Lemma 2 Broken \\$x\\_\\{1\\$ Braces}"))
+            #expect(tex.contains("{Final 02 \\,--\\, Problem Lemma 3 Swapped \\$\\}x\\{\\$ Braces}"))
+            #expect(tex.contains("{Final 02 \\,--\\, Problem Lemma 4 Half \\$50\\%\\$}"))
+            #expect(tex.contains("{Final 02 \\,--\\, Problem Lemma 5 Set $\\{a\\}$}"))
         }
     }
 
@@ -148,12 +149,13 @@ struct ProblemCollectionTests {
             .solutionsTeX
         #expect(
             tex.contains(
-                "\\sol{Midterm}{3}{(2.5pt)}{%\nFind $\\chi(P)$.\n}{%\n\\answer{3}\n\n\\method{}\n$P$ has an odd cycle.\n\n\\qedsym\n}"))
+                "\\sol{Midterm \\,--\\, Problem 3}{(2.5pt)}{%\nFind $\\chi(P)$.\n}{%\n\\answer{3}\n\n\\method{}\n$P$ has an odd cycle.\n\n\\qedsym\n}"
+            ))
         #expect(tex.contains("\\answer{거짓}") == false)
         #expect(tex.contains("See page 4 of the solution document."))
         #expect(
             tex.contains(
-                "\\sol{Midterm}{2b}{}{%\nDecide whether $G$ has a perfect matching.\n}{%\n{\\color{taggray}No answer or solution on file.}\n}"
+                "\\sol{Midterm \\,--\\, Problem 2b}{}{%\nDecide whether $G$ has a perfect matching.\n}{%\n{\\color{taggray}No answer or solution on file.}\n}"
             ))
         #expect(tex.contains("\\solstem{Midterm}{Problem 2}"))
         #expect(tex.contains("\\usepackage{amsmath,amssymb,amsthm,mathtools,enumitem,xcolor,fancyhdr,xparse,graphicx,needspace}"))
@@ -173,6 +175,60 @@ struct ProblemCollectionTests {
             tex.contains(
                 "Pick one.\n\n\\begin{enumerate}[label=(\\alph*),leftmargin=8mm,topsep=2mm,itemsep=1mm]\n\\item $K_4$\n\\item $C_5$\n\\end{enumerate}"
             ))
+    }
+
+    // 과제와 족보의 문제는 "<묶음> – Problem <번호>"로 찍는다. 노트의 정리는 번호 자리가 이름이고 묶음 이름이 노트의 제목이라,
+    // 같은 꼴이면 절 제목을 문제마다 되풀이하고 "Problem Theorem 1"이 된다. 정리는 이름만 찍는다.
+    @Test func aTheoremIsHeadedByItsNameAlone() {
+        #expect(ProblemCollection.problemLabel(set: "HW03", number: "2b", named: false) == "HW03 \u{2013} Problem 2b")
+        #expect(ProblemCollection.problemLabel(set: "Final 01 Matchings", number: "Theorem 3 Hall", named: true) == "Theorem 3 Hall")
+        let theorem = Problem(number: "Theorem 3 Hall", text: "Statement.", solution: "Proof.")
+        let collection = ProblemCollection(
+            course: "C",
+            sections: [ProblemCollection.Section(title: "Final 01 Matchings", named: true, items: [.problem(theorem)])])
+        #expect(collection.problemsTeX.contains("\\prob[full]{Theorem 3 Hall}{}{%\nStatement.\n}"))
+        #expect(collection.solutionsTeX.contains("\\sol{Theorem 3 Hall}{}{%\nStatement.\n}"))
+        #expect(collection.problemsTeX.contains(#"\problemset{Final 01 Matchings}{Final 01 Matchings}{}"#))
+        #expect(!collection.problemsTeX.contains("Problem Theorem") && !collection.solutionsTeX.contains("Problem Theorem"))
+    }
+
+    // 노트의 증명은 끝 표시(□, ■)를 직접 적는다. 풀이집의 끝 표시를 또 찍지 않는다.
+    @Test func aProofThatEndsWithItsOwnMarkGetsNoSecondMark() {
+        let marked = Problem(number: "1", text: "Q", solution: "\\begin{enumerate}\n\\item 끝입니다. $\\square$\n\\end{enumerate}")
+        let plain = Problem(number: "2", text: "Q", solution: "Take the edges.")
+        #expect(
+            solutions(marked).contains("$\\square$\n\\end{enumerate}\n}") && !solutions(marked).contains("\\end{enumerate}\n\n\\qedsym"))
+        #expect(solutions(plain).contains("Take the edges.\n\n\\qedsym\n}"))
+    }
+
+    func solutions(_ p: Problem, art: ProblemCollection.Art? = nil) -> String {
+        ProblemCollection(
+            course: "C", sections: [ProblemCollection.Section(title: "S", items: [.problem(p)])], art: art.map { [p.id: $0] } ?? [:]
+        ).solutionsTeX
+    }
+
+    // 증명 안의 그림은 노트에 쓴 자리에 넣는다. 그리지 못한 그림의 자리는 지운다. 남기면 TeX이 모르는 명령이다.
+    @Test func aProofsFiguresGoWhereTheNoteHasThem() {
+        let first = NoteProofFigure.mark("assets/a.svg"), second = NoteProofFigure.mark("assets/b.svg")
+        #expect(first == "\\notefigure{assets/a.svg}")
+        let solution = "\(first)\n\n첫 단계입니다.\n\n\\begin{itemize}\n\\item 둘째 단계입니다.\n\n\(second)\n\\end{itemize}"
+        #expect(NoteProofFigure.paths(in: solution) == ["assets/a.svg", "assets/b.svg"] && NoteProofFigure.paths(in: nil).isEmpty)
+        let p = Problem(number: "Theorem 1", text: "Q", solution: solution)
+        let art = ProblemCollection.Art(proof: ["assets/a.svg": "art-1.pdf", "assets/b.svg": "art-2.pdf"])
+        let placed = solutions(p, art: art)
+        #expect(placed.contains("\\method{}\n\\artfigure{art-1.pdf}\n\n첫 단계입니다."))
+        #expect(placed.contains("\\item 둘째 단계입니다.\n\n\\artfigure{art-2.pdf}\n\\end{itemize}"))
+        // 하나만 그렸으면 그것만 넣는다.
+        let half = solutions(p, art: ProblemCollection.Art(proof: ["assets/b.svg": "art-2.pdf"]))
+        #expect(half.contains("\\method{}\n첫 단계입니다.") && half.contains("\\artfigure{art-2.pdf}") && !half.contains("notefigure"))
+        #expect(!solutions(p).contains("notefigure") && !solutions(p).contains("\\artfigure{art"))
+        // 화면과 Claude에게 주는 글에서는 자리를 뺀다. 빈 줄이 겹치지 않는다.
+        #expect(NoteProofFigure.stripped(solution) == "첫 단계입니다.\n\n\\begin{itemize}\n\\item 둘째 단계입니다.\n\n\\end{itemize}")
+        #expect(NoteProofFigure.stripped("그림이 없는 글") == "그림이 없는 글")
+        // 인자를 깨뜨리는 경로와 과목 폴더 밖의 주소는 자리를 남기지 않는다.
+        for bad in ["", "a}b.svg", "a\\b.svg", "https://example.com/a.svg", "data:image/svg+xml,x"] {
+            #expect(NoteProofFigure.mark(bad).isEmpty)
+        }
     }
 
     @Test func theTermReadsInEnglish() {

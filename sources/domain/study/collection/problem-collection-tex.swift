@@ -1,7 +1,7 @@
 import Foundation
 
 // 문제집과 풀이집의 머리말과 매크로다. 사용자의 `exam-problem-collection` 형식(§7.1, §7.2)을 그대로 따르고, 거기에 없는 것만 더했다.
-// 더한 것은 넷이다.
+// 더한 것은 다섯이다.
 // - kotex: 사용자가 지은 묶음 이름(과제, 족보)은 한글일 수 있고, 영어로 옮겨 쓰기 전에 뽑은 문제도 한국어다. Tectonic은 XeTeX라서
 //   kotex가 xetexko를 쓴다.
 // - `\stem`: 지문을 소문제 앞에 한 번 둔다. 지문이 쓴 높이(`\stemroom`)를 다음 문제 칸에서 빼고, 반 쪽 문제 아래에서는 새 쪽을
@@ -10,6 +10,8 @@ import Foundation
 //   잰 뒤 trim으로 바꾼다. PDF를 그대로 넣으므로 그림은 벡터로 남는다.
 // - `\artfigure`: Claude가 노트 그림 스타일로 다시 그린 그림(`ProblemArt`)을 PDF로 넣는다. 그림의 글자는 14px이라 1px을 1pt로
 //   읽으면 본문(11pt)보다 크므로 0.8배로 줄인다.
+// - 칸 머리의 이름표: `\prob`와 `\sol`은 묶음 이름과 번호를 따로 받지 않고 이름표 하나를 받는다. 노트의 정리는 이름만 찍어서
+//   꼴이 둘이고, 채점 요청도 같은 글을 써야 해서 Swift가 만든다(`ProblemCollection.problemLabel`).
 enum ProblemCollectionTeX {
     static let problemsSubtitle = "Problem Collection for Exam Review"  // strings: data, 문제집 PDF의 표지
     static let solutionsSubtitle = "Solutions to the Problem Collection"  // strings: data, 풀이집 PDF의 표지
@@ -144,7 +146,7 @@ enum ProblemCollectionTeX {
             {\bfseries #1 \,--\, #2}\par\vspace{2mm}#3\par\vspace{3mm}}%
           \global\stemroom=\dimexpr\ht0+\dp0\relax
           \par\noindent\box0\par}
-        \NewDocumentCommand{\prob}{O{full} m m m +m}{%
+        \NewDocumentCommand{\prob}{O{full} m m +m}{%
           \def\tmpsize{#1}\def\tmphalf{half}%
           \ifx\tmpsize\tmphalf \setlength{\probheight}{0.465\textheight}%
           \else \iffirstonpage\else\clearpage\fi
@@ -152,13 +154,13 @@ enum ProblemCollectionTeX {
           \iftitleonpage \ifx\tmpsize\tmphalf \addtolength{\probheight}{-1.9\baselineskip}%
             \else \addtolength{\probheight}{-3.6\baselineskip}\fi\fi
           \addtolength{\probheight}{-\stemroom}\global\stemroom=0pt
-          \addcontentsline{toc}{subsection}{#2 \,--\, Problem #3}%
+          \addcontentsline{toc}{subsection}{#2}%
           \par\noindent\begin{minipage}[t][\probheight][t]{\textwidth}
             {\color{rulegray}\hrule height 0.4pt}\vspace{1.2mm}
-            {\bfseries #2 \,--\, Problem #3}%
-            \if\relax\detokenize{#4}\relax\else\quad{\color{taggray}#4}\fi
+            {\bfseries #2}%
+            \if\relax\detokenize{#3}\relax\else\quad{\color{taggray}#3}\fi
             \hfill{\small\color{taggray}Attempt\;$\square$\,$\square$\,$\square$}\par\vspace{2mm}
-            #5\par\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}
+            #4\par\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}
           \end{minipage}\par
           \ifx\tmpsize\tmphalf
             \iffirstonpage\global\firstonpagefalse\vspace{2mm}%
@@ -180,13 +182,13 @@ enum ProblemCollectionTeX {
           \par\addvspace{6mm}\Needspace{8\baselineskip}%
           \noindent\colorbox{stmtbg}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
             \setlength{\parskip}{1mm}{\bfseries #1 \,--\, #2}\par #3}}\par}
-        \NewDocumentCommand{\sol}{m m m +m +m}{%
+        \NewDocumentCommand{\sol}{m m +m +m}{%
           \par\addvspace{6mm}\Needspace{14\baselineskip}%
-          \addcontentsline{toc}{subsection}{#1 \,--\, Problem #2}%
+          \addcontentsline{toc}{subsection}{#1}%
           \noindent\colorbox{stmtbg}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
-            \setlength{\parskip}{1mm}{\bfseries #1 \,--\, Problem #2}%
-            \if\relax\detokenize{#3}\relax\else\quad{\color{taggray}#3}\fi\par #4}}\par
-          \vspace{1mm}#5\par}
+            \setlength{\parskip}{1mm}{\bfseries #1}%
+            \if\relax\detokenize{#2}\relax\else\quad{\color{taggray}#2}\fi\par #3}}\par
+          \vspace{1mm}#4\par}
         \NewDocumentCommand{\answer}{+m}{\par{\bfseries Answer.}\ #1\par}
         \NewDocumentCommand{\method}{m o}{%
           \par\addvspace{3mm}\Needspace{5\baselineskip}%

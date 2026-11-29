@@ -22,3 +22,15 @@ extension CourseStore {
         return art
     }
 }
+
+extension [UUID: ProblemCollectionFiles.Art] {
+    // 노트의 증명 안에 있던 그림(SVG)을 PDF로 그려 더한다. 그리지 못한 그림은 빠지고 그 자리는 그림 없이 찍힌다.
+    mutating func add(proofFigures: [UUID: [String: String]]) {
+        for (id, figures) in proofFigures {
+            for (path, svg) in figures {
+                guard let pdf = PageRender.figurePDF(svg) else { continue }
+                self[id, default: ProblemCollectionFiles.Art()].proof[path] = pdf
+            }
+        }
+    }
+}

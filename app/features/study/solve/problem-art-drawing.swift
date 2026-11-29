@@ -39,6 +39,13 @@ struct ProblemArtDrawing {
             let a = ProblemCollectionFiles.Art(figure: await pdf(doc.model.figure), solution: await pdf(doc.model.solutionFigure))
             if a.figure != nil || a.solution != nil { art[id] = a }
         }
+        // 노트의 증명 안에 있던 그림이다. 풀이집이 풀이의 그 자리에 넣는다.
+        for (id, figures) in ProblemCollectionFiles.proofFigures(store: course.store, file: course.file, problems: picked) {
+            for (path, svg) in figures {
+                guard let pdf = try? await FigurePDF.render(svg) else { continue }
+                art[id, default: ProblemCollectionFiles.Art()].proof[path] = pdf
+            }
+        }
         return art
     }
 

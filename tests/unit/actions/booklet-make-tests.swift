@@ -20,7 +20,13 @@ struct BookletMakeTests {
         > [!theorem] Hall의 정리 (교재 3.1.11)
         > 이분 그래프에 $X$를 모두 덮는 매칭이 있을 필요충분조건은 모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$인 것이다.
 
+        ![Hall 조건](assets/hall.svg)
+
+        1. $S$의 이웃이 $S$보다 적으면 $S$를 다 덮을 수 없다.
+
         > [!proof]
+        > ![귀납 단계](assets/hall-proof.svg)
+        >
         > $|X|$에 대한 **귀납법**으로 보인다.
 
         > [!corollary]
@@ -82,11 +88,13 @@ struct BookletMakeTests {
     static let english = [
         hall: (
             "Theorem 1 Hall's Theorem",
-            "A bipartite graph has a matching that covers $X$ if and only if $|N(S)| \\ge |S|$ for every $S \\subseteq X$.",
-            "We argue by \\textbf{induction} on $|X|$."
+            "A bipartite graph has a matching that covers $X$ if and only if $|N(S)| \\ge |S|$ for every $S \\subseteq X$."
         ),
-        "Corollary 1": ("Corollary 1", "Every $k$-regular bipartite graph has a perfect matching.", ""),
+        "Corollary 1": ("Corollary 1", "Every $k$-regular bipartite graph has a perfect matching."),
     ]
+
+    // 노트의 증명은 그림의 자리를 남기고 LaTeX 본문으로 읽는다.
+    static let proof = "\\notefigure{assets/hall-proof.svg}\n\n$|X|$에 대한 \\textbf{귀납법}으로 보인다."
 
     // 노트의 정리를 묶음으로 쓰고 영어로 옮긴 이름과 글을 넣는다. 노트의 영어 제목도 넣는다. 앱에서는 문제집을 만들 때 Claude가
     // 옮긴다.
@@ -94,11 +102,11 @@ struct BookletMakeTests {
         try run(BookletTheorems(course: Self.course, note: note))
         if let title { try run(BookletTitle(course: Self.course, note: note, title: title)) }
         for name in names {
-            guard let (english, text, solution) = Self.english[name] else { continue }
+            guard let (english, text) = Self.english[name] else { continue }
             try run(
                 ProblemEnglishWrite(
                     course: Self.course, set: NoteTheorem.setID(note: note), problem: NoteTheorem.problemID(note: note, name: name),
-                    name: english, text: text, solution: solution.isEmpty ? nil : solution))
+                    name: english, text: text))
         }
     }
 
@@ -115,19 +123,21 @@ struct BookletMakeTests {
         #expect(f.answersFileName == "EC4207-기말 02 Hall의 정리-Proofs-Answers.pdf")
         // 빌드 폴더 안의 이름에는 공백과 한글이 없다.
         #expect(f.problemsTeX.lastPathComponent.allSatisfy { $0.isASCII && $0 != " " })
-        // 정리가 맨 앞이고, 정리와 증명은 영어로 옮긴 이름과 글로 찍는다. 묶음 이름과 표지에는 노트의 영어 제목을 찍는다. 파일
-        // 이름은 PDF에 찍는 글자가 아니라서 노트의 제목 그대로다.
+        // 정리가 맨 앞이고, 정리는 영어로 옮긴 이름과 글로 찍는다. 칸 머리는 정리의 이름뿐이고 과제의 문제는 묶음 이름과 번호다.
+        // 절 제목과 표지에는 노트의 영어 제목을 찍는다. 파일 이름은 PDF에 찍는 글자가 아니라서 노트의 제목 그대로다.
         let tex = f.collection.problemsTeX
-        let theorem = try #require(tex.range(of: "{Final 02 Hall's Theorem}{Theorem 1 Hall's Theorem}"))
-        let assigned = try #require(tex.range(of: "{HW06}{2}"))
-        #expect(theorem.lowerBound < assigned.lowerBound && !tex.contains("{HW06}{1}") && !tex.contains("{HW06}{3}"))
+        let theorem = try #require(tex.range(of: #"\prob[full]{Theorem 1 Hall's Theorem}{}"#))
+        let assigned = try #require(tex.range(of: #"{HW06 \,--\, Problem 2}{}"#))
+        #expect(theorem.lowerBound < assigned.lowerBound && !tex.contains("Problem 1}") && !tex.contains("Problem 3}"))
+        #expect(!tex.contains("Problem Theorem"))
         #expect(tex.contains("if and only if $|N(S)| \\ge |S|$ for every $S \\subseteq X$.") && !tex.contains("필요충분조건"))
         #expect(tex.contains("Every $k$-regular bipartite graph has a perfect matching.") && !tex.contains("완전 매칭이 있다"))
         #expect(tex.contains("Final 02 Hall's Theorem \u{2013} Proofs"))
         #expect(tex.contains(#"\problemset{Final 02 Hall's Theorem}{Final 02 Hall's Theorem}{}"#))
+        // 풀이집의 풀이는 노트의 증명 그대로다. 문제집에는 증명이 없다. 그리지 못한 그림의 자리는 남기지 않는다.
         let answers = f.collection.solutionsTeX
-        #expect(answers.contains("We argue by \\textbf{induction} on $|X|$.") && !answers.contains("귀납법"))
-        #expect(answers.contains("{Final 02 Hall's Theorem}{Theorem 1 Hall's Theorem}"))
+        #expect(answers.contains("$|X|$에 대한 \\textbf{귀납법}으로 보인다.") && !tex.contains("귀납법"))
+        #expect(answers.contains(#"\sol{Theorem 1 Hall's Theorem}{}"#) && !answers.contains("notefigure"))
         // 노트의 제목, 노트에 쓴 정리의 이름, 과목의 한국어 이름은 어디에도 찍지 않는다. 영어 이름이 없는 과목은 코드만 찍는다.
         for printed in [tex, answers] {
             #expect(!printed.contains("Hall의 정리") && !printed.contains("교재") && !printed.contains("그래프 이론"))
@@ -144,7 +154,8 @@ struct BookletMakeTests {
         #expect(set.title == "기말 02 Hall의 정리" && set.problems.map(\.number) == [Self.hall, "Corollary 1"])
         // 문제의 글과 풀이는 노트의 블록을 LaTeX 본문으로 옮긴 것 그대로이고, 영어 글은 그 옆에 있다.
         #expect(set.problems[0].text.contains("모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$인 것이다."))
-        #expect(set.problems[0].solution == "$|X|$에 대한 \\textbf{귀납법}으로 보인다.")
+        // 정리와 증명 사이에 그림과 설명이 있어도 그 증명이 풀이다. 증명 안의 그림은 자리를 남긴다.
+        #expect(set.problems[0].solution == Self.proof && set.problems[1].solution == nil)
         #expect(set.problems.allSatisfy { $0.currentEnglish != nil })
         let hw = try #require(after.problemSets.first { $0.id == homework })
         #expect(booklet.problems == set.problems.map(\.id) + [hw.problems[1].id])
@@ -231,8 +242,14 @@ struct BookletMakeTests {
         try make(.proof, "all")
         #expect(try file().booklet(note: note, kind: .proof)?.problems.count == 3)
 
-        // 노트에서 블록을 고치면 그 정리는 다시 옮겨야 한다. 옮기기 전에는 전에 만든 PDF가 그대로다.
-        let edited = Self.body.replacingOccurrences(of: "귀납법", with: "강한 귀납법")
+        // 증명만 고친 정리는 다시 옮기지 않는다. 풀이는 옮기지 않고 노트의 증명 그대로 찍는다.
+        let proved = Self.body.replacingOccurrences(of: "귀납법", with: "강한 귀납법")
+        try run(NoteWrite(course: Self.course, note: "Notes/기말 02 Hall의 정리.md", text: proved))
+        try make(.proof, "all")
+        #expect(try file().theoremSet(of: note)?.problems[0].solution?.contains("강한 귀납법") == true)
+
+        // 노트에서 진술을 고치면 그 정리는 다시 옮겨야 한다. 옮기기 전에는 전에 만든 PDF가 그대로다.
+        let edited = proved.replacingOccurrences(of: "모든 $S", with: "임의의 $S")
         try run(NoteWrite(course: Self.course, note: "Notes/기말 02 Hall의 정리.md", text: edited))
         let again = try #require(refusal { try make(.proof, "edited") })
         #expect(again.contains("정리 1개") && again.contains(Self.hall))
@@ -244,24 +261,46 @@ struct BookletMakeTests {
         #expect(try store.readText("Study/EC4207-기말 02 Hall의 정리-Proofs.pdf") == "%PDF again" && after.violations.isEmpty)
     }
 
+    // 증명 안의 그림은 풀이집의 풀이에, 노트에 쓴 자리에 들어간다. SVG를 PDF로 그리는 일은 WebKit이 있는 쪽이 한다.
+    @Test func aProofsFiguresArePlacedWhereTheNoteHasThem() throws {
+        try translate()
+        let theorem = NoteTheorem.problemID(note: note, name: Self.hall)
+        let make = BookletMake(course: Self.course, note: note, kind: .proof)
+        let ctx = ActionContext(gist: gist, device: device, now: now)
+        // 그림 파일을 읽지 못하면 넣을 것이 없고, 그 자리는 그림 없이 찍는다.
+        #expect(try make.proofFigures(ctx).isEmpty)
+        #expect(try !make.files(ctx).collection.solutionsTeX.contains("\\artfigure{art-"))
+
+        let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>"#
+        try FileManager.default.createDirectory(at: try store.fileURL("Notes/assets"), withIntermediateDirectories: true)
+        try store.writeText("Notes/assets/hall-proof.svg", text: svg)
+        // 자리의 경로는 노트가 있는 폴더를 기준으로 읽는다. 정리와 증명 사이의 그림은 증명의 그림이 아니다.
+        #expect(try make.proofFigures(ctx) == [theorem: ["assets/hall-proof.svg": svg]])
+        #expect(try ProblemCollectionFiles.proofFigures(store: store, file: file(), sets: [homework]).isEmpty)
+
+        let art = [theorem: ProblemCollectionFiles.Art(proof: ["assets/hall-proof.svg": Data("%PDF figure".utf8)])]
+        let f = try make.files(ctx, art: art)
+        let built = "art-\(theorem.uuidString)-proof-1.pdf"
+        #expect(f.collection.solutionsTeX.contains("\\method{}\n\\artfigure{\(built)}\n\n$|X|$에 대한 \\textbf{귀납법}으로 보인다."))
+        #expect(!f.collection.problemsTeX.contains("\\artfigure{art-") && !f.collection.solutionsTeX.contains("notefigure"))
+    }
+
     @Test func englishIsWrittenForTheNotesTheoremsOnly() throws {
         try run(BookletTheorems(course: Self.course, note: note))
         let set = NoteTheorem.setID(note: note)
         let theorem = NoteTheorem.problemID(note: note, name: Self.hall)
         let corollary = NoteTheorem.problemID(note: note, name: "Corollary 1")
         let name = "Theorem 1 Hall's Theorem"
-        let hall = { (text: String, solution: String?, source: String?) in
-            ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, name: name, text: text, solution: solution, source: source)
+        let hall = { (text: String, source: String?) in
+            ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, name: name, text: text, source: source)
         }
-        // 풀이가 있는 정리는 풀이도 옮겨야 하고, 빈 글은 받지 않는다.
-        #expect(throws: ActionError.self) { try run(hall("Statement.", nil, nil)) }
-        #expect(throws: ActionError.self) { try run(hall(" ", "Proof.", nil)) }
+        // 빈 글은 받지 않는다.
+        #expect(throws: ActionError.self) { try run(hall(" ", nil)) }
         // 이름도 옮겨야 한다. 빈 이름과 한글이 남은 이름은 받지 않고 무엇이 틀렸는지 알린다.
         for bad in ["", "Theorem 1 Hall의 정리"] {
             let reason = refusal {
                 try run(
-                    ProblemEnglishWrite(
-                        course: Self.course, set: set, problem: theorem, name: bad, text: "Statement.", solution: "Proof."))
+                    ProblemEnglishWrite(course: Self.course, set: set, problem: theorem, name: bad, text: "Statement."))
             }
             #expect(reason?.contains("--name") == true)
         }
@@ -272,31 +311,26 @@ struct BookletMakeTests {
         }
         #expect(try file().problemSets.flatMap(\.problems).allSatisfy { $0.english == nil })
 
-        let ctx = try run(hall("Statement.", "Proof.", nil))
+        let ctx = try run(hall("Statement.", nil))
         #expect(!ctx.changes.isEmpty)
-        // 풀이가 없는 정리에 준 풀이는 적지 않는다.
-        try run(
-            ProblemEnglishWrite(
-                course: Self.course, set: set, problem: corollary, name: "Corollary 1", text: "Corollary.", solution: "Not in the note."))
+        try run(ProblemEnglishWrite(course: Self.course, set: set, problem: corollary, name: "Corollary 1", text: "Corollary."))
         let written = try #require(try file().theoremSet(of: note))
-        #expect(
-            written.problems[0].english
-                == ProblemEnglish(name: name, text: "Statement.", solution: "Proof.", source: written.problems[0].englishSource)
-        )
-        #expect(written.problems[1].english?.solution == nil && written.problems.allSatisfy { $0.currentEnglish != nil })
+        // 증명이 있는 정리도 진술만 옮긴다. 풀이는 노트의 증명 그대로 찍는다.
+        #expect(written.problems[0].english == ProblemEnglish(name: name, text: "Statement.", source: written.problems[0].englishSource))
+        #expect(written.problems.allSatisfy { $0.currentEnglish != nil } && written.printed(written.problems[0]).solution == Self.proof)
         // 문제의 이름은 노트에 쓴 그대로이고, 영어 이름은 찍을 때만 쓴다.
         #expect(written.problems[0].number == Self.hall && written.printed(written.problems[0]).number == name)
         // 같은 글을 다시 쓰면 묶음이 바뀌지 않는다.
-        try run(hall("Statement.", "Proof.", nil))
+        try run(hall("Statement.", nil))
         #expect(try file().theoremSet(of: note) == written)
         // 옮기는 동안 블록이 바뀌었으면 옮긴 글은 예전 블록의 것으로 남아 쓰이지 않는다.
-        try run(hall("Old.", "Old proof.", "stale"))
+        try run(hall("Old.", "stale"))
         #expect(try file().theoremSet(of: note)?.problems[0].currentEnglish == nil)
 
         // 과목의 연습 문제집도 옮기지 않은 정리를 찍지 않는다.
         let collect = refusal { try run(ProblemCollectionBuild(course: Self.course, sets: [set]), dryRun: true) }
         #expect(collect?.contains(Self.hall) == true)
-        try run(hall("Statement.", "Proof.", nil))
+        try run(hall("Statement.", nil))
         // 정리를 모두 옮겨도 그 노트의 영어 제목이 없으면 만들지 않는다. 묶음의 이름인 노트의 제목이 절 제목과 칸 머리에 찍힌다.
         let untitled = refusal { try run(ProblemCollectionBuild(course: Self.course, sets: [set]), dryRun: true) }
         #expect(untitled?.contains("기말 02 Hall의 정리") == true && untitled?.contains("booklet title") == true)
@@ -305,12 +339,12 @@ struct BookletMakeTests {
 
         // 노트를 고친 뒤에 바로 써도 묶음을 지금의 블록에 맞추고 그 블록을 옮긴 글로 적는다. 그러지 않으면 예전 블록의 해시가
         // 적혀, 문제집을 만들며 묶음을 맞춘 뒤에는 방금 쓴 글이 쓰이지 않는다.
-        let edited = Self.body.replacingOccurrences(of: "귀납법", with: "강한 귀납법")
+        let edited = Self.body.replacingOccurrences(of: "모든 $S", with: "임의의 $S").replacingOccurrences(of: "귀납법", with: "강한 귀납법")
         try run(NoteWrite(course: Self.course, note: "Notes/기말 02 Hall의 정리.md", text: edited))
-        try run(hall("Statement.", "Strong proof.", nil))
+        try run(hall("Statement for any $S$.", nil))
         let synced = try #require(try file().theoremSet(of: note))
-        #expect(synced.problems[0].solution?.contains("강한 귀납법") == true)
-        #expect(synced.problems[0].currentEnglish?.solution == "Strong proof." && synced.problems[1].currentEnglish != nil)
+        #expect(synced.problems[0].text.contains("임의의") && synced.problems[0].solution?.contains("강한 귀납법") == true)
+        #expect(synced.problems[0].currentEnglish?.text == "Statement for any $S$." && synced.problems[1].currentEnglish != nil)
         #expect(try files(.proof).untranslated.isEmpty)
     }
 
@@ -404,7 +438,7 @@ struct BookletMakeTests {
             try run(
                 ProblemEnglishWrite(
                     course: Self.course, set: before.id, problem: before.problems[0].id, name: "Theorem 1 Hall's Theorem",
-                    text: "Statement.", solution: "Proof."))
+                    text: "Statement."))
         }
         #expect(try file().theoremSet(of: note) == before)
         // 읽기만 하는 목록은 지금의 묶음을 그대로 보인다.

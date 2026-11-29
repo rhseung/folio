@@ -48,4 +48,17 @@ struct MarkdownTeXTests {
         #expect(MarkdownTeX.body("[[기말 01 매칭의 기초|매칭]]과 [[Notes/증가 경로#정의]]를 쓴다[^1]. ![[그림.png]]") == "매칭과 증가 경로를 쓴다.")
         #expect(MarkdownTeX.body("`make_pkt(ACK)`를 [부른다](https://example.com).") == "\\texttt{make\\_pkt(ACK)}를 부른다.")
     }
+
+    // 그림은 빼지만, 부르는 쪽이 자리를 남길 수 있다. 증명의 그림은 풀이집에 찍어야 한다. 화면은 그 자리를 그리지 않는다.
+    @Test func aFigureLeavesAPlaceOnlyWhenTheCallerAsks() {
+        let proof = "![멈춘 상태](assets/stop.svg)\n\n1. 첫 단계\n\n   ![둘째 그림](assets/second.svg)\n2. 끝 $\\square$"
+        #expect(MarkdownTeX.body(proof) == "\\begin{enumerate}\n\\item 첫 단계\n\\item 끝 $\\square$\n\\end{enumerate}")
+        let kept = MarkdownTeX.body(proof, figure: { "\\notefigure{\($0)}" })
+        #expect(
+            kept
+                == "\\notefigure{assets/stop.svg}\n\n\\begin{enumerate}\n\\item 첫 단계\n\n\\notefigure{assets/second.svg}\n\\item 끝 $\\square$\n\\end{enumerate}"
+        )
+        #expect(LaTeXText.markdown(kept) == LaTeXText.markdown(MarkdownTeX.body(proof)))
+        #expect(LaTeXText.markdown("\\notefigure{assets/a.svg}\n\n\\textbf{끝}") == "**끝**")
+    }
 }

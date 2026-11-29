@@ -4,7 +4,7 @@ import FolioDomain
 import Foundation
 
 // 문제집을 만들기 전에, 문제집에 찍을 글 가운데 아직 영어가 아닌 것을 Claude에게 옮기게 한다(#577). 고른 문제 가운데 영어 글이
-// 없는 노트의 정리(이름, 진술, 증명)와, 문제집에 제목이 찍히는 노트의 제목이다. 옮긴 글은 액션으로 써서, 노트의 블록이나 이름을
+// 없는 노트의 정리(이름, 진술)와, 문제집에 제목이 찍히는 노트의 제목이다. 증명은 옮기지 않고 노트의 글 그대로 풀이집에 찍는다. 옮긴 글은 액션으로 써서, 노트의 블록이나 이름을
 // 고치지 않는 한 다음 문제집은 다시 묻지 않는다. 옮기지 못한 정리나 그 노트의 제목이 남으면 문제집을 만들지 않는다. 노트의 한국어
 // 글이 PDF에 찍히기 때문이다. 정리가 없는 문제집은 제목을 옮기지 못해도 만든다. 그때는 표지에 노트의 제목을 빼고 찍는다.
 @MainActor
@@ -69,7 +69,7 @@ struct CollectionTranslating {
                 progress(done, total)
             }
         }
-        // 옮겼는지는 쓴 뒤의 문서로 다시 센다. 빈 글과 풀이를 빼먹은 글, 한글이 남은 이름과 제목은 액션이 받지 않고, 옮기는 사이
+        // 옮겼는지는 쓴 뒤의 문서로 다시 센다. 빈 글과 한글이 남은 이름과 제목은 액션이 받지 않고, 옮기는 사이
         // 블록이 바뀐 정리는 예전 글을 옮긴 것이라 남는다.
         guard let after = workspace.course(course) else { return .failed(jobs.count) }
         let left = Self.jobs(after, picked: picked).count
@@ -92,8 +92,7 @@ struct CollectionTranslating {
         guard let draft = try? await client.translateTheorem(job) else { return }
         _ = try? workspace.runThrowing(
             ProblemEnglishWrite(
-                course: course, set: job.set, problem: job.id, name: draft.name, text: draft.text, solution: draft.solution,
-                source: job.source))
+                course: course, set: job.set, problem: job.id, name: draft.name, text: draft.text, source: job.source))
     }
 
     private func translate(_ job: NoteEnglishTitle.Job, with client: ClaudeClient, in loaded: LoadedCourse) async {

@@ -3,21 +3,20 @@ import FolioDomain
 import Foundation
 
 extension ClaudeClient {
-    // 정리 노트의 정리 하나와 그 풀이를 문제집에 찍을 영어로 옮긴다(#577). 사용자는 이 글을 보고 증명을 외워 쓰고 채점받으므로,
-    // 뜻과 수식을 그대로 두고 노트에 없는 것을 더하지 않게 한다. 풀이가 없는 정리의 풀이를 새로 쓰는 일은 `drawProblemArt`가 맡는다.
-    // 칸 머리에 찍는 이름도 함께 옮긴다. 노트의 블록 제목은 한국어이거나 출처가 붙어 있고, 이름과 진술을 따로 옮기면 같은 용어가
-    // 다르게 옮겨진다.
+    // 정리 노트의 정리 하나의 진술을 문제집에 찍을 영어로 옮긴다(#577). 사용자는 이 글을 보고 증명을 쓰므로, 뜻과 수식을 그대로
+    // 두고 노트에 없는 것을 더하지 않게 한다. 증명은 옮기지 않는다. 풀이집에는 노트의 한국어 증명을 그대로 찍는다(2026-11-29
+    // 결정). 칸 머리에 찍는 이름도 함께 옮긴다. 노트의 블록 제목은 한국어이거나 출처가 붙어 있고, 이름과 진술을 따로 옮기면 같은
+    // 용어가 다르게 옮겨진다.
     public func translateTheorem(_ job: ProblemEnglish.Job) async throws -> ProblemEnglishDraft {
         let system: [ContentBlock] = [
             .text(
                 """
-                You translate one theorem from a university student's study note, and its proof when one is given, into \
-                English for a printed proof booklet. The student reproduces the proof by hand and is graded against your \
-                text, so the English must say exactly what the note says.
+                You translate the statement of one theorem from a university student's study note into English for a \
+                printed proof booklet. The student reads your text as the problem and writes the proof by hand, so the \
+                English must say exactly what the note says.
 
-                - Translate faithfully and completely. Keep every claim, condition and step in the note's order. Never add, \
-                drop, strengthen, weaken, reorder or explain anything, and never fill in a step or finish a proof that the \
-                note leaves sketchy or incomplete.
+                - Translate faithfully and completely. Keep every claim and condition in the note's order. Never add, drop, \
+                strengthen, weaken, reorder or explain anything, and never add a hint or a proof.
                 - Copy all mathematics unchanged: everything inside $...$, $$...$$, \\[...\\] and math environments, and \
                 every symbol, number, label and person's name. Translate words inside \\text{...}.
                 - Use the standard English terms of the field and the usual phrasing of mathematical writing.
@@ -25,8 +24,7 @@ extension ClaudeClient {
                 \\emph{}, \\texttt{}, itemize and enumerate) and never introduce Markdown, a preamble, or new commands or \
                 environments.
                 - Text that is already in English is returned as it is.
-                - "text" is the statement. "solution" is the proof, or null when no proof is given. Never write a proof that \
-                was not given.
+                - "text" is the statement.
                 - "name" is the theorem's heading in the booklet, made from the name attribute, which is the block's \
                 heading as the note has it. Keep its leading kind and number exactly as given ("Theorem 4.1", "Lemma 2") \
                 and translate the title after them into a short English title, with the same terms as in "text". Write \
@@ -38,8 +36,7 @@ extension ClaudeClient {
                 """, cache: true),
             .text(MathWriting.rule, cache: true),
         ]
-        var ask = "<theorem name=\"\(job.number)\">\n\(job.text)\n</theorem>"
-        ask += job.solution.map { "\n<proof>\n\($0)\n</proof>" } ?? "\nNo proof is given: set \"solution\" to null."
+        let ask = "<theorem name=\"\(job.number)\">\n\(job.text)\n</theorem>"
         return try await run(
             .problemEnglish, ProblemEnglishDraft.self, system: system, messages: [Message(role: .user, content: [.text(ask)])])
     }

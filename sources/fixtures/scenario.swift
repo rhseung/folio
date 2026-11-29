@@ -362,8 +362,7 @@ private struct Builder {
         try english(
             course, note: theorem, title: "Final 02 Hall's Theorem", block: "Theorem 1 Hall의 정리 (교재 3.1.11)",
             name: "Theorem 1 Hall's Theorem",
-            text: "A bipartite graph has a matching that covers $X$ if and only if $|N(S)| \\ge |S|$ for every $S \\subseteq X$.",
-            solution: "We argue by induction on $|X|$.")
+            text: "A bipartite graph has a matching that covers $X$ if and only if $|N(S)| \\ge |S|$ for every $S \\subseteq X$.")
         try english(
             course, note: berge, title: "Final 03 Augmenting Paths", block: "Theorem 1 Berge", name: "Theorem 1 Berge",
             text: "A matching is maximum if and only if it has no augmenting path.")
@@ -377,19 +376,17 @@ private struct Builder {
         try booklet(course, note: theorem, unit: hall)
     }
 
-    // 정리 노트의 제목과 정리를 영어로 옮긴 글을 넣는다. 앱은 문제집을 만들 때 Claude에게 옮기게 하는데, 테스트와 화면 밖
+    // 정리 노트의 제목과 정리의 진술을 영어로 옮긴 글을 넣는다. 앱은 문제집을 만들 때 Claude에게 옮기게 하는데, 테스트와 화면 밖
     // 렌더에는 Claude가 없다. 옮긴 글이 없으면 그 정리가 든 문제집을 만들지 못하고, 영어 제목이 없으면 표지에 노트의 제목이
-    // 빠진다. `block`은 노트에 쓴 정리의 이름이고 `name`은 문제집에 찍는 영어 이름이다.
-    func english(
-        _ course: UUID, note: UUID, title: String, block: String, name: String, text: String, solution: String? = nil
-    ) throws {
+    // 빠진다. `block`은 노트에 쓴 정리의 이름이고 `name`은 문제집에 찍는 영어 이름이다. 증명은 옮기지 않는다.
+    func english(_ course: UUID, note: UUID, title: String, block: String, name: String, text: String) throws {
         let made = at(11, 2, 20)
         try run(BookletTitle(course: course, note: note, title: title), at: made)
         try run(BookletTheorems(course: course, note: note), at: made)
         try run(
             ProblemEnglishWrite(
                 course: course, set: NoteTheorem.setID(note: note), problem: NoteTheorem.problemID(note: note, name: block), name: name,
-                text: text, solution: solution), at: made)
+                text: text), at: made)
     }
 
     // Hall의 정리 노트의 문제집이다. 그 단원의 과제에서 풀이 문제 둘로 문제풀이 문제집을 만들어 하나만 채점받아, 문제풀이 칩이
