@@ -14,9 +14,7 @@ public enum MarkdownTeX {
         figure: (String) -> String = { _ in "" }
     ) -> String {
         let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false).map { BlockID.strip(String($0)).text }
-        // 파서가 곧은 따옴표와 `--`, `...`를 굽은 따옴표와 줄표, 줄임표 글자로 바꾸지 않게 한다. 문제집의 한글 조판은 굽은 따옴표를
-        // 전각 문장부호로 보고 뒤를 띄워서 `router's`가 `router’ s`로 찍힌다. 곧은 글자로 두면 TeX이 영문 글꼴의 글자로 바꾼다.
-        let document = Document(parsing: MathProtection.protect(lines.joined(separator: "\n")), options: [.disableSmartOpts])
+        let document = Document(parsing: MathProtection.protect(lines.joined(separator: "\n")))
         return withoutActuallyEscaping(asciimath) { asciimath in
             withoutActuallyEscaping(figure) { figure in
                 var writer = Writer(syntax: syntax, asciimath: asciimath, figure: figure)
@@ -92,10 +90,10 @@ public enum MarkdownTeX {
                     run += text.string
                     continue
                 }
-                out += MarkdownTeX.escaped(Self.plain(run)) + inline(node)
+                out += Self.quoted(MarkdownTeX.escaped(Self.plain(run))) + inline(node)
                 run = ""
             }
-            return out + MarkdownTeX.escaped(Self.plain(run))
+            return out + Self.quoted(MarkdownTeX.escaped(Self.plain(run)))
         }
 
         mutating func inline(_ node: Markup) -> String {
@@ -119,6 +117,25 @@ public enum MarkdownTeX {
             default:
                 return inlines(Array(node.children))
             }
+        }
+
+        // 굽은 따옴표를 TeX의 따옴표 표기로 바꾼다. 파서가 곧은 따옴표를 굽은 따옴표 글자로 바꾸는데, 문제집의 한글 조판은 그 글자를
+        // 전각 문장부호로 보고 뒤를 띄워서 `router's`가 `router’ s`로 찍힌다. TeX 표기로 두면 영문 글꼴의 따옴표로 찍히고, 여는
+        // 따옴표와 닫는 따옴표도 구분된다. 따옴표가 이어지면 `{}`로 끊는다. 끊지 않으면 TeX이 ``` ` ``` 셋을 엉뚱하게 묶는다.
+        static func quoted(_ text: String) -> String {
+            let marks: [Character: String] = ["\u{2018}": "`", "\u{2019}": "'", "\u{201C}": "``", "\u{201D}": "''"]
+            var out = ""
+            var afterMark = false
+            for c in text {
+                guard let mark = marks[c] else {
+                    out.append(c)
+                    afterMark = c == "`" || c == "'"
+                    continue
+                }
+                out += (afterMark ? "{}" : "") + mark
+                afterMark = true
+            }
+            return out
         }
 
         // 위키 링크는 보이는 이름만 남기고 각주 표시는 뺀다. 문제집 PDF에는 링크와 각주가 갈 곳이 없다.
