@@ -1,7 +1,7 @@
 import FolioCore
 import Foundation
 
-// 정리 노트의 정리류 블록 하나를 증명 문제로 읽은 것이다(#577). 블록이 문제이고 바로 뒤의 증명 블록이 풀이다. 글은 문제의 글과
+// 정리 노트의 정리류 블록 하나를 증명 문제로 읽은 것이다(#577). 블록이 문제이고 그 뒤의 증명 블록이 풀이다. 글은 문제의 글과
 // 같은 LaTeX 본문이다. 노트 파일을 읽어야 알 수 있어서 액션 층이 읽어 넘긴다.
 public struct NoteTheorem: Sendable, Equatable {
     // 문제의 번호 자리에 쓰는 이름이다("Theorem 4.1 Gale–Shapley"). 노트 안에서 겹치지 않는다.

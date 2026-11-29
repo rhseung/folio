@@ -61,7 +61,7 @@ folio problem solve "EC4207/Exercise 1" 3a wrong --reason concept --dry-run
 # 소문제들이 함께 딸린 지문과 그 그림은 --groups <지문 JSON>으로 준다. 글은 LaTeX 본문 원문(\textbf, enumerate, $…$)이고 그림을
 # 글로 풀어 쓰지 않는다
 # 정리 노트의 문제집은 노트와 종류(proof, solve)마다 하나다. `folio booklet show <과목>/<노트> <종류>`로 넣을 문제를 보고
-# `folio booklet make`로 문제집과 풀이집 PDF를 만든다. 증명 문제집의 맨 앞은 노트의 정리류 블록이고 바로 뒤의 증명 블록이 풀이다.
+# `folio booklet make`로 문제집과 풀이집 PDF를 만든다. 증명 문제집의 맨 앞은 노트의 정리류 블록이고 그 뒤의 증명 블록이 풀이다(사이의 그림과 설명은 건너뛴다).
 # 사용자가 손으로 푼 PDF를 채점하면 문제마다 `folio problem solve <과목>/<묶음> <번호> <판정> --mode handwriting --booklet <노트>`로
 # 남긴다. --booklet을 줘야 계획의 증명과 문제풀이 단계가 채점받은 만큼 찬다
 folio booklet show "EC4207/매칭 정리" solve
