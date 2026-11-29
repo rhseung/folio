@@ -25,6 +25,11 @@ public enum MarkdownTeX {
         }
     }
 
+    // 줄바꿈이다. `\\` 뒤의 `{}`는 다음 줄의 첫 글자를 `\\`에서 떼어 놓는다. 떼지 않으면 다음 줄이 `[참고]`처럼 `[`로 시작할 때
+    // TeX이 그것을 줄 간격 인자로 읽어 컴파일이 멈추고, `*`로 시작하면 그 별표가 사라진다. `\relax`로도 뗄 수 있지만 화면의
+    // `LaTeXText`가 그 낱말을 글로 그린다. `{}`는 화면에서 사라진다.
+    static let lineBreak = " \\\\{}\n"
+
     // 사람이 쓴 글을 LaTeX 글자로 바꾼다.
     public static func escaped(_ text: String) -> String {
         text.map { c -> String in
@@ -64,7 +69,7 @@ public enum MarkdownTeX {
                 if c.language == MathProtection.blockLanguage { return "\\[\n\(tex(code, syntax))\n\\]" }
                 if let fence = MathFence.syntax(c.language) { return "\\[\n\(tex(code, fence))\n\\]" }
                 return code.split(separator: "\n", omittingEmptySubsequences: false).map { "\\texttt{\(MarkdownTeX.escaped(String($0)))}" }
-                    .joined(separator: " \\\\\n")
+                    .joined(separator: MarkdownTeX.lineBreak)
             case let l as UnorderedList:
                 return list("itemize", Array(l.listItems))
             case let l as OrderedList:
@@ -72,7 +77,7 @@ public enum MarkdownTeX {
             case let t as Markdown.Table:
                 let rows = [Array(t.head.cells)] + t.body.rows.map { Array($0.cells) }
                 return rows.map { row in row.map { inlines(Array($0.inlineChildren)) }.joined(separator: " \\quad ") }
-                    .joined(separator: " \\\\\n")
+                    .joined(separator: MarkdownTeX.lineBreak)
             case is ThematicBreak, is HTMLBlock:
                 return ""
             default:
@@ -114,9 +119,9 @@ public enum MarkdownTeX {
                 return "\\textasciitilde{}" + inlines(Array(s.children)) + "\\textasciitilde{}"
             // 노트에서 문단 안의 줄 끝은 손으로 꺾은 자리라 띄어쓰기로 잇는다. 문제의 글에서는 줄바꿈이다(`keepsLineEnds`).
             case is SoftBreak:
-                return keepsLineEnds ? " \\\\\n" : " "
+                return keepsLineEnds ? MarkdownTeX.lineBreak : " "
             case is LineBreak:
-                return " \\\\\n"
+                return MarkdownTeX.lineBreak
             case let image as Image:
                 return figure(image.source ?? "")
             case is InlineHTML:

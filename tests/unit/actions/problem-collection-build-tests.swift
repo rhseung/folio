@@ -160,9 +160,10 @@ struct ProblemCollectionBuildTests {
                         solution: "200.23.16.0/21은 200.23.16.0~200.23.23.255입니다.\n(a) 0 (22가 16~23 안).\n(b) 2 (30이 24~31 안).")
                 ]))
         let f = ProblemCollectionFiles(store: try store, file: try file(), semester: nil, author: "", sets: [set])
-        let line = #"200.23.16.0\textasciitilde{}200.23.23.255입니다. \\"#
+        let line = #"200.23.16.0\textasciitilde{}200.23.23.255입니다. \\{}"#
         #expect(
-            f.collection.solutionsTeX.contains(line + "\n(a) 0 (22가 16\\textasciitilde{}23 안). \\\\\n(b) 2 (30이 24\\textasciitilde{}31 안).")
+            f.collection.solutionsTeX.contains(
+                line + "\n(a) 0 (22가 16\\textasciitilde{}23 안). \\\\{}\n(b) 2 (30이 24\\textasciitilde{}31 안).")
         )
     }
 }
