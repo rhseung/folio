@@ -248,6 +248,16 @@ struct ProblemCollectionTests {
         #expect(Problem(number: "1", format: .written, size: .half).layoutSize() == .half)
     }
 
+    // 풀이는 한국어라 풀이집만 줄 간격을 넓힌다. 문제집과 풀이집의 회색 상자(영어 문제 글)는 원래 줄 간격이다.
+    @Test func theSolutionsBookletHasWiderLeadingThanTheProblems() {
+        let p = Problem(number: "1", text: "Prove it.", solution: "증명합니다.")
+        let collection = ProblemCollection(course: "C", sections: [ProblemCollection.Section(title: "HW", items: [.problem(p)])])
+        #expect(collection.solutionsTeX.contains(#"\linespread{1.3}"#) && !collection.problemsTeX.contains(#"\linespread"#))
+        #expect(collection.solutionsTeX.contains(#"\linespread{1}\selectfont\setlength{\parskip}{1mm}{\bfseries #1}"#))
+        // 풀이용 그림이 다음 쪽으로 넘어가도 "Solution" 머리가 앞 쪽에 혼자 남지 않는다.
+        #expect(collection.solutionsTeX.contains(#"\par\nobreak}"#))
+    }
+
     // 풀이집의 한 줄은 영문 90자, 한글 45자다. 원문의 줄마다 따로 세고, 명령은 기호 하나, 환경의 테두리와 그림 자리는 0이다.
     @Test func theSolutionsLinesAreCountedPerSourceRow() {
         #expect(ProblemSize.solutionLines("") == 0)
