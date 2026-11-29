@@ -7,13 +7,17 @@ import Foundation
 // 모르는 명령은 원문 그대로 둔다.
 public enum LaTeXText {
     public static func markdown(_ source: String) -> String {
-        // LaTeX 명령이 하나도 없는 글은 예전 마크다운이다. 한국어 마크다운은 범위를 `1~3`으로 쓰므로, `~`와 `--`만 보고 LaTeX로 읽으면
-        // 글이 바뀐다.
-        // 수식 안의 명령(`$\\alpha$`)은 마크다운 글에도 있으므로 수식 밖만 본다.
-        let prose = MathSpans.split(source).compactMap { span -> String? in if case .text(let t) = span { t } else { nil } }
-        guard prose.contains(where: { $0.contains(/\\[A-Za-z()\[\]\\%&#_{}]/) }) else { return source }
+        guard !isMarkdown(source) else { return source }
         var reader = Reader(text: Array(source))
         return reader.read(until: nil).trimmingCharacters(in: .newlines)
+    }
+
+    // LaTeX 명령이 하나도 없는 글은 예전 마크다운이다. 한국어 마크다운은 범위를 `1~3`으로 쓰므로, `~`와 `--`만 보고 LaTeX로 읽으면
+    // 글이 바뀐다. 수식 안의 명령(`$\\alpha$`)은 마크다운 글에도 있으므로 수식 밖만 본다. 문제집도 같은 판단으로 이런 글을 LaTeX
+    // 본문으로 옮겨 찍는다(`ProblemCollectionFiles`). 화면이 마크다운으로 그린 글을 TeX에 그대로 넣으면 컴파일되지 않는다.
+    public static func isMarkdown(_ source: String) -> Bool {
+        let prose = MathSpans.split(source).compactMap { span -> String? in if case .text(let t) = span { t } else { nil } }
+        return !prose.contains(where: { $0.contains(/\\[A-Za-z()\[\]\\%&#_{}]/) })
     }
 
     static let mathEnvironments: Set<String> = ["equation", "equation*", "align", "align*", "gather", "gather*"]

@@ -152,6 +152,9 @@ struct LaTeXTextTests {
             #expect(LaTeXText.markdown(text) == text)
         }
         #expect(LaTeXText.markdown(#"\textbf{옵션} `--verbose ~x`"#) == "**옵션** `--verbose ~x`")
+        // 문제집도 같은 판단으로 마크다운 글을 LaTeX 본문으로 옮긴다. 수식 안의 명령은 세지 않는다.
+        #expect(LaTeXText.isMarkdown(#"- t1: rdt_send && $\Lambda$"#) && LaTeXText.isMarkdown("seq #"))
+        #expect(!LaTeXText.isMarkdown(##"seq \# 하나"##) && !LaTeXText.isMarkdown(#"\textbf{굵게}"#))
     }
 
     @Test func textCommandsBecomeMarkdown() {
