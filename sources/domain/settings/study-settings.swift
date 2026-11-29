@@ -14,11 +14,15 @@ public struct StudySettings: Codable, Sendable, Equatable {
     public var autoExtract: Bool
     // 문제집 PDF의 표지에 쓰는 이름이다. 비어 있으면 표지에서 뺀다.
     public var coverName: String
+    // 크기를 정하지 않은 서술형 문제를 문제집의 반 쪽 칸에 두는 풀이 분량이다. 풀이집에서 이 줄 수 안에 드는 풀이다
+    // (`ProblemSize.fallback`).
+    public var halfPageLines: Int
 
     public init(
         readyPercent: Int = SettingItem.studyReadyPercent.int, minProblems: Int = SettingItem.studyMinProblems.int,
         mockMinutes: Int = SettingItem.studyMockMinutes.int, planShownDays: Int = SettingItem.studyPlanShownDays.int,
-        autoExtract: Bool = SettingItem.studyAutoExtract.bool, coverName: String = SettingItem.studyCoverName.text
+        autoExtract: Bool = SettingItem.studyAutoExtract.bool, coverName: String = SettingItem.studyCoverName.text,
+        halfPageLines: Int = SettingItem.studyHalfPageLines.int
     ) {
         self.readyPercent = readyPercent
         self.minProblems = minProblems
@@ -26,6 +30,7 @@ public struct StudySettings: Codable, Sendable, Equatable {
         self.planShownDays = planShownDays
         self.autoExtract = autoExtract
         self.coverName = coverName
+        self.halfPageLines = halfPageLines
     }
 
     public init(from decoder: any Decoder) throws {
@@ -37,6 +42,7 @@ public struct StudySettings: Codable, Sendable, Equatable {
         planShownDays = try c.value(.planShownDays, or: d.planShownDays)
         autoExtract = try c.value(.autoExtract, or: d.autoExtract)
         coverName = try c.value(.coverName, or: d.coverName)
+        halfPageLines = try c.value(.halfPageLines, or: d.halfPageLines)
     }
 
     public var readyScore: Double { Double(readyPercent) / 100 }

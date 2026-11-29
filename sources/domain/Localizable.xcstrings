@@ -3807,6 +3807,28 @@
         }
       }
     },
+    "setting-item.study.half-page-lines": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "반 쪽 칸의 최대 풀이 길이"
+          }
+        }
+      }
+    },
+    "setting-unit.lines": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "줄"
+          }
+        }
+      }
+    },
     "setting-item.study.cover-name": {
       "extractionState": "manual",
       "localizations": {

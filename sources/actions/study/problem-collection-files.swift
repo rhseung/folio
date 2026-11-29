@@ -43,7 +43,7 @@ public struct ProblemCollectionFiles: Sendable {
 
     public init(
         store: CourseStore, file: CourseFile, semester: Semester?, author: String, problems: [UUID] = [], sets: [UUID] = [],
-        art: [UUID: Art] = [:], edition: Edition? = nil
+        art: [UUID: Art] = [:], edition: Edition? = nil, halfLines: Int = SettingItem.studyHalfPageLines.int
     ) {
         // 과목 폴더 이름은 `<대표 과목코드> <과목명>`이다.
         let name = store.url.lastPathComponent
@@ -106,7 +106,8 @@ public struct ProblemCollectionFiles: Sendable {
             term: semester.flatMap { ProblemCollection.term(year: $0.year, $0.term) },
             author: author.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : author,
             label: edition.map { ProblemCollection.label(note: entry?.currentEnglishTitle, word: $0.word) },
-            sections: ProblemCollection.sections(sets: chosen, picked: picked, sheets: names, notes: file.notes), art: arts)
+            sections: ProblemCollection.sections(sets: chosen, picked: picked, sheets: names, notes: file.notes), art: arts,
+            halfLines: halfLines)
         folder = TexOutput.folder(for: store.url.appending(path: CourseFolder.study.rawValue))
     }
 

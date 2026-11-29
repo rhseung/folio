@@ -51,9 +51,12 @@ public struct ProblemCollection: Sendable, Equatable {
     public var label: String?
     public var sections: [Section]
     public var art: [UUID: Art]
+    // 크기를 정하지 않은 서술형 문제를 반 쪽에 두는 풀이 분량이다(`ProblemSize.fallback`).
+    public var halfLines: Int
 
     public init(
-        course: String, term: String? = nil, author: String? = nil, label: String? = nil, sections: [Section], art: [UUID: Art] = [:]
+        course: String, term: String? = nil, author: String? = nil, label: String? = nil, sections: [Section], art: [UUID: Art] = [:],
+        halfLines: Int = SettingItem.studyHalfPageLines.int
     ) {
         self.course = course
         self.term = term
@@ -61,6 +64,7 @@ public struct ProblemCollection: Sendable, Equatable {
         self.label = label
         self.sections = sections
         self.art = art
+        self.halfLines = halfLines
     }
 
     public var problemCount: Int {
@@ -132,7 +136,7 @@ public struct ProblemCollection: Sendable, Equatable {
                     case .stem(let g):
                         "\\stem{\(Self.escaped(section.title))}{\(Self.stemName(g))}{%\n\(body(g.text, g.figures, sheet: section.sheet, art: art[g.id]))}"
                     case .problem(let p):
-                        "\\prob[\(p.layoutSize.rawValue)]{\(Self.label(p, in: section))}{\(Self.tag(p))}{%\n"
+                        "\\prob[\(p.layoutSize(halfLines: halfLines).rawValue)]{\(Self.label(p, in: section))}{\(Self.tag(p))}{%\n"
                             + statement(p, sheet: section.sheet) + "}"
                     }
                 }

@@ -31,7 +31,7 @@ extension ProblemCommand {
                 if !art.isEmpty {
                     let files = ProblemCollectionFiles(
                         store: store, file: file, semester: try ctx.semester(of: file.course), author: try ctx.settings().study.coverName,
-                        sets: ids, art: art)
+                        sets: ids, art: art, halfLines: try ctx.settings().study.halfPageLines)
                     if files.collection.problemCount > 0 { pdfs = try files.build(at: ctx.now, calendar: ctx.calendar) }
                 }
             }

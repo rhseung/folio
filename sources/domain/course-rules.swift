@@ -359,6 +359,7 @@ extension Settings: Document {
                 && SettingItem.studyMinProblems.range.contains(s.study.minProblems)
                 && SettingItem.studyMockMinutes.range.contains(s.study.mockMinutes)
                 && SettingItem.studyPlanShownDays.range.contains(s.study.planShownDays)
+                && SettingItem.studyHalfPageLines.range.contains(s.study.halfPageLines)
         }
         Rule("Settings.assignmentLeadHours", String(localized: .ruleSettingsAssignmentLeadHours)) { s, _ in
             (s.notifications[.assignmentDue].leadHours ?? []).allSatisfy { SettingItem.assignmentLeadHours.range.contains($0) }
