@@ -9,19 +9,26 @@ public enum MarkdownTeX {
     // `syntax`는 노트의 수식 문법이고 `$…$`와 `$$…$$`가 따른다. `asciimath`는 AsciiMath 수식을 TeX로 바꾼다. 변환기는 웹 번들에
     // 있어서 부르는 쪽이 넘긴다. `figure`는 그림(`![](경로)`)의 경로를 받아 그 자리에 둘 글을 준다. 주지 않으면 그림을 뺀다.
     // `asciimath`가 앞이어야 한다. 이름 없이 뒤에 붙인 클로저는 앞쪽 인자에 묶이므로, 차례를 바꾸면 변환기가 그림 자리에 쓰인다.
+    // `keepsLineEnds`는 문단 안의 줄 끝을 줄바꿈으로 둔다. 노트는 줄 끝이 손으로 꺾은 자리라 잇고, 문제의 글은 화면이 줄 끝마다
+    // 줄을 바꿔 그리므로 문제집도 같은 자리에서 줄을 바꾼다.
     public static func body(
-        _ markdown: String, syntax: MathFence.Syntax = .latex, asciimath: (String) -> String = { $0 },
-        figure: (String) -> String = { _ in "" }
+        _ markdown: String, syntax: MathFence.Syntax = .latex, keepsLineEnds: Bool = false,
+        asciimath: (String) -> String = { $0 }, figure: (String) -> String = { _ in "" }
     ) -> String {
         let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false).map { BlockID.strip(String($0)).text }
         let document = Document(parsing: MathProtection.protect(lines.joined(separator: "\n")))
         return withoutActuallyEscaping(asciimath) { asciimath in
             withoutActuallyEscaping(figure) { figure in
-                var writer = Writer(syntax: syntax, asciimath: asciimath, figure: figure)
+                var writer = Writer(syntax: syntax, keepsLineEnds: keepsLineEnds, asciimath: asciimath, figure: figure)
                 return writer.blocks(Array(document.children))
             }
         }
     }
+
+    // 줄바꿈이다. `\\` 뒤의 `{}`는 다음 줄의 첫 글자를 `\\`에서 떼어 놓는다. 떼지 않으면 다음 줄이 `[참고]`처럼 `[`로 시작할 때
+    // TeX이 그것을 줄 간격 인자로 읽어 컴파일이 멈추고, `*`로 시작하면 그 별표가 사라진다. `\relax`로도 뗄 수 있지만 화면의
+    // `LaTeXText`가 그 낱말을 글로 그린다. `{}`는 화면에서 사라진다.
+    static let lineBreak = " \\\\{}\n"
 
     // 사람이 쓴 글을 LaTeX 글자로 바꾼다.
     public static func escaped(_ text: String) -> String {
@@ -38,6 +45,7 @@ public enum MarkdownTeX {
 
     private struct Writer {
         let syntax: MathFence.Syntax
+        let keepsLineEnds: Bool
         let asciimath: (String) -> String
         let figure: (String) -> String
 
@@ -61,7 +69,7 @@ public enum MarkdownTeX {
                 if c.language == MathProtection.blockLanguage { return "\\[\n\(tex(code, syntax))\n\\]" }
                 if let fence = MathFence.syntax(c.language) { return "\\[\n\(tex(code, fence))\n\\]" }
                 return code.split(separator: "\n", omittingEmptySubsequences: false).map { "\\texttt{\(MarkdownTeX.escaped(String($0)))}" }
-                    .joined(separator: " \\\\\n")
+                    .joined(separator: MarkdownTeX.lineBreak)
             case let l as UnorderedList:
                 return list("itemize", Array(l.listItems))
             case let l as OrderedList:
@@ -69,7 +77,7 @@ public enum MarkdownTeX {
             case let t as Markdown.Table:
                 let rows = [Array(t.head.cells)] + t.body.rows.map { Array($0.cells) }
                 return rows.map { row in row.map { inlines(Array($0.inlineChildren)) }.joined(separator: " \\quad ") }
-                    .joined(separator: " \\\\\n")
+                    .joined(separator: MarkdownTeX.lineBreak)
             case is ThematicBreak, is HTMLBlock:
                 return ""
             default:
@@ -105,11 +113,15 @@ public enum MarkdownTeX {
                 return "\\emph{\(inlines(Array(e.children)))}"
             case let s as Strong:
                 return "\\textbf{\(inlines(Array(s.children)))}"
-            // 문제의 글에서 줄 끝은 줄바꿈으로 그려지므로, 문단 안에서 손으로 꺾은 줄은 띄어쓰기로 잇는다.
+            // 파서는 한 문단에 `~`가 둘 있으면 그 사이를 취소선으로 읽는다. 문제의 글에서 `~`는 범위(`pkt2~5`, `0~7`)라서
+            // 물결표를 되살린다. 되살리지 않으면 `pkt25`, `07`로 찍힌다.
+            case let s as Strikethrough:
+                return "\\textasciitilde{}" + inlines(Array(s.children)) + "\\textasciitilde{}"
+            // 노트에서 문단 안의 줄 끝은 손으로 꺾은 자리라 띄어쓰기로 잇는다. 문제의 글에서는 줄바꿈이다(`keepsLineEnds`).
             case is SoftBreak:
-                return " "
+                return keepsLineEnds ? MarkdownTeX.lineBreak : " "
             case is LineBreak:
-                return " \\\\\n"
+                return MarkdownTeX.lineBreak
             case let image as Image:
                 return figure(image.source ?? "")
             case is InlineHTML:

@@ -116,7 +116,7 @@ public struct ProblemCollectionFiles: Sendable {
     // 그대로 넣으면 TeX이 컴파일하지 못하거나(`rdt_send`, `&&`, `seq #`) `%` 뒤의 글이 사라진다. 노트의 정리는 `MarkdownTeX`가
     // 만든 글이라 부르는 쪽이 건드리지 않는다.
     static func inTeX(_ set: ProblemSet) -> ProblemSet {
-        let tex = { (text: String) in LaTeXText.isMarkdown(text) ? MarkdownTeX.body(text) : text }
+        let tex = { (text: String) in LaTeXText.isMarkdown(text) ? MarkdownTeX.body(text, keepsLineEnds: true) : text }
         var set = set
         set.groups = set.groups.map { group in
             var group = group

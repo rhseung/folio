@@ -14,11 +14,29 @@ struct MarkdownTeXTests {
         #expect(MarkdownTeX.body("'quoted' and \u{201C}인용\u{201D}") == "`quoted' and ``인용''")
         #expect(MarkdownTeX.body("\u{201C}\u{2018}a\u{2019}\u{201D}") == "``{}`a'{}''")
         #expect(MarkdownTeX.body("`printf(\"x\")`") == "\\texttt{printf(\"x\")}")
+        // 한 문단의 물결표 둘은 범위 두 개다. 파서가 그 사이를 취소선으로 읽어도 물결표가 남는다.
+        #expect(
+            MarkdownTeX.body("pkt2~5를 두고 번호 0~7을 씁니다.") == "pkt2\\textasciitilde{}5를 두고 번호 0\\textasciitilde{}7을 씁니다.")
     }
 
     @Test func aWrappedParagraphIsOneLineAndABlankLineSplitsParagraphs() {
         // 문제의 글에서 줄 끝은 줄바꿈으로 그려진다. 손으로 꺾은 줄을 그대로 두면 PDF와 화면의 줄이 달라진다.
         #expect(MarkdownTeX.body("첫 줄이\n이어진다.\n\n둘째 문단.") == "첫 줄이 이어진다.\n\n둘째 문단.")
+    }
+
+    // 문제의 글은 화면이 줄 끝마다 줄을 바꿔 그린다. 문제집도 같은 자리에서 줄을 바꿔야 줄을 나눠 쓴 풀이가 한 문단으로 붙지 않는다.
+    @Test func aProblemsLineEndsStayLineBreaks() {
+        #expect(MarkdownTeX.body("(a) 0\n(b) 1\n\n끝", keepsLineEnds: true) == "(a) 0 \\\\{}\n(b) 1\n\n끝")
+        #expect(MarkdownTeX.body("- 첫 줄\n  이어진 줄", keepsLineEnds: true) == "\\begin{itemize}\n\\item 첫 줄 \\\\{}\n이어진 줄\n\\end{itemize}")
+        // 범위가 줄마다 하나여도 한 문단이면 파서가 물결표 둘을 취소선으로 묶는다. 줄바꿈과 물결표가 모두 남는다.
+        #expect(
+            MarkdownTeX.body("16~23 안\n24~31 안", keepsLineEnds: true)
+                == "16\\textasciitilde{}23 안 \\\\{}\n24\\textasciitilde{}31 안")
+        // 다음 줄이 `[`나 `*`로 시작해도 `\\\\`가 그것을 인자로 읽지 않게 `{}`로 뗀다. 손으로 넣은 줄바꿈(줄 끝의 공백 둘)도 같다.
+        #expect(MarkdownTeX.body("(a) 정답\n[참고] 이유", keepsLineEnds: true) == "(a) 정답 \\\\{}\n[참고] 이유")
+        #expect(MarkdownTeX.body("첫 줄  \n[둘째 줄]") == "첫 줄 \\\\{}\n[둘째 줄]")
+        // 화면은 `{}`를 그리지 않는다.
+        #expect(LaTeXText.markdown("첫 줄 \\\\{}\n[둘째 줄]") == LaTeXText.markdown("첫 줄 \\\\\n[둘째 줄]"))
     }
 
     @Test func listsAndDisplayMathBecomeEnvironments() {
