@@ -9,15 +9,17 @@ public enum MarkdownTeX {
     // `syntax`는 노트의 수식 문법이고 `$…$`와 `$$…$$`가 따른다. `asciimath`는 AsciiMath 수식을 TeX로 바꾼다. 변환기는 웹 번들에
     // 있어서 부르는 쪽이 넘긴다. `figure`는 그림(`![](경로)`)의 경로를 받아 그 자리에 둘 글을 준다. 주지 않으면 그림을 뺀다.
     // `asciimath`가 앞이어야 한다. 이름 없이 뒤에 붙인 클로저는 앞쪽 인자에 묶이므로, 차례를 바꾸면 변환기가 그림 자리에 쓰인다.
+    // `keepsLineEnds`는 문단 안의 줄 끝을 줄바꿈으로 둔다. 노트는 줄 끝이 손으로 꺾은 자리라 잇고, 문제의 글은 화면이 줄 끝마다
+    // 줄을 바꿔 그리므로 문제집도 같은 자리에서 줄을 바꾼다.
     public static func body(
-        _ markdown: String, syntax: MathFence.Syntax = .latex, asciimath: (String) -> String = { $0 },
-        figure: (String) -> String = { _ in "" }
+        _ markdown: String, syntax: MathFence.Syntax = .latex, keepsLineEnds: Bool = false,
+        asciimath: (String) -> String = { $0 }, figure: (String) -> String = { _ in "" }
     ) -> String {
         let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false).map { BlockID.strip(String($0)).text }
         let document = Document(parsing: MathProtection.protect(lines.joined(separator: "\n")))
         return withoutActuallyEscaping(asciimath) { asciimath in
             withoutActuallyEscaping(figure) { figure in
-                var writer = Writer(syntax: syntax, asciimath: asciimath, figure: figure)
+                var writer = Writer(syntax: syntax, keepsLineEnds: keepsLineEnds, asciimath: asciimath, figure: figure)
                 return writer.blocks(Array(document.children))
             }
         }
@@ -38,6 +40,7 @@ public enum MarkdownTeX {
 
     private struct Writer {
         let syntax: MathFence.Syntax
+        let keepsLineEnds: Bool
         let asciimath: (String) -> String
         let figure: (String) -> String
 
@@ -109,9 +112,9 @@ public enum MarkdownTeX {
             // 물결표를 되살린다. 되살리지 않으면 `pkt25`, `07`로 찍힌다.
             case let s as Strikethrough:
                 return "\\textasciitilde{}" + inlines(Array(s.children)) + "\\textasciitilde{}"
-            // 문제의 글에서 줄 끝은 줄바꿈으로 그려지므로, 문단 안에서 손으로 꺾은 줄은 띄어쓰기로 잇는다.
+            // 노트에서 문단 안의 줄 끝은 손으로 꺾은 자리라 띄어쓰기로 잇는다. 문제의 글에서는 줄바꿈이다(`keepsLineEnds`).
             case is SoftBreak:
-                return " "
+                return keepsLineEnds ? " \\\\\n" : " "
             case is LineBreak:
                 return " \\\\\n"
             case let image as Image:

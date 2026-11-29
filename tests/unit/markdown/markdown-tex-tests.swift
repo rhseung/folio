@@ -24,6 +24,16 @@ struct MarkdownTeXTests {
         #expect(MarkdownTeX.body("첫 줄이\n이어진다.\n\n둘째 문단.") == "첫 줄이 이어진다.\n\n둘째 문단.")
     }
 
+    // 문제의 글은 화면이 줄 끝마다 줄을 바꿔 그린다. 문제집도 같은 자리에서 줄을 바꿔야 줄을 나눠 쓴 풀이가 한 문단으로 붙지 않는다.
+    @Test func aProblemsLineEndsStayLineBreaks() {
+        #expect(MarkdownTeX.body("(a) 0\n(b) 1\n\n끝", keepsLineEnds: true) == "(a) 0 \\\\\n(b) 1\n\n끝")
+        #expect(MarkdownTeX.body("- 첫 줄\n  이어진 줄", keepsLineEnds: true) == "\\begin{itemize}\n\\item 첫 줄 \\\\\n이어진 줄\n\\end{itemize}")
+        // 범위가 줄마다 하나여도 한 문단이면 파서가 물결표 둘을 취소선으로 묶는다. 줄바꿈과 물결표가 모두 남는다.
+        #expect(
+            MarkdownTeX.body("16~23 안\n24~31 안", keepsLineEnds: true)
+                == "16\\textasciitilde{}23 안 \\\\\n24\\textasciitilde{}31 안")
+    }
+
     @Test func listsAndDisplayMathBecomeEnvironments() {
         let tex = MarkdownTeX.body("경우를 나눈다.\n\n1. $|X| = 1$\n2. 나머지\n   - 안쪽\n\n$$\n|M| = |X|\n$$\n")
         #expect(

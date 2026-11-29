@@ -147,4 +147,22 @@ struct ProblemCollectionBuildTests {
         // 묶음의 글은 바뀌지 않는다. 찍을 때만 옮긴다.
         #expect(try file().problemSets.first { $0.id == old }?.groups.first?.text == stem.text)
     }
+
+    // 마크다운으로 적힌 풀이에서 줄을 나눠 쓴 자리는 문제집에서도 줄바꿈이고, 범위의 물결표는 한 문단에 둘이 있어도 남는다.
+    @Test func aMarkdownSolutionsLineEndsAndTildeRangesArePrinted() throws {
+        let set = UUID()
+        try run(
+            ProblemSetAdd(
+                id: set, course: Self.course, title: "subnets",
+                problems: [
+                    Problem(
+                        number: "1", text: "Which interface?",
+                        solution: "200.23.16.0/21은 200.23.16.0~200.23.23.255입니다.\n(a) 0 (22가 16~23 안).\n(b) 2 (30이 24~31 안).")
+                ]))
+        let f = ProblemCollectionFiles(store: try store, file: try file(), semester: nil, author: "", sets: [set])
+        let line = #"200.23.16.0\textasciitilde{}200.23.23.255입니다. \\"#
+        #expect(
+            f.collection.solutionsTeX.contains(line + "\n(a) 0 (22가 16\\textasciitilde{}23 안). \\\\\n(b) 2 (30이 24\\textasciitilde{}31 안).")
+        )
+    }
 }
