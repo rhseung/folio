@@ -12,12 +12,15 @@ public struct ProblemCollection: Sendable, Equatable {
     // 문제 묶음 하나다. 묶음마다 새 쪽을 연다.
     public struct Section: Sendable, Equatable {
         public var title: String
+        // 문제의 번호 자리가 이름인 묶음이다(노트의 정리, "Theorem 1 Hall"). 칸 머리에 이름만 찍는다(`problemLabel`).
+        public var named: Bool
         // 그림을 잘라 올 문제지 PDF의 파일 이름이다. 빌드 폴더 안에서의 이름이고, 없으면 그림 없이 넣는다.
         public var sheet: String?
         public var items: [Item]
 
-        public init(title: String, sheet: String? = nil, items: [Item]) {
+        public init(title: String, named: Bool = false, sheet: String? = nil, items: [Item]) {
             self.title = title
+            self.named = named
             self.sheet = sheet
             self.items = items
         }
@@ -28,10 +31,13 @@ public struct ProblemCollection: Sendable, Equatable {
         public var figure: String?
         // 답을 그림 위에 그린 풀이용 그림이다. 풀이집의 풀이 앞에 둔다.
         public var solution: String?
+        // 풀이의 그림 자리(`NoteProofFigure`)에 넣을 그림이다. 노트에 쓴 경로마다 있고, 없는 자리는 그림 없이 찍는다.
+        public var proof: [String: String]
 
-        public init(figure: String? = nil, solution: String? = nil) {
+        public init(figure: String? = nil, solution: String? = nil, proof: [String: String] = [:]) {
             self.figure = figure
             self.solution = solution
+            self.proof = proof
         }
     }
 
@@ -61,8 +67,8 @@ public struct ProblemCollection: Sendable, Equatable {
         sections.reduce(0) { n, s in n + s.items.count { if case .problem = $0 { true } else { false } } }
     }
 
-    // 문제집에 찍는 과목 이름이다. 과목 코드에 영어 이름을 붙이고, 영어 이름이 없는 과목은 코드만 찍는다. 문제집에 찍는 글자는
-    // 모두 영어라서(#577) 한국어 과목 이름은 찍지 않는다.
+    // 문제집에 찍는 과목 이름이다. 과목 코드에 영어 이름을 붙이고, 영어 이름이 없는 과목은 코드만 찍는다. 문제집의 머리와 문제는
+    // 영어라서(#577) 한국어 과목 이름은 찍지 않는다.
     public static func courseName(code: String, english: String) -> String {
         let english = english.trimmingCharacters(in: .whitespacesAndNewlines)
         return english.isEmpty ? code : "\(code) \(english)"
@@ -72,6 +78,14 @@ public struct ProblemCollection: Sendable, Equatable {
     // 적는다. 노트의 한국어 제목은 찍지 않는다.
     public static func label(note english: String?, word: String) -> String {
         english.map { "\($0) \u{2013} \(word)" } ?? word
+    }
+
+    // 칸 머리와 목차에 찍는 문제의 이름표다. 과제와 족보의 문제는 "<묶음> – Problem <번호>"이고, 사용자가 쓰던 문제집의 꼴이다.
+    // 노트의 정리(`named`)는 번호 자리가 이름이고("Theorem 1 Hall") 묶음 이름이 노트의 제목이다. 같은 꼴로 찍으면 바로 위의 절
+    // 제목과 쪽 머리말을 문제마다 되풀이하고 "Problem Theorem 1"이 되므로 이름만 찍는다. 채점 요청의 이름표도 이 글이다
+    // (`CollectionProblem.label`). Claude가 칸 머리로 풀이를 찾기 때문이다.
+    public static func problemLabel(set: String, number: String, named: Bool, dash: String = "\u{2013}") -> String {
+        named ? number : "\(set) \(dash) Problem \(number)"  // strings: data, 문제집 PDF의 칸 머리
     }
 
     // 묶음마다 고른 문제를 문제지의 차례(`ProblemTree`)로 두고, 지문은 고른 소문제가 있을 때만 그 앞에 한 번 둔다. 묶음의 차례는
@@ -92,7 +106,8 @@ public struct ProblemCollection: Sendable, Equatable {
                 }
             }
             let items = walk(ProblemTree(set).roots)
-            return items.isEmpty ? nil : Section(title: set.printedTitle(notes: notes) ?? "", sheet: sheets[set.id], items: items)
+            let title = set.printedTitle(notes: notes) ?? ""
+            return items.isEmpty ? nil : Section(title: title, named: set.holdsEnglish, sheet: sheets[set.id], items: items)
         }
     }
 
@@ -117,7 +132,7 @@ public struct ProblemCollection: Sendable, Equatable {
                     case .stem(let g):
                         "\\stem{\(Self.escaped(section.title))}{\(Self.stemName(g))}{%\n\(body(g.text, g.figures, sheet: section.sheet, art: art[g.id]))}"
                     case .problem(let p):
-                        "\\prob[\(p.layoutSize.rawValue)]{\(Self.escaped(section.title))}{\(Self.heading(p.number))}{\(Self.tag(p))}{%\n"
+                        "\\prob[\(p.layoutSize.rawValue)]{\(Self.label(p, in: section))}{\(Self.tag(p))}{%\n"
                             + statement(p, sheet: section.sheet) + "}"
                     }
                 }
@@ -134,8 +149,8 @@ public struct ProblemCollection: Sendable, Equatable {
                     case .stem(let g):
                         "\\solstem{\(Self.escaped(section.title))}{\(Self.stemName(g))}{%\n\(body(g.text, g.figures, sheet: section.sheet, art: art[g.id]))}"
                     case .problem(let p):
-                        "\\sol{\(Self.escaped(section.title))}{\(Self.heading(p.number))}{\(Self.tag(p))}{%\n"
-                            + statement(p, sheet: section.sheet) + "}{%\n" + Self.solution(p, figure: art[p.id]?.solution) + "}"
+                        "\\sol{\(Self.label(p, in: section))}{\(Self.tag(p))}{%\n"
+                            + statement(p, sheet: section.sheet) + "}{%\n" + Self.solution(p, art: art[p.id]) + "}"
                     }
                 }
         }
@@ -156,6 +171,10 @@ public struct ProblemCollection: Sendable, Equatable {
 
     // 문제의 글은 이미 LaTeX 본문이라 그대로 넣는다(#575). 사람이 적은 이름만 글자로 바꾼다.
     static func escaped(_ text: String) -> String { NoteTemplate.texEscaped(text) }
+
+    private static func label(_ p: Problem, in section: Section) -> String {
+        problemLabel(set: escaped(section.title), number: heading(p.number), named: section.named, dash: "\\,--\\,")
+    }
 
     // 칸 머리의 번호 자리다. 정리의 이름에는 수식이 있어서("Proposition 2 A Stalled $S$ Violates Hall's Condition") `$…$` 안은
     // 그대로 두고 밖의 글자만 바꾼다. `$`의 짝이 맞지 않거나 수식을 그대로 넣을 수 없으면(`holdsAsMath`) 수식이 아니라 글자로
@@ -225,13 +244,19 @@ public struct ProblemCollection: Sendable, Equatable {
         return parts.joined(separator: "\n\n") + "\n"
     }
 
-    static func solution(_ p: Problem, figure: String? = nil) -> String {
+    static func solution(_ p: Problem, art: Art? = nil) -> String {
+        let figure = art?.solution
         var parts: [String] = []
         if let answer = p.answer?.trimmingCharacters(in: .whitespacesAndNewlines), !answer.isEmpty {
             parts.append("\\answer{\(p.format == .trueFalse ? ProblemCollectionTeX.trueFalse(answer) : answer)}")
         }
-        if let solution = p.solution?.trimmingCharacters(in: .whitespacesAndNewlines), !solution.isEmpty {
-            parts.append("\\method{}\n" + (figure.map { ProblemCollectionTeX.art($0) + "\n\n" } ?? "") + solution + "\n\n\\qedsym")
+        // 노트의 증명에 있던 그림을 쓴 자리에 넣는다. 그리지 못한 그림의 자리는 지운다. 남기면 TeX이 모르는 명령이다.
+        let written = p.solution.map { NoteProofFigure.placing(in: $0) { path in art?.proof[path].map(ProblemCollectionTeX.art) } }
+        if let solution = written?.trimmingCharacters(in: .whitespacesAndNewlines), !solution.isEmpty {
+            // 노트의 증명은 끝 표시(□, ■)를 직접 적는다. 풀이집의 끝 표시까지 찍으면 둘이 나란히 찍힌다.
+            let marked = ["\\square", "\\blacksquare", "\\qed"].contains { solution.contains($0) }  // strings: data, LaTeX 명령
+            parts.append(
+                "\\method{}\n" + (figure.map { ProblemCollectionTeX.art($0) + "\n\n" } ?? "") + solution + (marked ? "" : "\n\n\\qedsym"))
         } else if let page = p.solutionPage {
             parts += (figure.map { [ProblemCollectionTeX.art($0)] } ?? []) + [ProblemCollectionTeX.solutionPage(page)]
         } else if let figure {

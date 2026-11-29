@@ -4,17 +4,22 @@ import Markdown
 // 노트의 마크다운 조각을 LaTeX 본문으로 옮긴다. 문제집 PDF는 문제의 글을 LaTeX 본문 그대로 넣는데(#575), 정리 노트의 정리와
 // 증명은 마크다운이다. 문제의 글이 쓰는 부분집합(`LaTeXText`가 읽는 것)만 낸다: 빈 줄 문단, 굵게와 기울임, 코드, 목록, 수식.
 // 그 부분집합에 없는 것(그림, 임베드, 각주)은 빼고, 표는 줄마다 칸을 띄어 적는다. 앱이 같은 글을 화면에도 그리기 때문이다.
+// 그림만은 부르는 쪽이 자리를 남길 수 있다(`figure`). 증명의 그림은 풀이집에 찍어야 하기 때문이다.
 public enum MarkdownTeX {
     // `syntax`는 노트의 수식 문법이고 `$…$`와 `$$…$$`가 따른다. `asciimath`는 AsciiMath 수식을 TeX로 바꾼다. 변환기는 웹 번들에
-    // 있어서 부르는 쪽이 넘긴다.
+    // 있어서 부르는 쪽이 넘긴다. `figure`는 그림(`![](경로)`)의 경로를 받아 그 자리에 둘 글을 준다. 주지 않으면 그림을 뺀다.
+    // `asciimath`가 앞이어야 한다. 이름 없이 뒤에 붙인 클로저는 앞쪽 인자에 묶이므로, 차례를 바꾸면 변환기가 그림 자리에 쓰인다.
     public static func body(
-        _ markdown: String, syntax: MathFence.Syntax = .latex, asciimath: (String) -> String = { $0 }
+        _ markdown: String, syntax: MathFence.Syntax = .latex, asciimath: (String) -> String = { $0 },
+        figure: (String) -> String = { _ in "" }
     ) -> String {
         let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false).map { BlockID.strip(String($0)).text }
         let document = Document(parsing: MathProtection.protect(lines.joined(separator: "\n")))
         return withoutActuallyEscaping(asciimath) { asciimath in
-            var writer = Writer(syntax: syntax, asciimath: asciimath)
-            return writer.blocks(Array(document.children))
+            withoutActuallyEscaping(figure) { figure in
+                var writer = Writer(syntax: syntax, asciimath: asciimath, figure: figure)
+                return writer.blocks(Array(document.children))
+            }
         }
     }
 
@@ -34,6 +39,7 @@ public enum MarkdownTeX {
     private struct Writer {
         let syntax: MathFence.Syntax
         let asciimath: (String) -> String
+        let figure: (String) -> String
 
         func tex(_ source: String, _ written: MathFence.Syntax) -> String {
             let source = source.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -104,7 +110,9 @@ public enum MarkdownTeX {
                 return " "
             case is LineBreak:
                 return " \\\\\n"
-            case is Image, is InlineHTML:
+            case let image as Image:
+                return figure(image.source ?? "")
+            case is InlineHTML:
                 return ""
             default:
                 return inlines(Array(node.children))

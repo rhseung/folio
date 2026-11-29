@@ -22,12 +22,14 @@ extension BookletCommand {
             let (c, noteName) = try r.split(note)
             let id = try r.id(.note, noteName, in: c)
             var pdfs: (problems: URL, solutions: URL)?
-            // 다시 그린 그림이 있으면 여기서 PDF로 그려 빌드한다. 문제는 액션이 고르는 것과 같아야 하므로 dry-run으로 먼저 고르게 한다.
+            // 다시 그린 그림이나 증명 안의 그림이 있으면 여기서 PDF로 그려 빌드한다. 문제는 액션이 고르는 것과 같아야 하므로 같은
+            // 액션이 고르게 한다. 고르지 못하면(빈 문제집, 정리 노트가 아닌 노트) 액션이 그 까닭을 알리게 둔다.
             if !g.dryRun {
                 let store = try ctx.store(c.id)
-                let art = store.collectionArt()
-                if !art.isEmpty {
-                    let files = try BookletMake(course: c.id, note: id, kind: kind, sources: sources).files(ctx, art: art)
+                let make = BookletMake(course: c.id, note: id, kind: kind, sources: sources)
+                var art = store.collectionArt()
+                if let figures = try? make.proofFigures(ctx) { art.add(proofFigures: figures) }
+                if !art.isEmpty, let files = try? make.files(ctx, art: art) {
                     pdfs = try files.build(at: ctx.now, calendar: ctx.calendar)
                 }
             }

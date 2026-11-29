@@ -4,8 +4,8 @@ import Foundation
 import PropertyBased
 import Testing
 
-// 문제집에 찍는 글자는 모두 영어다(#577). 노트의 정리에서 온 증명 문제는 옮긴 영어 이름과 글로 찍고, 옮기지 못한 정리가 든
-// 문제집은 만들지 않는다.
+// 문제집의 문제와 머리는 영어다(#577). 노트의 정리에서 온 증명 문제는 옮긴 영어 이름과 글로 찍고, 옮기지 못한 정리가 든
+// 문제집은 만들지 않는다. 풀이는 옮기지 않고 노트의 증명 그대로 찍는다.
 struct ProblemEnglishTests {
     static let statement = "Hall의 조건이면 $X$를 포화하는 매칭이 있다."
     static let proof = "$|X|$에 대한 귀납법으로 보인다."
@@ -39,17 +39,15 @@ struct ProblemEnglishTests {
         return Made(course: course, file: file, note: note, homework: homework)
     }
 
-    func translate(_ m: inout Made, _ block: String, as name: String, _ text: String, _ solution: String? = nil) throws {
+    func translate(_ m: inout Made, _ block: String, as name: String, _ text: String) throws {
         try m.file.update(\.problemSets, NoteTheorem.setID(note: m.note)) { set in
             let i = try #require(set.problems.firstIndex { $0.number == block })
-            set.problems[i].english = try #require(set.problems[i].english(name: name, text: text, solution: solution))
+            set.problems[i].english = try #require(set.problems[i].english(name: name, text: text))
         }
     }
 
     func translateHall(_ m: inout Made) throws {
-        try translate(
-            &m, Self.hall, as: "Theorem 1 Hall's Theorem", "If Hall's condition holds, some matching saturates $X$.",
-            "By induction on $|X|$.")
+        try translate(&m, Self.hall, as: "Theorem 1 Hall's Theorem", "If Hall's condition holds, some matching saturates $X$.")
     }
 
     func title(_ m: inout Made, _ english: String, of note: UUID? = nil) throws {
@@ -71,10 +69,9 @@ struct ProblemEnglishTests {
         #expect(jobs(m, picked: [m.set.problems[1].id, m.homework.problems[0].id]) == ["Corollary 1"])
         #expect(jobs(m, picked: [m.homework.problems[0].id]).isEmpty)
         let job = try #require(ProblemEnglish.jobs(sets: m.file.problemSets, picked: m.ids).first)
-        #expect(job.id == m.set.problems[0].id && job.set == m.set.id && job.text == Self.statement && job.solution == Self.proof)
+        #expect(job.id == m.set.problems[0].id && job.set == m.set.id && job.text == Self.statement)
         // 영어 이름은 노트에 쓴 이름에서 옮기므로 그 이름을 그대로 든다.
         #expect(job.number == Self.hall && job.source == m.set.problems[0].englishSource)
-        #expect(ProblemEnglish.jobs(sets: m.file.problemSets, picked: m.ids)[1].solution == nil)
 
         try translateHall(&m)
         #expect(jobs(m) == ["Corollary 1"])
@@ -91,7 +88,8 @@ struct ProblemEnglishTests {
         #expect(theorem.number == Self.hall && theorem.text == Self.statement && theorem.solution == Self.proof)
         let printed = m.set.printed(theorem)
         #expect(printed.id == theorem.id && printed.number == "Theorem 1 Hall's Theorem")
-        #expect(printed.text == "If Hall's condition holds, some matching saturates $X$." && printed.solution == "By induction on $|X|$.")
+        // 풀이는 옮기지 않는다. 사용자가 읽고 이해하는 글이라 노트의 증명 그대로 찍는다.
+        #expect(printed.text == "If Hall's condition holds, some matching saturates $X$." && printed.solution == Self.proof)
         // 다른 묶음의 문제와 아직 옮기지 않은 정리는 그대로다.
         #expect(m.homework.printed(m.homework.problems[0]) == m.homework.problems[0])
         #expect(m.set.printed(m.set.problems[1]) == m.set.problems[1])
@@ -100,12 +98,15 @@ struct ProblemEnglishTests {
             course: "EC4207 Graph Theory",
             sections: ProblemCollection.sections(sets: m.file.problemSets, picked: [theorem.id], notes: m.file.notes))
         #expect(collection.problemsTeX.contains("some matching saturates $X$") && !collection.problemsTeX.contains("포화하는"))
-        #expect(collection.solutionsTeX.contains("By induction on $|X|$.") && !collection.solutionsTeX.contains("귀납법"))
-        // 칸 머리는 노트의 영어 제목과 정리의 영어 이름이다. 노트에 쓴 이름과 제목은 찍지 않는다.
+        #expect(!collection.problemsTeX.contains("귀납법"))
+        #expect(collection.solutionsTeX.contains("some matching saturates $X$") && collection.solutionsTeX.contains(Self.proof))
+        // 칸 머리와 목차는 정리의 영어 이름뿐이다. 노트의 제목은 절 제목과 쪽 머리말에 이미 찍혀 있어 문제마다 되풀이하지 않는다.
+        // 노트에 쓴 이름과 제목은 찍지 않는다.
+        #expect(collection.problemsTeX.contains(#"\prob[full]{Theorem 1 Hall's Theorem}{}{%"#))
+        #expect(collection.solutionsTeX.contains(#"\sol{Theorem 1 Hall's Theorem}{}{%"#))
         for tex in [collection.problemsTeX, collection.solutionsTeX] {
-            #expect(tex.contains("{Final 02 Hall's Theorem}{Theorem 1 Hall's Theorem}"))
             #expect(tex.contains(#"\problemset{Final 02 Hall's Theorem}{Final 02 Hall's Theorem}{}"#))
-            #expect(!tex.contains("Hall의") && !tex.contains("교재") && !tex.contains("기말"))
+            #expect(!tex.contains("Problem Theorem") && !tex.contains("Hall의") && !tex.contains("교재") && !tex.contains("기말"))
         }
     }
 
@@ -125,62 +126,53 @@ struct ProblemEnglishTests {
         m.file.syncTheorems(theorems, of: m.note, by: m.course.device, at: m.course.made)
         #expect(jobs(m).isEmpty && m.file == translated)
 
-        // 증명만 고쳐도 다시 옮긴다.
+        // 증명만 고친 정리는 다시 옮기지 않는다. 풀이는 옮기지 않고 노트의 증명 그대로 찍기 때문이다.
         edited = theorems
         edited[0].proof = "증가 경로로 보인다."
         m.file.syncTheorems(edited, of: m.note, by: m.course.device, at: m.course.made)
-        #expect(jobs(m) == [Self.hall])
+        #expect(jobs(m).isEmpty && m.set.printed(m.set.problems[0]).solution == "증가 경로로 보인다.")
+        #expect(m.set.printed(m.set.problems[0]).number == "Theorem 1 Hall's Theorem")
 
-        // 증명이 없던 정리에 풀이를 새로 써도 다시 옮긴다. 그 풀이도 풀이집에 찍히기 때문이다.
+        // 증명이 없던 정리에 풀이를 새로 써도 다시 옮기지 않는다.
         m.file = translated
-        try m.file.update(\.problemSets, NoteTheorem.setID(note: m.note)) { $0.problems[1].solution = "Apply Hall's theorem." }
-        #expect(jobs(m) == ["Corollary 1"])
-        try translate(
-            &m, "Corollary 1", as: "Corollary 1", "Every regular bipartite graph has a perfect matching.", "Apply Hall's theorem.")
-        #expect(jobs(m).isEmpty && m.set.printed(m.set.problems[1]).solution == "Apply Hall's theorem.")
-        // 앞뒤의 빈 줄은 글을 바꾸지 않는다.
-        try m.file.update(\.problemSets, NoteTheorem.setID(note: m.note)) { $0.problems[1].solution = "Apply Hall's theorem.\n" }
-        #expect(jobs(m).isEmpty)
+        try m.file.update(\.problemSets, NoteTheorem.setID(note: m.note)) { $0.problems[1].solution = "Hall의 정리를 씁니다." }
+        #expect(jobs(m).isEmpty && m.set.printed(m.set.problems[1]).solution == "Hall의 정리를 씁니다.")
     }
 
-    @Test func aTranslationThatDropsTheProofOrSaysNothingIsNotKept() throws {
+    @Test func aTranslationThatSaysNothingIsNotKept() throws {
         var m = made()
         let theorem = m.set.problems[0], corollary = m.set.problems[1]
         let name = "Theorem 1 Hall's Theorem"
-        #expect(theorem.english(name: name, text: "If Hall's condition holds, some matching saturates $X$.", solution: nil) == nil)
-        #expect(theorem.english(name: name, text: " \n", solution: "By induction on $|X|$.") == nil)
-        // 풀이가 없는 정리에 온 풀이는 버린다. 옮기기는 노트에 없는 증명을 더하지 않는다.
-        let kept = try #require(
-            corollary.english(name: "Corollary 1", text: " Every regular bipartite graph has a perfect matching.\n", solution: "By Hall."))
-        #expect(kept.text == "Every regular bipartite graph has a perfect matching." && kept.solution == nil)
+        #expect(theorem.english(name: name, text: " \n") == nil)
+        let kept = try #require(corollary.english(name: "Corollary 1", text: " Every regular bipartite graph has a perfect matching.\n"))
+        #expect(kept.text == "Every regular bipartite graph has a perfect matching.")
         #expect(kept.source == corollary.englishSource && kept.name == "Corollary 1")
         // 옮긴 쪽이 읽은 글의 해시를 주면 그 값을 적는다. 그사이 블록이 바뀌었으면 쓰이지 않는다.
-        #expect(corollary.english(name: "Corollary 1", text: "Q", solution: nil, source: "old")?.source == "old")
+        #expect(corollary.english(name: "Corollary 1", text: "Q", source: "old")?.source == "old")
 
-        // 파일에 풀이 없는 영어 글이 있어도 풀이가 있는 정리에는 쓰지 않는다.
+        // 증명이 있는 정리도 진술만 옮기면 된다.
         try m.file.update(\.problemSets, NoteTheorem.setID(note: m.note)) { set in
             set.problems[0].english = ProblemEnglish(name: name, text: "Statement only.", source: set.problems[0].englishSource)
         }
-        #expect(m.set.problems[0].currentEnglish == nil && jobs(m).first == Self.hall)
+        #expect(m.set.problems[0].currentEnglish?.text == "Statement only." && jobs(m) == ["Corollary 1"])
     }
 
     // 정리의 이름도 옮기기의 일부다. 이름이 없는 영어 글은 아직 옮기지 않은 것으로 본다.
     @Test func anEnglishTextWithoutAnEnglishNameIsAskedAgain() throws {
         var m = made()
         let theorem = m.set.problems[0]
-        let text = "If Hall's condition holds, some matching saturates $X$.", proof = "By induction on $|X|$."
+        let text = "If Hall's condition holds, some matching saturates $X$."
         // 빈 이름과 한글이 남은 이름은 받지 않는다. 한글이 남으면 문제집에 한국어 글자가 찍힌다.
-        #expect(theorem.english(name: " ", text: text, solution: proof) == nil)
-        #expect(theorem.english(name: "Theorem 1 Hall의 정리", text: text, solution: proof) == nil)
+        #expect(theorem.english(name: " ", text: text) == nil)
+        #expect(theorem.english(name: "Theorem 1 Hall의 정리", text: text) == nil)
         // 이름은 한 줄로 모은다. 수식과 인명은 그대로다.
-        let named = try #require(
-            theorem.english(name: " Proposition 2  A Stalled $S$\nViolates Hall's Condition ", text: text, solution: proof))
+        let named = try #require(theorem.english(name: " Proposition 2  A Stalled $S$\nViolates Hall's Condition ", text: text))
         #expect(named.name == "Proposition 2 A Stalled $S$ Violates Hall's Condition")
 
         // 이름이 생기기 전에 옮긴 글과, 파일에 한글 이름으로 적힌 글은 쓰지 않고 다시 옮긴다.
         for name in [nil, "", "Theorem 1 Hall의 정리"] {
             try m.file.update(\.problemSets, NoteTheorem.setID(note: m.note)) { set in
-                set.problems[0].english = ProblemEnglish(name: name, text: text, solution: proof, source: set.problems[0].englishSource)
+                set.problems[0].english = ProblemEnglish(name: name, text: text, source: set.problems[0].englishSource)
             }
             #expect(m.set.problems[0].currentEnglish == nil && jobs(m).first == Self.hall)
             #expect(m.set.printed(m.set.problems[0]) == m.set.problems[0])
@@ -216,15 +208,19 @@ struct ProblemEnglishTests {
         let plain = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Problem(number: "1"))) as? [String: Any])
         #expect(plain["english"] == nil)
         var problem = Problem(number: Self.hall, text: Self.statement)
-        problem.english = problem.english(name: "Theorem 1 Hall's Theorem", text: "Statement.", solution: nil)
+        problem.english = problem.english(name: "Theorem 1 Hall's Theorem", text: "Statement.")
         let data = try JSONEncoder().encode(problem)
         let english = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["english"] as? [String: Any])
         #expect(english["text"] as? String == "Statement." && english["solution"] == nil)
         #expect(english["name"] as? String == "Theorem 1 Hall's Theorem" && english["source"] as? String == problem.englishSource)
         #expect(try JSONDecoder().decode(Problem.self, from: data) == problem)
-        // 이름이 생기기 전에 쓴 파일도 읽는다.
+        // 이름이 생기기 전에 쓴 파일과, 풀이도 영어로 옮기던 때의 파일도 읽는다.
         let old = #"{"text":"Statement.","source":"a"}"#
         #expect(try JSONDecoder().decode(ProblemEnglish.self, from: Data(old.utf8)) == ProblemEnglish(text: "Statement.", source: "a"))
+        let solved = #"{"name":"Lemma 1","text":"Statement.","solution":"Proof.","source":"a"}"#
+        #expect(
+            try JSONDecoder().decode(ProblemEnglish.self, from: Data(solved.utf8))
+                == ProblemEnglish(name: "Lemma 1", text: "Statement.", source: "a"))
     }
 
     // MARK: The note's title
@@ -309,8 +305,8 @@ struct ProblemEnglishTests {
         #expect(ProblemCollection.label(note: nil, word: "Problems") == "Problems")
     }
 
-    // 옮길 정리는 고른 정리 가운데 영어 글이 없거나 옮긴 뒤에 블록이 바뀐 것뿐이다. 그 정리와 노트의 제목을 모두 옮기면 문제집을
-    // 만들 수 있고, 찍히는 글에 노트의 글과 이름, 제목이 남지 않는다.
+    // 옮길 정리는 고른 정리 가운데 영어 글이 없거나 옮긴 뒤에 진술이 바뀐 것뿐이다. 그 정리와 노트의 제목을 모두 옮기면 문제집을
+    // 만들 수 있고, 찍히는 글에 노트의 진술과 이름, 제목이 남지 않는다.
     @Test func exactlyTheUntranslatedAndTheEditedTheoremsAreAsked() async {
         let flags = Gen.bool.array(of: 6)
         await propertyCheck(input: flags, flags, flags, flags) { proved, translated, edited, picked in
@@ -321,7 +317,7 @@ struct ProblemEnglishTests {
             let set = NoteTheorem.setID(note: m.note)
             for i in 0..<6 where translated[i] {
                 m.file.problemSets[1].problems[i].english = m.file.problemSets[1].problems[i].english(
-                    name: "Theorem \(i + 1) Name", text: "Statement \(i + 1)", solution: proved[i] ? "Proof \(i + 1)" : nil)
+                    name: "Theorem \(i + 1) Name", text: "Statement \(i + 1)")
             }
             var changed = list
             for i in 0..<6 where edited[i] { changed[i].statement += " 고침" }
@@ -339,7 +335,7 @@ struct ProblemEnglishTests {
             for job in asked {
                 guard let i = problems.firstIndex(where: { $0.id == job.id }) else { continue }
                 m.file.problemSets[1].problems[i].english = problems[i].english(
-                    name: "Theorem \(i + 1) Name", text: "Statement", solution: job.solution.map { _ in "Proof" }, source: job.source)
+                    name: "Theorem \(i + 1) Name", text: "Statement", source: job.source)
             }
             for job in titles {
                 guard let i = m.file.notes.firstIndex(where: { $0.id == job.id }) else { continue }
@@ -349,8 +345,10 @@ struct ProblemEnglishTests {
             #expect(NoteEnglishTitle.jobs(notes: m.file.notes, sets: m.file.problemSets, picked: chosen, cover: m.note).isEmpty)
             let tex = ProblemCollection(
                 course: "C", sections: ProblemCollection.sections(sets: m.file.problemSets, picked: chosen, notes: m.file.notes))
+            // 문제집에는 한국어가 남지 않고, 풀이집에는 노트의 증명만 한국어로 남는다.
+            #expect(!tex.problemsTeX.contains("증명 "))
             for printed in [tex.problemsTeX, tex.solutionsTeX] {
-                #expect(!printed.contains("정리 ") && !printed.contains("증명 ") && !printed.contains("이름 ") && !printed.contains("기말"))
+                #expect(!printed.contains("정리 ") && !printed.contains("이름 ") && !printed.contains("기말"))
             }
         }
     }

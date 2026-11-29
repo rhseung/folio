@@ -93,9 +93,9 @@ struct StudyAITests {
         #expect(documents.count == 1)
     }
 
-    // 문제집 PDF의 칸 크기는 Claude가 풀이 분량으로 정한다. 모르는 값과 빠진 값은 정하지 않은 것으로 읽는다. 문제와 풀이는 문제지의
-    // 언어와 상관없이 영어로 받는다.
-    @Test func extractionReadsTheSizeAndAsksForEnglish() async throws {
+    // 문제집 PDF의 칸 크기는 Claude가 풀이 분량으로 정한다. 모르는 값과 빠진 값은 정하지 않은 것으로 읽는다. 문제는 문제지의
+    // 언어와 상관없이 영어로 받고, 풀이는 해설의 언어와 상관없이 한국어로 받는다.
+    @Test func extractionReadsTheSizeAndAsksForEnglishStatementsAndKoreanSolutions() async throws {
         let reply =
             #"{"problems":[{"number":"1","text":"Prove it.","format":"written","options":[],"units":[],"size":"half"},{"number":"2","text":"x","format":"short","options":[],"units":[],"size":"huge"},{"number":"3","text":"y","format":"short","options":[],"units":[]}]}"#
         let fake = FakeProvider(responses: [FakeProvider.reply(reply)])
@@ -106,6 +106,8 @@ struct StudyAITests {
         let request = try #require(await fake.requests.first)
         let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
         #expect(system.contains("full statement in English") && system.contains("Pick \"size\""))
+        #expect(system.contains(SolutionWriting.rule) && system.contains("by the solution rule below"))
+        #expect(!system.contains("\"solution\" are in English"))
         #expect(ProblemDrafts.schema["properties"]?["problems"]?["items"]?["properties"]?["size"] != nil)
     }
 
@@ -256,6 +258,12 @@ struct StudyAITests {
             let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
             #expect(system.contains(MathWriting.rule))
         }
+        // 풀이를 쓰는 작업은 풀이의 언어 규칙도 받는다. 풀이는 원문이 영어여도 한국어로 쓰고 용어는 원어로 둔다.
+        for request in [requests[1], requests[3]] {
+            let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
+            #expect(system.contains(SolutionWriting.rule) && !system.joined().contains("solutions in English"))
+        }
+        #expect(SolutionWriting.rule.contains("in Korean") && SolutionWriting.rule.contains("never translate or transliterate a term"))
     }
 
     // 문제집 그림은 자른 그림을 이미지로 보내고, 지문의 다시 그린 그림 위에 답을 그리게 한다. 검사에 걸린 그림은 그 결과를 붙여
@@ -280,48 +288,45 @@ struct StudyAITests {
         #expect(images.count == 1 && ask.contains("<stem_figure>") && ask.contains("Write \"solution\""))
         let system = (first.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
         #expect(system.contains(NoteWritingGuide.figureRules) && system.contains(MathWriting.rule))
+        #expect(system.contains(SolutionWriting.rule))
         #expect(second.messages.map(\.role) == [.user, .assistant, .user])
         let fix = second.messages[2].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
         #expect(fix.contains("overlaps a line"))
     }
 
-    // 정리 노트의 정리는 이름과 진술, 풀이를 그대로 보내 영어로 옮기게 한다. 풀이가 없는 정리에는 풀이를 쓰지 말라고 한다.
-    @Test func aTheoremIsTranslatedWithItsNameAndProofAndNothingIsAdded() async throws {
+    // 정리 노트의 정리는 이름과 진술만 보내 영어로 옮기게 한다. 증명은 보내지 않는다. 풀이집에는 노트의 증명을 그대로 찍는다.
+    @Test func aTheoremIsTranslatedWithItsNameAndWithoutItsProof() async throws {
         let fake = FakeProvider(responses: [
-            FakeProvider.reply(
-                #"{"name":"Theorem 1 Hall's Theorem","text":"Some matching saturates $X$.","solution":"By induction on $|X|$."}"#),
-            FakeProvider.reply(#"{"name":"Corollary 1","text":"Every regular bipartite graph has a perfect matching.","solution":null}"#),
+            FakeProvider.reply(#"{"name":"Theorem 1 Hall's Theorem","text":"Some matching saturates $X$."}"#),
+            FakeProvider.reply(#"{"name":"Corollary 1","text":"Every regular bipartite graph has a perfect matching."}"#),
             // 이름이 없는 답은 읽지 못한 답이다. 이름 없이 옮긴 글은 문제집에 쓰지 않는다.
-            FakeProvider.reply(#"{"text":"Every regular bipartite graph has a perfect matching.","solution":null}"#),
+            FakeProvider.reply(#"{"text":"Every regular bipartite graph has a perfect matching."}"#),
         ])
         let client = ClaudeClient(provider: fake)
         let proved = ProblemEnglish.Job(
-            id: UUID(), set: UUID(), number: "Theorem 1 Hall의 정리 (교재 3.1.11)", text: "$X$를 포화하는 매칭이 있다.",
-            solution: "$|X|$에 대한 귀납법으로 보인다.", source: "a")
+            id: UUID(), set: UUID(), number: "Theorem 1 Hall의 정리 (교재 3.1.11)", text: "$X$를 포화하는 매칭이 있다.", source: "a")
         let bare = ProblemEnglish.Job(id: UUID(), set: UUID(), number: "Corollary 1", text: "정규 이분 그래프에는 완전 매칭이 있다.", source: "b")
         #expect(
             try await client.translateTheorem(proved)
-                == ProblemEnglishDraft(
-                    name: "Theorem 1 Hall's Theorem", text: "Some matching saturates $X$.", solution: "By induction on $|X|$."))
+                == ProblemEnglishDraft(name: "Theorem 1 Hall's Theorem", text: "Some matching saturates $X$."))
         let corollary = try await client.translateTheorem(bare)
-        #expect(corollary.solution == nil && corollary.name == "Corollary 1")
+        #expect(corollary.name == "Corollary 1")
         await #expect(throws: (any Error).self) { try await client.translateTheorem(bare) }
 
         let requests = await fake.requests
         // 읽지 못한 답은 한 번 더 묻는다.
         #expect(requests.count == 4)
-        let first = try #require(requests.first), second = requests[1]
+        let first = try #require(requests.first)
         #expect(first.model == TaskConfig.large && first.output_config?.effort == .low)
         #expect(first.output_config?.format?.schema == ProblemEnglishDraft.schema)
         let system = (first.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
-        #expect(system.contains(MathWriting.rule) && system.joined().contains("Never write a proof that was not given"))
+        #expect(system.contains(MathWriting.rule) && system.joined().contains("never add a hint or a proof"))
         // 이름은 블록의 종류와 번호, 인명을 그대로 두고 출처 표기와 링크를 빼라고 한다.
         #expect(system.joined().contains("never transliterated") && system.joined().contains("source notes"))
         #expect(system.joined().contains("link markup") && system.joined().contains("no Korean"))
         let ask = { (r: MessagesRequest) in r.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined() }
         #expect(ask(first).contains("<theorem name=\"Theorem 1 Hall의 정리 (교재 3.1.11)\">\n$X$를 포화하는 매칭이 있다.\n</theorem>"))
-        #expect(ask(first).contains("<proof>\n$|X|$에 대한 귀납법으로 보인다.\n</proof>"))
-        #expect(!ask(second).contains("<proof>") && ask(second).contains("set \"solution\" to null"))
+        #expect(!ask(first).contains("<proof>") && !ask(first).contains("solution"))
     }
 
     // 노트의 제목은 과목 이름과 함께 보내 영어 제목으로 옮기게 한다. 인명은 원어 그대로 두게 한다.
@@ -350,11 +355,16 @@ struct StudyAITests {
             {"item":9,"verdict":"correct","reason":null,"feedback":[],"page":1}]}
             """#
         let fake = FakeProvider(responses: [FakeProvider.reply(reply)])
-        let first = Problem(number: "1", text: "Prove Hall's theorem.", solution: "By induction on $|X|$.")
+        let first = Problem(
+            number: "Theorem 3 Hall", text: "Prove Hall's theorem.",
+            solution: NoteProofFigure.mark("assets/hall.svg") + "\n\n$|X|$에 대한 귀납법으로 보입니다.")
         let second = Problem(number: "2b", parent: "2", text: "Find a perfect matching.")
         let stem = ProblemGroup(number: "2", text: "Let $G$ be the graph below.")
         let grades = try await ClaudeClient(provider: fake).gradeCollection(
-            [CollectionProblem(set: "2024 Midterm", problem: first), CollectionProblem(set: "HW03", problem: second, stems: [stem])],
+            [
+                CollectionProblem(set: "Final 01 Matchings", problem: first, named: true),
+                CollectionProblem(set: "HW03", problem: second, stems: [stem]),
+            ],
             submitted: Data("%PDF".utf8), mock: true)
 
         #expect(grades.map(\.problem) == [second.id, first.id])
@@ -365,7 +375,11 @@ struct StudyAITests {
         let request = try #require(await fake.requests.first)
         #expect(request.messages[0].content.contains { if case .pdf = $0 { true } else { false } })
         let ask = request.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
-        #expect(ask.contains(#"label="HW03 – Problem 2b""#) && ask.contains("<stem>\nLet $G$"))
+        #expect(ask.contains(#"label="HW03 – Problem 2b">"#) && ask.contains("<stem>\nLet $G$"))
+        // 노트의 정리는 칸 머리에 이름만 찍히므로 이름표도 이름뿐이고, 절 제목에 찍힌 노트의 제목을 함께 준다.
+        #expect(ask.contains(#"label="Theorem 3 Hall" section="Final 01 Matchings">"#))
+        // 풀이의 그림 자리는 Claude에게 주지 않는다.
+        #expect(ask.contains("<solution>\n$|X|$에 대한 귀납법으로 보입니다.\n</solution>") && !ask.contains("notefigure"))
         let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
         #expect(system.contains("time: stopped") && system.contains(MathWriting.rule))
     }

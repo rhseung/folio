@@ -108,6 +108,6 @@ struct ProblemCollectionBuildTests {
         let f = ProblemCollectionFiles(store: try store, file: try file(), semester: nil, author: "Kim", problems: [picked.id])
         #expect(f.collection.problemCount == 1 && f.collection.author == "Kim")
         #expect(f.collection.course == "EC4207" && f.collection.label == nil && f.untitled.isEmpty)
-        #expect(f.collection.problemsTeX.contains("\\prob[half]{Exercise 1}{2}{}"))
+        #expect(f.collection.problemsTeX.contains("\\prob[half]{Exercise 1 \\,--\\, Problem 2}{}"))
     }
 }

@@ -34,8 +34,8 @@ extension ClaudeClient {
                 any label other than 1. 2. or a bullet explicitly as \\item[(a)] or \\item[(i)] and never [label=...] options; \
                 the escapes \\% \\& \\# \\_ \\$ \\{ \\}, ~, -- and ---; math inline in $...$ and displayed in $$...$$ or \
                 align, align* or gather. Never use tables, \\includegraphics or figure, \\section, spacing commands, footnotes, \
-                verbatim, custom macros or Markdown. "groups" text, options and "solution" are in English too and use the same \
-                LaTeX; each option is one line without lists. Never describe \
+                verbatim, custom macros or Markdown. "groups" text and options are in English too, and they and "solution" use \
+                the same LaTeX; each option is one line without lists. Never describe \
                 a figure in words (no "[Figure: ...]"): the app shows the figure itself, cut from the PDF, from the boxes you \
                 give. "page" is the 1-based PDF page the problem starts on. Boxes locate things on a PDF page: "page" is \
                 1-based and x, y, width, height are fractions of the page's width and height measured from its top-left \
@@ -52,13 +52,14 @@ extension ClaudeClient {
                 case analyses or big computations. Set "kind" to proof when the problem asks to prove, show, derive or justify \
                 a statement, and to solve when it asks to compute, find, construct or decide something; a true_false, choice \
                 or short problem is always solve. When a solution document is given, set "answer" for \
-                true_false (참 or 거짓), choice (the exact option text) and short problems, copy the worked solution into \
-                "solution", and set "solutionPage" to its 1-based page in the solution document. Otherwise leave them null. \
+                true_false (참 or 거짓), choice (the exact option text) and short problems, write the worked solution into \
+                "solution" by the solution rule below, and set "solutionPage" to its 1-based page in the solution document. Otherwise leave them null. \
                 Set "units" to the exact titles of the course units the problem tests, most specific first; never invent \
                 a unit title. Set "lecturePages" to the one to three lecture pages (from <lectures>, inside the unit's page \
                 range) where the concept the problem needs is taught, or [] when none fits. Skip cover pages, instructions \
                 that belong to no problem, and blank answer space. For a LaTeX source, region is null and figures are empty.
                 """, cache: true),
+            .text(SolutionWriting.rule, cache: true),
             .text(MathWriting.rule, cache: true),
         ]
         var content: [ContentBlock] = [

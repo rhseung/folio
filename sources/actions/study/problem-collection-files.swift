@@ -83,12 +83,17 @@ public struct ProblemCollectionFiles: Sendable {
                 named.figure = built
                 figures[built] = pdf
             }
+            for (n, path) in a.proof.keys.sorted().enumerated() {
+                let built = "art-\(id.uuidString)-proof-\(n + 1).pdf"  // strings: data, 빌드 폴더 안의 파일 이름
+                named.proof[path] = built
+                figures[built] = a.proof[path]
+            }
             if let pdf = a.solution {
                 let built = "art-\(id.uuidString)-solution.pdf"  // strings: data, 빌드 폴더 안의 파일 이름
                 named.solution = built
                 figures[built] = pdf
             }
-            if named.figure != nil || named.solution != nil { arts[id] = named }
+            if named.figure != nil || named.solution != nil || !named.proof.isEmpty { arts[id] = named }
         }
         self.figures = figures
         untranslated = ProblemEnglish.jobs(sets: chosen, picked: picked)
@@ -107,11 +112,38 @@ public struct ProblemCollectionFiles: Sendable {
     public struct Art: Sendable {
         public var figure: Data?
         public var solution: Data?
+        // 노트의 증명 안에 있던 그림이다(`NoteProofFigure`). 노트에 쓴 경로마다 있다.
+        public var proof: [String: Data]
 
-        public init(figure: Data? = nil, solution: Data? = nil) {
+        public init(figure: Data? = nil, solution: Data? = nil, proof: [String: Data] = [:]) {
             self.figure = figure
             self.solution = solution
+            self.proof = proof
         }
+
+        public var isEmpty: Bool { figure == nil && solution == nil && proof.isEmpty }
+    }
+
+    // 풀이에 그림 자리가 있는 정리마다, 그 자리에 넣을 그림의 SVG다. 자리의 경로는 노트가 있는 폴더를 기준으로 적혀 있다. SVG만
+    // 읽는다. 그림 스타일의 SVG를 PDF로 그리는 길이 이미 있고(`ProblemArt.printPage`), 실제 노트의 증명 그림은 모두 SVG다. PDF로
+    // 그리는 일은 WebKit이 하므로 부르는 쪽이 그려 `Art.proof`로 넘긴다. 읽지 못한 그림은 빠지고 그 자리는 그림 없이 찍힌다.
+    // `problems`와 `sets`가 비어 있으면 가리지 않는다.
+    public static func proofFigures(
+        store: CourseStore, file: CourseFile, problems: [UUID] = [], sets: [UUID] = []
+    ) -> [UUID: [String: String]] {
+        let picked = Set(problems)
+        var found: [UUID: [String: String]] = [:]
+        for set in file.problemSets where set.holdsEnglish && (sets.isEmpty || sets.contains(set.id)) {
+            guard let note = file.notes.first(where: { $0.id == set.noteId }) else { continue }
+            let folder = (note.path as NSString).deletingLastPathComponent
+            for p in set.problems where picked.isEmpty || picked.contains(p.id) {
+                for path in NoteProofFigure.paths(in: p.solution) where path.lowercased().hasSuffix(".svg") {  // strings: data, 파일 확장자
+                    let file = ((folder as NSString).appendingPathComponent(path) as NSString).standardizingPath
+                    if let svg = try? store.readText(file) { found[p.id, default: [:]][path] = svg }
+                }
+            }
+        }
+        return found
     }
 
     // Study에 두는 이름이다. 노트의 문제집은 "EC4207-기말 02 Hall의 정리-Proofs"처럼 노트와 종류를 쓴다. 파일 이름은 PDF에 찍는
@@ -136,7 +168,7 @@ public struct ProblemCollectionFiles: Sendable {
     public var problemsTeX: URL { folder.appending(path: (buildName ?? problemsName) + ".tex") }
     public var solutionsTeX: URL { folder.appending(path: (buildName.map { $0 + "-Solutions" } ?? solutionsName) + ".tex") }
 
-    // 영어 글이 없는 정리는 노트의 한국어 글로 찍힌다. 문제집의 문제와 풀이는 영어로 쓰므로(#577) 그런 정리가 든 문제집은 만들지
+    // 영어 글이 없는 정리는 노트의 한국어 글로 찍힌다. 문제집의 문제는 영어로 찍으므로(#577) 그런 정리가 든 문제집은 만들지
     // 않고, 어느 정리인지 알린다. 정리가 든 노트의 제목도 절 제목과 칸 머리에 찍히므로 영어 제목이 없으면 같은 이유로 만들지
     // 않는다.
     func refuseUntranslated() throws {

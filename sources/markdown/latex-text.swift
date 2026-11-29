@@ -199,6 +199,11 @@ public enum LaTeXText {
                 let mark = label ?? (list.numbered ? "\(list.count)." : "\u{2022}")
                 let indent = String(repeating: "\u{2003}", count: lists.count - 1)
                 return "\n\(indent)\(mark) "
+            // 풀이의 그림 자리다(`NoteProofFigure`, FolioDomain). 문제집을 만들 때만 그림으로 바뀌고 화면에는 그리지 않는다.
+            case "notefigure":
+                i = j
+                if i < text.count, text[i] == "{", let close = text[i...].firstIndex(of: "}") { i = close + 1 }
+                return ""
             default:
                 // 모르는 명령은 인자의 괄호까지 원문으로 둔다. 괄호를 묶음으로 읽어 벗기면 원문과 달라 보인다.
                 i = j
