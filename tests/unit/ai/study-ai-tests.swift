@@ -93,9 +93,9 @@ struct StudyAITests {
         #expect(documents.count == 1)
     }
 
-    // 문제집 PDF의 칸 크기는 Claude가 풀이 분량으로 정한다. 모르는 값과 빠진 값은 정하지 않은 것으로 읽는다. 문제와 풀이는 문제지의
-    // 언어와 상관없이 영어로 받는다.
-    @Test func extractionReadsTheSizeAndAsksForEnglish() async throws {
+    // 문제집 PDF의 칸 크기는 Claude가 풀이 분량으로 정한다. 모르는 값과 빠진 값은 정하지 않은 것으로 읽는다. 문제는 문제지의
+    // 언어와 상관없이 영어로 받고, 풀이는 해설의 언어와 상관없이 한국어로 받는다.
+    @Test func extractionReadsTheSizeAndAsksForEnglishStatementsAndKoreanSolutions() async throws {
         let reply =
             #"{"problems":[{"number":"1","text":"Prove it.","format":"written","options":[],"units":[],"size":"half"},{"number":"2","text":"x","format":"short","options":[],"units":[],"size":"huge"},{"number":"3","text":"y","format":"short","options":[],"units":[]}]}"#
         let fake = FakeProvider(responses: [FakeProvider.reply(reply)])
@@ -106,6 +106,8 @@ struct StudyAITests {
         let request = try #require(await fake.requests.first)
         let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
         #expect(system.contains("full statement in English") && system.contains("Pick \"size\""))
+        #expect(system.contains(SolutionWriting.rule) && system.contains("by the solution rule below"))
+        #expect(!system.contains("\"solution\" are in English"))
         #expect(ProblemDrafts.schema["properties"]?["problems"]?["items"]?["properties"]?["size"] != nil)
     }
 
@@ -256,6 +258,12 @@ struct StudyAITests {
             let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
             #expect(system.contains(MathWriting.rule))
         }
+        // 풀이를 쓰는 작업은 풀이의 언어 규칙도 받는다. 풀이는 원문이 영어여도 한국어로 쓰고 용어는 원어로 둔다.
+        for request in [requests[1], requests[3]] {
+            let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
+            #expect(system.contains(SolutionWriting.rule) && !system.joined().contains("solutions in English"))
+        }
+        #expect(SolutionWriting.rule.contains("in Korean") && SolutionWriting.rule.contains("never translate or transliterate a term"))
     }
 
     // 문제집 그림은 자른 그림을 이미지로 보내고, 지문의 다시 그린 그림 위에 답을 그리게 한다. 검사에 걸린 그림은 그 결과를 붙여
@@ -280,6 +288,7 @@ struct StudyAITests {
         #expect(images.count == 1 && ask.contains("<stem_figure>") && ask.contains("Write \"solution\""))
         let system = (first.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
         #expect(system.contains(NoteWritingGuide.figureRules) && system.contains(MathWriting.rule))
+        #expect(system.contains(SolutionWriting.rule))
         #expect(second.messages.map(\.role) == [.user, .assistant, .user])
         let fix = second.messages[2].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
         #expect(fix.contains("overlaps a line"))

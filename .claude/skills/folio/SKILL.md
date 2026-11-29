@@ -59,7 +59,8 @@ folio problem solve "EC4207/Exercise 1" 3a wrong --reason concept --dry-run
 # 자료에서 뽑은 문제는 묶음으로 바로 만들지 않고 `folio problem-set propose <과목>/<자료> --file <문제 JSON>`으로 제안해
 # 둔다. 사용자가 앱의 문제 페이지에서 검토하고 받는다. 그림은 문제의 figures에 쪽과 칸(왼쪽 위 기준 0–1 비율)으로 적고,
 # 소문제들이 함께 딸린 지문과 그 그림은 --groups <지문 JSON>으로 준다. 글은 LaTeX 본문 원문(\textbf, enumerate, $…$)이고 그림을
-# 글로 풀어 쓰지 않는다
+# 글로 풀어 쓰지 않는다. 문제의 글과 보기, 답은 영어로 쓴다. 풀이(solution)는 해설이 영어여도 한국어(합니다체)로 짧게 쓰고,
+# 용어와 정리 이름, 인명은 원어 그대로 둔다(sender, timeout, vertex cover, Hall). 사용자가 풀이를 읽고 이해하는 글이기 때문이다
 # 정리 노트의 문제집은 노트와 종류(proof, solve)마다 하나다. `folio booklet show <과목>/<노트> <종류>`로 넣을 문제를 보고
 # `folio booklet make`로 문제집과 풀이집 PDF를 만든다. 증명 문제집의 맨 앞은 노트의 정리류 블록이고 그 뒤의 증명 블록이 풀이다(사이의 그림과 설명은 건너뛴다).
 # 사용자가 손으로 푼 PDF를 채점하면 문제마다 `folio problem solve <과목>/<묶음> <번호> <판정> --mode handwriting --booklet <노트>`로
