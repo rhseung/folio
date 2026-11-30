@@ -126,7 +126,7 @@ final class SnapshotDriver {
             // 바깥 스크립트가 유리까지 찍게 한다.
             let long = "Hall의 정리 증명에서 꽉 찬 부분집합이 있을 때와 없을 때를 왜 나누는지, 그리고 귀납 가정을 어느 쪽에 쓰는지 순서대로 설명해 줘. 예시 그래프도 하나 들어 주면 좋겠어."
             let shows: [(String, ScreenRequest.ClaudeShow)] = [
-                ("draft", .draft(long)), ("editing", .editing), ("context", .context), ("renaming", .renaming),
+                ("draft", .draft(long)), ("editing", .editing), ("context", .context), ("changes", .changes), ("renaming", .renaming),
                 ("selection", .selection("A set of pairwise non-adjacent edges.")), ("compact", .compact),
             ]
             for (name, show) in shows {
