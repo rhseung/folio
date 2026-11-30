@@ -881,28 +881,6 @@
         }
       }
     },
-    "claude.answer.card": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카드로 만들기"
-          }
-        }
-      }
-    },
-    "claude.answer.card-off": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카드는 단원에 속합니다. 단원을 먼저 만드세요"
-          }
-        }
-      }
-    },
     "claude.answer.copy": {
       "extractionState": "manual",
       "localizations": {
@@ -910,28 +888,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "복사"
-          }
-        }
-      }
-    },
-    "claude.answer.insert": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노트에 넣기"
-          }
-        }
-      }
-    },
-    "claude.answer.new-note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 노트로"
           }
         }
       }
@@ -1222,6 +1178,17 @@
         }
       }
     },
+    "claude.recent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 대화"
+          }
+        }
+      }
+    },
     "claude.resend": {
       "extractionState": "manual",
       "localizations": {
@@ -1277,17 +1244,6 @@
         }
       }
     },
-    "claude.status.card-made": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카드를 만들었습니다"
-          }
-        }
-      }
-    },
     "claude.status.copied": {
       "extractionState": "manual",
       "localizations": {
@@ -1295,39 +1251,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "복사했습니다"
-          }
-        }
-      }
-    },
-    "claude.status.free-note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "자유 노트를 새로 만들어 넣었습니다"
-          }
-        }
-      }
-    },
-    "claude.status.inserted": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "열린 노트 끝에 넣었습니다. 저장하면 파일에 반영됩니다."
-          }
-        }
-      }
-    },
-    "claude.status.new-note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 노트로 만들었습니다"
           }
         }
       }

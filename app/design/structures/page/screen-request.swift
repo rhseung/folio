@@ -10,6 +10,8 @@ enum ScreenRequest: Hashable, Sendable {
     case quickAddPopover
     case search(String)
     case claude
+    // 패널은 처음 열면 새 대화다. 대화가 떠 있는 패널을 그리려면 가장 최근 대화를 열라고 따로 요청한다.
+    case latestChat
     case strip(StripStep)
     case splitEdit(SplitEdit)
     case askPage

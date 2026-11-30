@@ -12,6 +12,7 @@ final class SnapshotDriver {
     static let directory = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_DIR"].map { URL(filePath: $0) }
     static let webStep = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_WEB"]
     static let holdSteps = Set((ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_HOLD"] ?? "").split(separator: ",").map(String.init))
+    static let holdSeconds = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_HOLD_SECONDS"].flatMap(Double.init) ?? 6
     static let recording = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_RECORDING"] != nil
     static let recordingPaused = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_RECORDING"] == "paused"
     static let recordingLevel = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_RECORDING"].flatMap(Float.init) ?? 0.6
@@ -42,7 +43,7 @@ final class SnapshotDriver {
         guard directory != nil else { return [] }
         var standing: Set<ScreenRequest> = []
         if ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_COLUMN"] == "open" { standing.insert(.column) }
-        if claude { standing.insert(.claude) }
+        if claude { standing.formUnion([.claude, .latestChat]) }
         if outline == "popover" { standing.insert(.outlinePopover) }
         return standing
     }()
@@ -65,7 +66,7 @@ final class SnapshotDriver {
             capture(to: directory.appending(path: "\(name).png"), popovers: name == "course-notes" && Self.outline != nil)
             if name == "today" || name == "course-materials" { captureScrolled(to: directory.appending(path: "\(name)-full.png")) }
             if name == Self.webStep { await captureWebViews(to: directory, name: name) }
-            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(6)) }
+            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(Self.holdSeconds)) }
             if sheet != nil {
                 present(nil)
                 try? await Task.sleep(for: .seconds(1))
@@ -120,6 +121,7 @@ final class SnapshotDriver {
             try? await Task.sleep(for: .seconds(2))
             capture(to: directory.appending(path: "link-claude-before.png"))
             await captureWebViews(to: directory, name: "link-claude-before")
+            if Self.holdSteps.contains("link-claude-before") { try? await Task.sleep(for: .seconds(Self.holdSeconds)) }
             await clickAppLink()
             try? await Task.sleep(for: .seconds(1.5))
             capture(to: directory.appending(path: "link-claude.png"))
@@ -186,7 +188,7 @@ final class SnapshotDriver {
                 }
                 ask()
             }
-            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(6)) }
+            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(Self.holdSeconds)) }
             open(.course(course, page: .materials))
             try? await Task.sleep(for: .seconds(0.5))
         }
@@ -321,7 +323,7 @@ final class SnapshotDriver {
             ask(.viewMode(.write), .assets(expanded: expanded))
             try? await Task.sleep(for: .seconds(6))
             capture(to: directory.appending(path: "\(name).png"))
-            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(6)) }
+            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(Self.holdSeconds)) }
         }
         ask()
         NSApp.terminate(nil)

@@ -22,6 +22,8 @@
 | `FOLIO_SNAPSHOT_PANES` | 칸. `2`, `3`은 앞의 두 탭에 렉처와 공부 칸을 더하고, `courses`는 첫 탭에 두 과목을 나란히 둔다 |
 | `FOLIO_SNAPSHOT_COLUMN=open` | 접힌 목록 열을 연 모습 |
 | `FOLIO_SNAPSHOT_HOLD` | 적은 단계(쉼표로 여러 개)에서 몇 초 머물러, 그 사이 실제 창(유리 포함)을 `screencapture -l`로 찍게 한다. `screen`을 주면 단계마다 `<단계>.ready`를 써서 바깥 스크립트가 유리와 팝오버까지 찍게 한다 |
+| `FOLIO_SNAPSHOT_HOLD_SECONDS` | 머무는 시간(기본 6초). 창을 가렸다 돌아오는 것처럼 그 사이에 할 일이 길 때 늘린다 |
+| `FOLIO_SNAPSHOT_CLAUDE=1` | Claude 패널. 모든 단계에서 패널을 열고 가장 최근 대화를 보인다(대화 파일은 가짜 폴더의 `.folio/chats`에 넣어 둔다). 끝에 과목 화면을 `link-claude-before`로 남기고(여기서도 머물 수 있다), 대화의 첫 앱 링크를 눌러 간 곳을 `link-claude`로 남긴다 |
 | `FOLIO_SNAPSHOT_QUICK_ADD=1` | 빠른 추가 칸의 여러 줄(긴 줄, 과목을 찾지 못한 줄, 오늘 화면과 과목 화면의 툴바 팝오버, 칩과 달력, 반복의 직접 설정)만 `quick-add-*.png`로 남긴다 |
 | `FOLIO_SNAPSHOT_NOTE_LINK=<노트 ID>` | 노트 링크의 클릭. 그 노트를 `link-note-before`로, 미리보기의 첫 앱 링크를 눌러 간 곳을 `link-note`로 남긴다 |
 | `FOLIO_SNAPSHOT_OUTLINE=popover` | 목차 칸을 둘 자리가 없는 폭(`FOLIO_SNAPSHOT_WIDTH=1120`)에서 `course-notes`가 목차 팝오버를 연 모습 |

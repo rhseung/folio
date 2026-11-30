@@ -14,7 +14,6 @@ struct PaneRow: View {
     @GestureState private var dragging = false
     @State private var claude = false
     @State private var claudeAsk: ContextItem?
-    @State private var inserts = PaneInserts()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.screenRequests) private var requests
 
@@ -54,8 +53,7 @@ struct PaneRow: View {
         .onChange(of: dragging) { _, now in if !now { dropped() } }
         .overlay(alignment: .bottomTrailing) {
             WindowClaude(
-                workspace: workspace, panes: panes, folded: folded, shown: $claude, incoming: $claudeAsk, inserts: inserts,
-                openLink: openLink)
+                workspace: workspace, panes: panes, folded: folded, shown: $claude, incoming: $claudeAsk, openLink: openLink)
         }
         .onChange(of: requests.contains(.claude), initial: true) { old, new in if old || new { claude = new } }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
@@ -78,7 +76,6 @@ struct PaneRow: View {
                 .environment(\.tabPlaying) { [play] pause in play(id, pause) }
                 .environment(\.paneFocused, i == panes.focus)
                 .environment(\.columnPrefs, panes.columns[i])
-                .environment(\.paneInsert, inserts[id])
                 .environment(\.paneNotes, PaneNotes(panes: panes, pane: id))
                 .environment(\.askClaude, askClaude)
                 .modifier(PaneScreenWidth(panes: panes, index: i, kept: kept, sizes: sizes))

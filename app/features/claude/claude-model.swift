@@ -37,8 +37,14 @@ final class ClaudeModel {
     var openNote: UUID?
     private var answer: Task<Void, Never>?
     private let client: ((LoadedCourse) -> ClaudeClient)?
-    var cardDraft: CardDraft?
     var confirming: PendingProposal?
+    // 쓰던 글은 대화마다 따로 둔다. 새 대화의 글은 `nil` 아래에 있다.
+    private var drafts: [UUID?: String] = [:]
+
+    var draft: String {
+        get { drafts[chatID, default: ""] }
+        set { drafts[chatID] = newValue }
+    }
 
     struct PendingProposal: Identifiable {
         var message: UUID
@@ -112,10 +118,17 @@ final class ClaudeModel {
 
     // MARK: Loading
 
+    // 패널을 열 때마다 불린다. 고른 대화는 그대로 두므로 처음 열면 새 대화이고, 닫았다 열면 하던 대화다.
     func load(_ course: LoadedCourse) {
-        chats = (try? course.store.chats()) ?? []
-        chatID = chats.first?.model.id
         notes = Self.notes(course)
+        // 답을 기다리는 질문은 메모리에만 있다. 그동안 디스크에서 다시 읽으면 그 질문이 대화에서 빠진다.
+        guard !sending else { return }
+        chats = (try? course.store.chats()) ?? []
+        if !chats.contains(where: { $0.model.id == chatID }) { chatID = nil }
+    }
+
+    var recentChats: [SelectOption<UUID>] {
+        chats.prefix(3).map { SelectOption(id: $0.model.id, label: $0.model.title) }
     }
 
     func loadOpenNote(_ id: UUID?, alsoOpen: [UUID] = [], course: LoadedCourse) {
@@ -176,6 +189,8 @@ final class ClaudeModel {
 
     func send(_ question: String, course: LoadedCourse) {
         guard hasKey, !sending else { return }
+        // "다시 보내기"는 입력 칸의 글이 아니라 실패한 질문을 보낸다. 그사이 새로 쓴 글은 지우지 않는다.
+        if draft.trimmingCharacters(in: .whitespacesAndNewlines) == question { draft = "" }
         // 노트는 열 때 읽었고 그 뒤에 고쳤을 가능성이 크므로 디스크에서 다시 읽는다.
         loadOpenNote(openNote, course: course)
         let context = built(course)
@@ -233,6 +248,11 @@ final class ClaudeModel {
             } else {
                 replace(doc)
             }
+            // 실패한 질문은 그 대화의 입력 칸으로 되돌려 고쳐 보낼 수 있게 한다. 그사이 쓴 글이 있으면 덮지 않는다.
+            if failed == question {
+                let key: UUID? = doc.model.messages.isEmpty ? nil : doc.model.id
+                if drafts[key, default: ""].isEmpty { drafts[key] = question }
+            }
             answering = nil
             sending = false
             answer = nil
@@ -246,9 +266,7 @@ final class ClaudeModel {
         chats.insert(doc, at: 0)
     }
 
-    func handle(
-        _ url: URL, course: LoadedCourse, openNote: UUID?, openUnit: UUID? = nil, insertIntoNote: (String) -> Void, showNote: (UUID) -> Void
-    ) {
+    func handle(_ url: URL, course: LoadedCourse) {
         let parts = url.pathComponents
         guard parts.count >= 3, let id = UUID(uuidString: parts[2]),
             let message = chat?.messages.first(where: { $0.id == id })
@@ -268,31 +286,6 @@ final class ClaudeModel {
             UIPasteboard.general.string = message.text
             #endif
             status = String(localized: .claudeStatusCopied)
-        case "newnote":
-            if let note = createNote(
-                title: Self.noteTitle(message.text) ?? chat?.title ?? Self.answerTitle, body: message.text, course: course)
-            {
-                notes = Self.notes(course)
-                showNote(note)
-                status = String(localized: .claudeStatusNewNote)
-            }
-        case "insert":
-            if openNote != nil {
-                insertIntoNote(message.text)
-                status = String(localized: .claudeStatusInserted)
-            } else if let note = createNote(title: chat?.title ?? Self.answerTitle, body: message.text, course: course) {
-                notes = Self.notes(course)
-                showNote(note)
-                status = String(localized: .claudeStatusFreeNote)
-            }
-        case "card":
-            guard let unit = course.file.unitForNewCard(viewing: openUnit, note: openNote), let messages = chat?.messages,
-                let i = messages.firstIndex(where: { $0.id == id })
-            else { break }
-            var draft = CardDraft(unitId: unit)
-            draft.front = messages[..<i].last { $0.role == .user }?.text ?? ""
-            draft.back = message.text
-            cardDraft = draft
         default:
             break
         }
@@ -301,9 +294,9 @@ final class ClaudeModel {
 
     // MARK: Proposals
 
-    func page(_ chat: Chat, cards: Bool) -> String {
+    func page(_ chat: Chat) -> String {
         Self.html(
-            chat, partial: sending && answering == chatID ? partial : nil, cards: cards, superseded: superseded(chat),
+            chat, partial: sending && answering == chatID ? partial : nil, superseded: superseded(chat),
             callouts: CalloutTable(workspace.settings), describe: describe)
     }
 
@@ -485,10 +478,6 @@ final class ClaudeModel {
         replace(doc)
     }
 
-    func createNote(title: String, body: String, course: LoadedCourse) -> UUID? {
-        workspace.run(NoteAdd(course: course.id, title: title, body: body, typed: true))?.made
-    }
-
     // MARK: Helpers
 
     static func toolLabel(_ name: String, input: String = "") -> String {
@@ -508,18 +497,12 @@ final class ClaudeModel {
         return String(localized: .claudeToolReading(tool.replacing("_", with: " ")))
     }
 
-    static let answerTitle = "Claude 답변"  // strings: data, written into the note file as its title
-
-    static func noteTitle(_ markdown: String) -> String? {
-        markdown.split(separator: "\n").first { $0.hasPrefix("# ") }.map { $0.dropFirst(2).trimmingCharacters(in: .whitespaces) }
-    }
-
     static func html(
-        _ chat: Chat, partial: String? = nil, cards: Bool = true, superseded: Set<ProposalRef> = [],
+        _ chat: Chat, partial: String? = nil, superseded: Set<ProposalRef> = [],
         callouts: CalloutTable = .standard, describe: (ActionProposal) -> ProposalLine = { ProposalLine(text: $0.command) }
     ) -> String {
         let writing = partial.map { #"<div class="msg assistant">\#(HTMLRenderer.render(answer: $0, callouts: callouts))</div>"# }
-        let card = String(localized: .claudeAnswerCard)
+        let copy = escape(String(localized: .claudeAnswerCopy))
         let messages =
             (writing.map { [$0] } ?? [])
             + chat.messages.reversed().map { m in
@@ -528,10 +511,6 @@ final class ClaudeModel {
                 case .user:
                     return #"<div class="msg user">\#(body)</div>"#
                 case .assistant:
-                    let cardLink =
-                        cards
-                        ? #"<a href="folio://action/card/\#(m.id)">\#(card)</a>"#
-                        : #"<span class="off" title="\#(String(localized: .claudeAnswerCardOff))">\#(card)</span>"#
                     // 반환 타입을 적어 둔다. 추론에 맡기면 리터럴이 GRDB의 `SQL`이 되고(FolioIndex를 거쳐 그 확장이
                     // 들어온다), 그 `joined()`가 대화에 `SQL(elements: ...)`를 찍는다.
                     let offered = Self.offered(m, superseded: superseded, describe: describe).count
@@ -561,38 +540,67 @@ final class ClaudeModel {
                         : #"<div class="apply-all"><a href="folio://action/applyall/\#(m.id)">\#(String(localized: .claudeProposalApplyAll(offered)))</a></div>"#
                     return #"""
                         <div class="msg assistant">\#(body)\#(proposals)\#(applyAll)<div class="actions">\#
-                        <a href="folio://action/copy/\#(m.id)">\#(String(localized: .claudeAnswerCopy))</a>\#
-                        <a href="folio://action/insert/\#(m.id)">\#(String(localized: .claudeAnswerInsert))</a>\#
-                        <a href="folio://action/newnote/\#(m.id)">\#(String(localized: .claudeAnswerNewNote))</a>\#
-                        \#(cardLink)</div></div>
+                        <a href="folio://action/copy/\#(m.id)" title="\#(copy)" aria-label="\#(copy)">\#(copyIcon)</a></div></div>
                         """#
                 }
             }
         return "<style>\(css)</style><div class=\"chat edge-fade\">\(messages.joined())</div>"
     }
 
-    static let css = """
-        :root { font-size: 14px; } html, body.note { height: 100%; margin: 0; padding: 0; max-width: none; overflow: hidden; --body: 14px; }
-        .chat { box-sizing: border-box; height: 100vh; overflow-y: auto; display: flex; flex-direction: column-reverse; gap: 14px; padding: 14px 16px; }
-        .msg > :first-child { margin-top: 0; } .msg > :last-child { margin-bottom: 0; } .msg h1 { font-size: 19px; } .msg h2 { font-size: 16px; margin-top: 18px; }
-        .user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--fill); }
-        .actions { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; } .actions .off { color: var(--text-3); cursor: default; }
-        .proposal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: 13px; }
-        .proposal .row { display: flex; align-items: baseline; gap: 12px; }
-        .proposal .row > span:first-child { flex: 1; } .proposal .off, .proposal .done { color: var(--text-3); cursor: default; }
-        .proposal .why { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
-        .change { margin-top: 8px; } .change summary { font-size: 12px; color: var(--text-2); cursor: default; }
-        .diff { margin-top: 8px; padding: 4px 0; border-radius: 8px; background: var(--code-fill); overflow-x: auto;
-          font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-        .diff .l { white-space: pre-wrap; padding: 0 8px 0 24px; text-indent: -16px; min-height: 18px; }
-        .diff .add { background: color-mix(in srgb, var(--c-example) 16%, transparent); }
-        .diff .del { background: color-mix(in srgb, var(--c-danger) 14%, transparent); }
-        .diff .skip, .diff .label { color: var(--text-3); font-family: -apple-system, sans-serif; }
-        .diff .gap { height: 8px; }
-        .apply-all { margin-top: 8px; font-size: 13px; text-align: right; }
-        .figure { margin-top: 8px; padding: 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-soft); }
-        .figure img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
-        """
+    // 복사 단추의 그림이다. 웹 페이지 안이라 SF Symbol을 쓸 수 없다.
+    static let copyIcon =
+        #"<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">"#
+        + #"<rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/>"#
+        + #"<path d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5"/></svg>"#
+
+    // 대화는 유리 패널 위에 놓인다. 웹 페이지는 `\.onGlass`를 받지 못하므로, 노트 CSS의 불투명한 채움(`--fill`,
+    // `--code-fill`)을 여기서 글자색 wash로 바꿔 네이티브 구성 요소와 같은 규칙을 따르게 한다. 내 말풍선은 과목색으로 채우고
+    // 그 안의 변수를 흰 글자 기준으로 다시 정한다. 변수는 선언한 요소에서 계산되어 내려가기 때문이다.
+    static let css: String = {
+        func mix(_ color: String, _ opacity: Double) -> String {
+            "color-mix(in srgb, var(--\(color)) \(Int((opacity * 100).rounded()))%, transparent)"
+        }
+        let wash = mix("text", Theme.Opacity.wash), tint = mix("accent", Theme.Opacity.tint), onFill = mix("on-fill", Theme.Opacity.onTint)
+        return """
+            :root { font-size: 14px; } html, body.note { height: 100%; margin: 0; padding: 0; max-width: none; overflow: hidden; --body: 14px; }
+            .chat { --wash: \(wash); --fill: var(--wash); --code-fill: var(--wash);
+              box-sizing: border-box; height: 100vh; overflow-y: auto; display: flex; flex-direction: column-reverse; gap: 14px; padding: 14px 16px; }
+            .msg > :first-child { margin-top: 0; } .msg > :last-child { margin-bottom: 0; } .msg h1 { font-size: 19px; } .msg h2 { font-size: 16px; margin-top: 18px; }
+            .user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--accent-fill); color: var(--on-fill);
+              --text: var(--on-fill); --wash: \(onFill); --fill: var(--wash); --code-fill: var(--wash); }
+            .user a, .user a.wikilink.missing { color: inherit; background-image: none; text-decoration: underline; }
+            .actions { display: flex; margin-top: 8px; }
+            .actions a { display: inline-flex; padding: 6px; margin: -6px 0 -6px -6px; border-radius: 8px; color: var(--text-3); background-image: none; }
+            .actions a:hover { color: var(--text); background: var(--wash); background-image: none; border-radius: 8px; }
+            .actions svg { display: block; width: 16px; height: 16px; }
+            .proposal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 13px; }
+            .proposal .row { display: flex; align-items: baseline; gap: 12px; }
+            .proposal .row > span:first-child { flex: 1; }
+            .proposal .off, .proposal .done { color: var(--text-3); cursor: default; font-size: 12px; white-space: nowrap; }
+            .proposal .row > a, .apply-all a { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+              white-space: nowrap; background-image: none; }
+            .proposal .row > a { background-color: \(tint); color: var(--accent-ink); }
+            .apply-all a { background-color: var(--accent-fill); color: var(--on-fill); }
+            .proposal .row > a:hover, .apply-all a:hover { background-image: none; border-radius: 999px; filter: brightness(0.94); }
+            .proposal .why { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
+            .change { margin-top: 8px; } .change summary { font-size: 12px; color: var(--text-2); cursor: default; }
+            .diff { margin-top: 8px; padding: 4px 0; border-radius: 8px; background: var(--wash); overflow-x: auto;
+              font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+            .diff .l { white-space: pre-wrap; padding: 0 8px 0 24px; text-indent: -16px; min-height: 18px; }
+            .diff .add { background: color-mix(in srgb, var(--c-example) 16%, transparent); }
+            .diff .del { background: color-mix(in srgb, var(--c-danger) 14%, transparent); }
+            .diff .skip, .diff .label { color: var(--text-3); font-family: -apple-system, sans-serif; }
+            .diff .gap { height: 8px; }
+            .apply-all { margin-top: 12px; text-align: right; }
+            .figure { margin-top: 8px; padding: 8px; border-radius: 8px; background: color-mix(in srgb, var(--card) 72%, transparent);
+              box-shadow: inset 0 0 0 1px var(--line-soft); }
+            .figure img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
+            @media (pointer: coarse) {
+              .actions a { padding: 14px; margin: -14px 0 -14px -14px; }
+              .proposal .row > a, .apply-all a { padding: 14px 16px; }
+            }
+            """
+    }()
 
     static func changeHTML(_ change: ProposalLine.Change) -> String {
         func row(_ kind: String, _ sign: String, _ text: String) -> String { #"<div class="l \#(kind)">\#(sign) \#(escape(text))</div>"# }

@@ -14,4 +14,5 @@ struct Swatch {
     static let text = Swatch(light: 0x1F1E1C, dark: 0xEEEDEA)
     static let textSecondary = Swatch(light: 0x56524C, dark: 0xBAB6AF)
     static let textTertiary = Swatch(light: 0x7A766F, dark: 0x8F8A83)
+    static let onFill = Swatch(light: 0xFFFFFF, dark: 0xFFFFFF)
 }

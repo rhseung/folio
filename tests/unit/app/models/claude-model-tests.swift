@@ -43,6 +43,28 @@ struct ClaudeModelTests {
         #expect(model.addOptions(course).first?.section == "노트")
     }
 
+    @Test func reopeningThePanelKeepsTheChatAndEachChatsDraft() throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace)
+        let course = try #require(workspace.course(graphTheory))
+        var chat = Chat(device: workspace.device, at: .now, title: "매칭")
+        chat.messages = [ChatMessage(role: .user, text: "질문", at: .now), ChatMessage(role: .assistant, text: "답", at: .now)]
+        try course.store.save(StoredDocument(new: chat))
+
+        model.load(course)
+        #expect(model.chats.count == 1 && model.chatID == nil)
+        #expect(model.recentChats.map(\.label) == ["매칭"])
+
+        model.draft = "새 대화에 쓰던 글"
+        model.select(chat.id)
+        #expect(model.draft.isEmpty)
+        model.draft = "이어서 쓰던 글"
+        model.load(course)
+        #expect(model.chatID == chat.id && model.draft == "이어서 쓰던 글")
+        model.select(nil)
+        #expect(model.draft == "새 대화에 쓰던 글")
+    }
+
     @Test func theOpenNoteIsReadWhenSentAndAStoppedQuestionCanBeSentAgain() async throws {
         let workspace = try fixtureWorkspace()
         let provider = StoppableProvider()
@@ -65,12 +87,13 @@ struct ClaudeModelTests {
         model.stop()
         try await until { !model.sending }
         #expect(model.failed == "질문" && model.status == "멈췄습니다" && !model.statusIsError)
+        #expect(model.draft == "질문")
         #expect(model.chats.isEmpty && model.chatID == nil)
         #expect(try course.store.chats().isEmpty)
 
         model.send(try #require(model.failed), course: course)
         try await until { !model.sending }
-        #expect(model.failed == nil && model.status == nil)
+        #expect(model.failed == nil && model.status == nil && model.draft.isEmpty)
         #expect(model.chat?.messages.map(\.text) == ["질문", "답"])
         #expect(try course.store.chats().first?.model.messages.count == 2)
     }
@@ -96,11 +119,6 @@ struct ClaudeModelTests {
         }
     }
 
-    @Test func anAnswerIsNamedByItsFirstHeading() {
-        #expect(ClaudeModel.noteTitle("intro\n# 매칭 정리 \n## 더") == "매칭 정리")
-        #expect(ClaudeModel.noteTitle("## 둘째 수준만") == nil)
-    }
-
     @Test func errorsReadAsSentences() {
         #expect(ClaudeFailure.message(for: ClaudeError.http(status: 401, body: "")) == "인증에 실패했습니다. API 키나 Claude Code 로그인을 확인하세요.")
         #expect(ClaudeFailure.message(for: ClaudeError.http(status: 500, body: "")) == "요청이 실패했습니다 (HTTP 500).")
@@ -111,11 +129,13 @@ struct ClaudeModelTests {
             ClaudeFailure.message(for: ClaudeError.signedOut) == "Claude Code 로그인이 만료되었습니다. 터미널에서 claude auth login을 실행해 다시 로그인하세요.")
     }
 
-    @Test func withoutUnitsTheCardLinkIsOff() {
+    @Test func anAnswerOffersCopyAndNothingElse() {
         var chat = Chat(device: UUID(), at: .now)
-        chat.messages = [ChatMessage(role: .user, text: "질문", at: .now), ChatMessage(role: .assistant, text: "답", at: .now)]
-        #expect(ClaudeModel.html(chat, cards: false).contains(#"<span class="off""#))
-        #expect(ClaudeModel.html(chat, cards: true).contains("folio://action/card/"))
+        let answer = ChatMessage(role: .assistant, text: "답", at: .now)
+        chat.messages = [ChatMessage(role: .user, text: "질문", at: .now), answer]
+        let html = ClaudeModel.html(chat)
+        #expect(html.contains(#"<a href="folio://action/copy/\#(answer.id)" title="복사" aria-label="복사">"#))
+        #expect(html.components(separatedBy: "folio://action/").count == 2)
         #expect(ClaudeModel.html(chat, partial: "쓰는 중").contains("쓰는 중"))
         #expect(!ClaudeModel.html(chat).contains("SQL("))
     }
@@ -196,16 +216,12 @@ struct ClaudeModelTests {
         #expect(page.contains(#"<span class="why">"#))
     }
 
-    @Test func anAnswerSavedAsANoteOrAnAppliedNoteProposalShowsInTheNoteLists() throws {
+    @Test func anAppliedNoteProposalShowsInTheNoteLists() throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
         model.load(course)
-        var revision = workspace.notesRevision
-        #expect(model.createNote(title: "답변", body: "본문", course: course) != nil)
-        #expect(workspace.notesRevision > revision)
-
-        revision = workspace.notesRevision
+        let revision = workspace.notesRevision
         let add = ActionProposal(command: NoteAdd.command, input: try JSONValue(NoteAdd(course: graphTheory, title: "제안 노트")))
         var chat = Chat(device: workspace.device, at: .now)
         let answer = ChatMessage(role: .assistant, text: "제안했습니다", at: .now, proposals: [add])
@@ -416,40 +432,12 @@ struct ClaudeModelTests {
         model.load(course)
         _ = open([ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(course: graphTheory, title: "퀴즈")))], in: model)
         let chat = try #require(model.chat)
-        _ = model.page(chat, cards: true)
-        _ = model.page(chat, cards: true)
+        _ = model.page(chat)
+        _ = model.page(chat)
         #expect(model.described == 1)
         workspace.run(UnitAdd(course: graphTheory, title: "매칭"))
-        _ = model.page(chat, cards: true)
+        _ = model.page(chat)
         #expect(model.described == 2)
-    }
-
-    @Test func aCardFromAnAnswerGoesToTheUnitInView() throws {
-        let workspace = try fixtureWorkspace()
-        let model = ClaudeModel(workspace: workspace)
-        let (first, second) = (UUID(), UUID())
-        workspace.run(UnitAdd(id: first, course: graphTheory, title: "그래프"))
-        workspace.run(UnitAdd(id: second, course: graphTheory, title: "매칭"))
-        let note = try #require(workspace.run(NoteAdd(course: graphTheory, title: "매칭 정리", kind: .unit, units: [second]))?.made)
-        let course = try #require(workspace.course(graphTheory))
-        model.load(course)
-
-        var chat = Chat(device: workspace.device, at: .now)
-        let answer = ChatMessage(role: .assistant, text: "답", at: .now)
-        chat.messages = [ChatMessage(role: .user, text: "매칭이란?", at: .now), answer]
-        model.replace(StoredDocument(new: chat))
-        model.select(chat.id)
-        let url = try #require(URL(string: "folio://action/card/\(answer.id)"))
-        func draftUnit(note: UUID?, unit: UUID?) -> UUID? {
-            model.cardDraft = nil
-            model.handle(url, course: course, openNote: note, openUnit: unit, insertIntoNote: { _ in }, showNote: { _ in })
-            return model.cardDraft?.unitId
-        }
-
-        #expect(draftUnit(note: nil, unit: second) == second)
-        #expect(draftUnit(note: note, unit: nil) == second)
-        #expect(draftUnit(note: nil, unit: nil) == first)
-        #expect(model.cardDraft?.front == "매칭이란?")
     }
 }
 

@@ -8,8 +8,8 @@ struct WindowClaude: View {
     let folded: Set<Int>
     @Binding var shown: Bool
     @Binding var incoming: ContextItem?
-    let inserts: PaneInserts
     let openLink: (Navigator) -> OpenLinkAction
+    @State private var models = ClaudeModels()
     @State private var width = Theme.Size.claudePanel
     @State private var dragBase: CGFloat?
 
@@ -21,13 +21,12 @@ struct WindowClaude: View {
             VStack(alignment: .trailing, spacing: Theme.Space.m) {
                 if shown {
                     ClaudePanel(
-                        workspace: workspace, course: course, openNote: target.note, alsoOpen: target.alsoOpen,
-                        panes: Self.context(panes: panes, folded: folded, workspace: workspace),
-                        openUnit: target.unit, incoming: $incoming,
-                        insertIntoNote: { text in if let pane = target.notePane { inserts[pane].text = text } }
-                    ) { id in
-                        openLink(panes.focused)(AppLink(.note, id), course: target.course)
-                    }
+                        model: models.model(for: target.course, workspace: workspace), course: course, openNote: target.note,
+                        alsoOpen: target.alsoOpen, panes: Self.context(panes: panes, folded: folded, workspace: workspace),
+                        incoming: $incoming,
+                        showNote: { id in openLink(panes.focused)(AppLink(.note, id), course: target.course) },
+                        close: { shown = false }
+                    )
                     // 과목마다 패널을 따로 둔다. 초점을 옮겨도 패널 하나를 유지하면 한 과목에서 더한 맥락(`added`,
                     // `removed`)이 다음 과목의 대화로 넘어갔다.
                     .id(target.course)
@@ -86,9 +85,7 @@ struct WindowClaude: View {
     struct Target: Equatable {
         var course: UUID
         var note: UUID?
-        var notePane: UUID?
         var alsoOpen: [UUID]
-        var unit: UUID?
     }
 
     static func order(panes: TabPanes, folded: Set<Int>) -> [Int] {
@@ -99,15 +96,11 @@ struct WindowClaude: View {
         let order = order(panes: panes, folded: folded)
         guard let course = order.lazy.compactMap({ panes.navigators[$0].current.course }).first(where: { workspace.course($0) != nil })
         else { return nil }
-        let notes = order.compactMap { i -> (pane: UUID, note: UUID)? in
+        let notes = order.compactMap { i -> UUID? in
             let entry = panes.navigators[i].current
-            guard entry.course == course, entry.link.kind == .note, let id = entry.link.id else { return nil }
-            return (panes.ids[i], id)
+            return entry.course == course && entry.link.kind == .note ? entry.link.id : nil
         }
-        let focused = panes.navigators[panes.focus].current
-        return Target(
-            course: course, note: notes.first?.note, notePane: notes.first?.pane, alsoOpen: notes.dropFirst().map(\.note),
-            unit: focused.course == course && focused.link.kind == .unit ? focused.link.id : nil)
+        return Target(course: course, note: notes.first, alsoOpen: Array(notes.dropFirst()))
     }
 
     static func context(panes: TabPanes, folded: Set<Int>, workspace: Workspace) -> ContextItem? {
@@ -120,8 +113,4 @@ struct WindowClaude: View {
                     focused: i == panes.focus)
             })
     }
-}
-
-extension EnvironmentValues {
-    @Entry var paneInsert: PaneInsert?
 }

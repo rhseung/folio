@@ -18,7 +18,7 @@ enum Theme {
         static let textSecondary = Swatch.textSecondary.color
         static let textTertiary = Swatch.textTertiary.color
 
-        static let onFill = Color.white
+        static let onFill = Swatch.onFill.color
 
         static let chromeLine = Color(light: 0x2E2C28, dark: 0xE8E5E0, lightOpacity: 0.14, darkOpacity: 0.20)
         static let sidebarSelection = Color(light: 0x2E2C28, dark: 0xE8E5E0, lightOpacity: 0.08, darkOpacity: 0.10)

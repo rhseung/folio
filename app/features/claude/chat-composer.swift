@@ -3,42 +3,59 @@ import FolioDomain
 import FolioStorage
 import SwiftUI
 
-// 입력할 때마다 대화가 다시 그려지지 않도록 글을 자기 상태로 둔다.
+// 글은 패널이 아니라 여기서만 읽는다. 패널이 읽으면 입력할 때마다 대화가 다시 그려진다.
 struct ChatComposer: View {
-    let enabled: Bool
-    let sending: Bool
-    let send: (String) -> Void
-    let stop: () -> Void
-    @State private var text = ""
+    @Bindable var model: ClaudeModel
+    let course: LoadedCourse
+    let close: () -> Void
+    @FocusState private var focused: Bool
 
-    var question: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var question: String { model.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
+        let enabled = model.hasKey, sending = model.sending
         // 마지막 baseline에 맞추므로 긴 글은 위로 자라고 버튼은 마지막 줄 옆에 남는다. 버튼의 중심은 그 baseline보다
         // 4.5pt 위, 즉 13pt 한글 줄의 가운데에 있다. 이미지의 아래 끝에 맞추면 글이 2-3pt 아래로 처졌다.
         HStack(alignment: .lastTextBaseline, spacing: Theme.Space.s) {
-            TextField(String(localized: enabled ? .claudeAsk : .claudeAskDisabled), text: $text, axis: .vertical)
+            TextField(String(localized: enabled ? .claudeAsk : .claudeAskDisabled), text: $model.draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...8)
+                .focused($focused)
                 .onSubmit(submit)
                 .disabled(!enabled)
-            Button(action: sending ? stop : submit) {
+                #if os(macOS)
+            .onExitCommand(perform: close)
+                #else
+            .onKeyPress(.escape) {
+                close()
+                return .handled
+            }
+                #endif
+            Button {
+                if sending { model.stop() } else { submit() }
+            } label: {
                 Image(systemName: sending ? "stop.circle.fill" : "arrow.up.circle.fill").font(Theme.Glyph.large)
             }
             .buttonStyle(.ghost)
             .disabled(!enabled || (!sending && question.isEmpty))
             .help(Text(sending ? .claudeStop : .claudeSend))
+            // 버튼은 글 한 줄보다 크다. 줄의 높이에 들어가면 마지막 줄 아래로만 나와, 글이 여러 줄일 때 아래 여백이 위보다
+            // 커진다. 높이를 0으로 두어 줄의 높이는 글이 정하고, 버튼의 자리는 아래의 세로 여백이 낸다.
+            .frame(height: 0)
             .alignmentGuide(.lastTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
         }
         .padding(.horizontal, Theme.Space.m)
-        .padding(.vertical, Theme.Space.s + 2)
+        .padding(.vertical, Theme.Space.l)
         .floatingGlass()
         .padding(Theme.Space.m)
+        // 터치 기기에서는 포커스를 주지 않는다. 패널을 열자마자 화면 키보드가 올라와 보던 내용을 가린다.
+        #if os(macOS)
+        .onAppear { focused = enabled }
+        #endif
     }
 
     func submit() {
-        guard enabled, !sending, !question.isEmpty else { return }
-        send(question)
-        text = ""
+        guard model.hasKey, !model.sending, !question.isEmpty else { return }
+        model.send(question, course: course)
     }
 }

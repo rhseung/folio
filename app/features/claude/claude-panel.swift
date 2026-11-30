@@ -8,32 +8,19 @@ extension EnvironmentValues {
 }
 
 struct ClaudePanel: View {
-    @State private var model: ClaudeModel
+    // 모델은 패널이 만들지 않고 탭이 과목마다 들고 있다(`ClaudeModels`). 패널을 닫으면 뷰가 사라지므로, 여기서 만들면 쓰던
+    // 글과 고른 대화, 더한 맥락, 쓰고 있던 답이 함께 사라진다.
+    let model: ClaudeModel
     @Environment(\.accent) private var accent
     @Environment(\.showSettings) private var showSettings
+    @Environment(\.screenRequests) private var requests
     let course: LoadedCourse
     let openNote: UUID?
     var alsoOpen: [UUID] = []
     var panes: ContextItem?
-    let openUnit: UUID?
     @Binding var incoming: ContextItem?
-    let insertIntoNote: (String) -> Void
     let showNote: (UUID) -> Void
-
-    init(
-        workspace: Workspace, course: LoadedCourse, openNote: UUID?, alsoOpen: [UUID] = [], panes: ContextItem? = nil, openUnit: UUID?,
-        incoming: Binding<ContextItem?> = .constant(nil), insertIntoNote: @escaping (String) -> Void, showNote: @escaping (UUID) -> Void
-    ) {
-        _model = State(initialValue: ClaudeModel(workspace: workspace))
-        self.course = course
-        self.openNote = openNote
-        self.alsoOpen = alsoOpen
-        self.panes = panes
-        self.openUnit = openUnit
-        _incoming = incoming
-        self.insertIntoNote = insertIntoNote
-        self.showNote = showNote
-    }
+    let close: () -> Void
 
     var body: some View {
         let built = model.built(course)
@@ -45,11 +32,14 @@ struct ClaudePanel: View {
             Theme.Palette.lineSoft.frame(height: 1)
             conversation
             if model.sending || model.status != nil { statusLine }
-            ChatComposer(enabled: model.hasKey, sending: model.sending, send: { model.send($0, course: course) }, stop: model.stop)
+            ChatComposer(model: model, course: course, close: close)
         }
         .font(Theme.Typeface.body)
         .foregroundStyle(Theme.Palette.text)
-        .task(id: course.id) { model.load(course) }
+        .task(id: course.id) {
+            model.load(course)
+            if requests.contains(.latestChat), model.chatID == nil { model.select(model.chats.first?.model.id) }
+        }
         .task(id: [openNote] + alsoOpen.map(Optional.some)) { model.loadOpenNote(openNote, alsoOpen: alsoOpen, course: course) }
         .onChange(of: panes, initial: true) { _, panes in model.panes = panes }
         .onChange(of: incoming, initial: true) { _, item in
@@ -63,11 +53,6 @@ struct ClaudePanel: View {
             titleVisibility: .visible, presenting: model.confirming
         ) { pending in
             Button(.claudeProposalApply, role: .destructive) { model.confirm(pending, course: course) }
-        }
-        .sheet(item: $model.cardDraft) { draft in
-            CardEditorSheet(workspace: model.workspace, course: course, draft: draft) {
-                model.status = String(localized: .claudeStatusCardMade)
-            }
         }
     }
 
@@ -155,12 +140,9 @@ struct ClaudePanel: View {
     @ViewBuilder var conversation: some View {
         if let chat = model.chat, !chat.messages.isEmpty {
             HTMLView(
-                body: model.page(chat, cards: !course.file.units.isEmpty),
+                body: model.page(chat),
                 openNote: { title in if let id = model.noteId(titled: title, course: course) { showNote(id) } },
-                onAction: {
-                    model.handle(
-                        $0, course: course, openNote: openNote, openUnit: openUnit, insertIntoNote: insertIntoNote, showNote: showNote)
-                })
+                onAction: { model.handle($0, course: course) })
         } else {
             VStack(spacing: Theme.Space.s) {
                 Image(systemName: model.hasKey ? "sparkle" : "key")
@@ -172,10 +154,21 @@ struct ClaudePanel: View {
                     .foregroundStyle(Theme.Palette.textSecondary)
                     .multilineTextAlignment(.center)
                 if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.claude) }.padding(.top, Theme.Space.xs) }
+                if model.hasKey, !model.recentChats.isEmpty { recentChats }
             }
             .padding(Theme.Space.xl)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    var recentChats: some View {
+        VStack(spacing: Theme.Space.xs) {
+            Caption(String(localized: .claudeRecent))
+            ForEach(model.recentChats) { chat in
+                Button(chat.label) { model.select(chat.id) }.buttonStyle(.ghost)
+            }
+        }
+        .padding(.top, Theme.Space.m)
     }
 
     var statusLine: some View {
