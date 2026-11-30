@@ -49,10 +49,9 @@ enum CLI {
         Picker.enable(options)
         let ctx = ActionContext(gist: try gist(options), device: device, now: now, dryRun: options.dryRun && staging?.writes != true)
         // 문제집에 넣는 그림은 액션이 이것으로 그린다. 명령마다 따로 그려 넘기면 `folio run`과 MCP 도구처럼 그 일을 하지 않는
-        // 길이 생긴다. 제안 단계(`folio mcp --propose`)에는 넣지 않는다. 제안은 승인한 뒤 앱이 실행하고 앱은 액션 안에서 그림을
-        // 그리지 못한다. 여기서 그려 통과시키면 Claude는 만들 수 있다고 알고, 사용자는 승인할 때에야 막힌 것을 본다.
+        // 길이 생긴다.
         #if os(macOS)
-        if staging == nil { ctx.drawsFigure = PageRender.figurePDF }
+        ctx.drawsFigure = PageRender.figurePDF
         #endif
         return ctx
     }

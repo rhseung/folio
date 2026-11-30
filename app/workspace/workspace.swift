@@ -44,6 +44,8 @@ final class Workspace {
     @ObservationIgnored lazy var pendingRecordings = PendingRecordings(url: LocalFolders.applicationSupport("Recording", perGIST: true))
     let transcriptions = TranscriptionQueue()
     let extractor = ProblemExtractor()
+    // 문제집에 넣을 그림(SVG)을 PDF 한 쪽으로 그린다. 그리지 못하면 nil이다. 테스트는 WebKit 없이 그리는 것으로 바꾼다.
+    @ObservationIgnored var drawsFigure: @MainActor (String) async -> Data? = { try? await FigurePDF.render($0) }
     var releaseNotes = ReleaseNotes()
     var lms = LMSConnection()
     var diagnostics = DiagnosticLog()
@@ -213,8 +215,15 @@ final class Workspace {
             gist: gist, device: device, now: now, calendar: calendar, dryRun: true,
             courses: Dictionary(courses.map { ($0.id, $0.store) }, uniquingKeysWith: { a, _ in a }))
         ctx.preload(courses: courses.map(\.document), transcript: transcript, catalog: catalog, settings: settings)
+        ctx.drawsFigure = Self.drawsBeforeRunning
         return ctx
     }
+
+    // 검사에서는 앱을 그림을 그릴 수 있는 곳으로 본다. 앱은 문제집을 만드는 액션을 돌리기 전에 그림을 그려 빌드한 PDF를
+    // 넘기기 때문이다(`prebuilt`). 이것이 없으면 그림이 든 문제집의 검사가 그릴 수 없다는 이유로 막힌다. dry run은 그리지
+    // 않으므로 불리지 않고, 실제 실행의 컨텍스트(`runThrowing`)에는 넣지 않는다. 빌드하지 않은 액션을 그대로 돌리면 액션이
+    // 그릴 수 없다고 거절한다.
+    nonisolated private static func drawsBeforeRunning(_ svg: String) -> Data? { nil }
 
     func refusal(_ action: some Action) -> String? {
         guard let ctx = checkContext() else { return String(localized: .workspaceNoGist) }
@@ -247,10 +256,18 @@ final class Workspace {
             let ctx = ActionContext(gist: gist, device: device, now: now, calendar: calendar)
             for (i, action) in actions.enumerated() {
                 // 백업과 가져오기는 폴더 밖에 쓰고, 사본은 그런 쓰기를 막는다. 그래서 dry run만 하고, 앞의 액션이 사본에 쓴 것을 읽는
-                // 별도의 context에서 돌린다.
-                let staged = ActionProposal.stages(type(of: action).command)
+                // 별도의 context에서 돌린다. 문제집을 만드는 액션도 dry run만 한다. 사본에서 실제로 돌리면 Tectonic 컴파일이
+                // main actor를 몇 초 막고, 그림은 여기서 그릴 수 없다. 그래서 만든 문제집에 기대는 뒤의 제안은 이 검사를
+                // 통과하지 못하고, 문제집을 먼저 적용한 뒤에 하나씩 적용해야 한다.
+                let staged = ActionProposal.stages(type(of: action).command) && !(action is any CollectionMaking)
                 do {
-                    try action.run(staged ? ctx : ActionContext(gist: gist, device: device, now: now, calendar: calendar, dryRun: true))
+                    if staged {
+                        try action.run(ctx)
+                    } else {
+                        let dry = ActionContext(gist: gist, device: device, now: now, calendar: calendar, dryRun: true)
+                        dry.drawsFigure = Self.drawsBeforeRunning
+                        try action.run(dry)
+                    }
                 } catch { return (i, "\(error)") }
             }
             return nil
@@ -305,6 +322,25 @@ final class Workspace {
         defer { show(ctx) }
         try action.run(ctx)
         return ctx
+    }
+
+    // 문제집을 만드는 액션(`booklet make`, `problem collect`)을 돌리기 전에 그 PDF를 빌드해, 빌드한 PDF를 받은 액션을 돌려준다.
+    // 문제집 화면과 Claude 패널이 승인한 제안이 함께 쓴다. 그림은 WebKit이 비동기로 그리고 Tectonic 컴파일은 몇 초가 걸려서
+    // 액션 안에서 하지 않는다. 액션 안에서 run loop를 돌려 기다리면 그사이 다른 main actor 작업이 실행 중인 액션에 끼어든다.
+    // 그리지 못한 그림은 빼고 빌드하고, 어느 문제인지 알리는 글을 함께 돌려준다. 부르는 쪽이 그 글을 사용자에게 보인다.
+    func prebuilt<A: CollectionMaking>(_ action: A) async throws -> (action: A, undrawn: String?) {
+        guard !action.isBuilt else { return (action, nil) }
+        guard let reading = checkContext() else { throw ActionError.notFound(String(localized: .workspaceNoGist)) }
+        let sketches = try action.sketches(reading)
+        var pdfs: [Data?] = []
+        for sketch in sketches { pdfs.append(await drawsFigure(sketch.svg)) }
+        let drawn = ProblemCollectionFiles.art(sketches, pdfs: pdfs)
+        // 그리는 동안 다른 액션이 문서를 바꿨을 수 있으므로 빌드할 파일은 지금의 문서로 다시 정한다.
+        guard let current = checkContext() else { throw ActionError.notFound(String(localized: .workspaceNoGist)) }
+        let files = try action.files(current, art: drawn.art)
+        let (now, calendar) = (now, calendar)
+        let built = try await Task.detached { try files.build(at: now, calendar: calendar) }.value
+        return (action.built(pdf: built.problems.path, solutionsPDF: built.solutions.path), drawn.undrawn)
     }
 
     func show(_ ctx: ActionContext) {

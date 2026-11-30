@@ -175,17 +175,28 @@ public struct ProblemCollectionFiles: Sendable {
         return found
     }
 
-    // 액션이 직접 빌드할 문제집에 넣을 그림을 PDF로 그린다. 고른 문제와 그 지문의 다시 그린 그림, 정리의 증명 안에 있던
-    // 그림이다. 그릴 것이 있는데 그릴 수 없는 곳(`ctx.drawsFigure`가 없다)이면 만들지 않는다. 그림 없이 만든 문제집도 성공으로
-    // 보여서, 빠진 것을 PDF를 열어 봐야 알기 때문이다. 하나씩 그리지 못한 그림은 빼고 어느 문제인지 남긴다. 그 문제의 그림은
-    // 문제지에서 자른 것으로 찍히고 풀이의 그림은 빠진다. dry-run은 거절할지만 보고 그리지 않는다.
-    public static func art(
-        _ ctx: ActionContext, store: CourseStore, file: CourseFile, problems: [UUID] = [], sets: [UUID] = []
-    ) throws -> [UUID: Art] {
+    // 그린 그림이 `Art`의 어느 자리에 들어가는지다. 증명 안의 그림은 노트에 쓴 경로마다 자리가 있다.
+    enum ArtSlot: Sendable {
+        case figure, solution
+        case proof(String)
+    }
+
+    // 문제집에 그려 넣을 그림 하나다. 어느 그림을 그릴지는 `sketches`만 정하고, 그리는 쪽(액션의 `drawsFigure`, 앱의 화면 밖
+    // WebKit)은 `svg`를 PDF로 바꾸기만 한다. 그리는 쪽마다 따로 고르면 한쪽이 빠뜨린 그림이 조용히 사라진다.
+    public struct Sketch: Sendable {
+        let id: UUID
+        let slot: ArtSlot
+        // 그리지 못했을 때 알릴 이름이다.
+        let name: String
+        public let svg: String
+    }
+
+    // 고른 문제와 그 지문의 다시 그린 그림, 정리의 증명 안에 있던 그림이다. 지문의 그림은 그 지문에 딸린 문제를 고르면 함께
+    // 찍힌다.
+    public static func sketches(store: CourseStore, file: CourseFile, problems: [UUID] = [], sets: [UUID] = []) -> [Sketch] {
         let chosen = file.problemSets.filter { sets.isEmpty || sets.contains($0.id) }
         let picked = problems.isEmpty ? chosen.flatMap(\.problems).map(\.id) : problems
         let wanted = Set(picked)
-        // 그릴 항목과, 그리지 못했을 때 알릴 이름이다. 지문의 그림은 그 지문에 딸린 문제를 고르면 함께 찍힌다.
         var names: [(id: UUID, name: String)] = []
         var seen: Set<UUID> = []
         for set in chosen {
@@ -198,34 +209,29 @@ public struct ProblemCollectionFiles: Sendable {
             }
         }
 
-        enum Slot {
-            case figure, solution
-            case proof(String)
-        }
-        struct Sketch {
-            let id: UUID
-            let slot: Slot
-            let svg: String
-        }
         let drawn = store.problemArt()
+        let proofs = proofFigures(store: store, file: file, problems: picked, sets: sets)
         var sketches: [Sketch] = []
-        for (id, _) in names {
-            guard let art = drawn[id]?.model else { continue }
-            if let svg = art.figure { sketches.append(Sketch(id: id, slot: .figure, svg: svg)) }
-            if let svg = art.solutionFigure { sketches.append(Sketch(id: id, slot: .solution, svg: svg)) }
+        for (id, name) in names {
+            if let art = drawn[id]?.model {
+                if let svg = art.figure { sketches.append(Sketch(id: id, slot: .figure, name: name, svg: svg)) }
+                if let svg = art.solutionFigure { sketches.append(Sketch(id: id, slot: .solution, name: name, svg: svg)) }
+            }
+            for (path, svg) in (proofs[id] ?? [:]).sorted(by: { $0.key < $1.key }) {
+                sketches.append(Sketch(id: id, slot: .proof(path), name: name, svg: svg))
+            }
         }
-        for (id, figures) in proofFigures(store: store, file: file, problems: picked, sets: sets) {
-            for (path, svg) in figures.sorted(by: { $0.key < $1.key }) { sketches.append(Sketch(id: id, slot: .proof(path), svg: svg)) }
-        }
-        guard !sketches.isEmpty else { return [:] }
-        guard let draw = ctx.drawsFigure else { throw ActionError.rule(String(localized: .errorCollectionCannotDraw(sketches.count))) }
-        guard !ctx.dryRun else { return [:] }
+        return sketches
+    }
 
+    // 그린 PDF를 문제와 지문마다 모은다. `pdfs`는 `sketches`와 같은 차례이고 그리지 못한 그림은 nil이다. 그리지 못한 그림은
+    // 빼고, 어느 문제인지 알리는 글을 함께 돌려준다. 그 문제의 그림은 문제지에서 자른 것으로 찍히고 풀이의 그림은 빠진다.
+    public static func art(_ sketches: [Sketch], pdfs: [Data?]) -> (art: [UUID: Art], undrawn: String?) {
         var art: [UUID: Art] = [:]
-        var failed: Set<UUID> = []
-        for sketch in sketches {
-            guard let pdf = draw(sketch.svg) else {
-                failed.insert(sketch.id)
+        var failed: [(id: UUID, name: String)] = []
+        for (sketch, pdf) in zip(sketches, pdfs) {
+            guard let pdf else {
+                if !failed.contains(where: { $0.id == sketch.id }) { failed.append((sketch.id, sketch.name)) }
                 continue
             }
             switch sketch.slot {
@@ -234,11 +240,23 @@ public struct ProblemCollectionFiles: Sendable {
             case .proof(let path): art[sketch.id, default: Art()].proof[path] = pdf
             }
         }
-        if !failed.isEmpty {
-            let listed = names.filter { failed.contains($0.id) }.map(\.name).joined(separator: ", ")
-            ctx.note(String(localized: .noteCollectionUndrawn(failed.count, listed)))
-        }
-        return art
+        let listed = failed.map(\.name).joined(separator: ", ")
+        return (art, failed.isEmpty ? nil : String(localized: .noteCollectionUndrawn(failed.count, listed)))
+    }
+
+    // 액션이 직접 빌드할 문제집에 넣을 그림을 PDF로 그린다. 그릴 것이 있는데 그릴 수 없는 곳(`ctx.drawsFigure`가 없다)이면
+    // 만들지 않는다. 그림 없이 만든 문제집도 성공으로 보여서, 빠진 것을 PDF를 열어 봐야 알기 때문이다. dry-run은 거절할지만
+    // 보고 그리지 않는다.
+    public static func art(
+        _ ctx: ActionContext, store: CourseStore, file: CourseFile, problems: [UUID] = [], sets: [UUID] = []
+    ) throws -> [UUID: Art] {
+        let sketches = sketches(store: store, file: file, problems: problems, sets: sets)
+        guard !sketches.isEmpty else { return [:] }
+        guard let draw = ctx.drawsFigure else { throw ActionError.rule(String(localized: .errorCollectionCannotDraw(sketches.count))) }
+        guard !ctx.dryRun else { return [:] }
+        let made = art(sketches, pdfs: sketches.map { draw($0.svg) })
+        if let undrawn = made.undrawn { ctx.note(undrawn) }
+        return made.art
     }
 
     // Study에 두는 이름이다. 노트의 문제집은 "EC4207-기말 02 Hall의 정리-Proofs"처럼 노트와 종류를 쓴다. 파일 이름은 PDF에 찍는

@@ -25300,6 +25300,17 @@
           }
         }
       }
+    },
+    "claude.proposal.applying": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "적용하는 중"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

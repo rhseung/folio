@@ -28,12 +28,6 @@ final class SolveSheetModel {
         var solutionsMaterial: UUID?
     }
 
-    // 같은 이름의 PDF가 Folio가 만든 것이 아니라서 묻는 중인 빌드다. 덮어쓰기를 누르면 이 PDF로 바꾼다.
-    private struct HeldCollection {
-        var problems: URL
-        var solutions: URL
-    }
-
     let workspace: Workspace
     let course: UUID
     let mode: SolveMode
@@ -49,7 +43,8 @@ final class SolveSheetModel {
     private(set) var collection: Collection?
     private(set) var buildingCollection = false
     private(set) var collectionFailure: String?
-    private var heldCollection: HeldCollection?
+    // 같은 이름의 PDF가 Folio가 만든 것이 아니라서 묻는 중인 빌드다. 덮어쓰기를 누르면 이 액션이 받은 PDF로 바꾼다.
+    private var heldCollection: ProblemCollectionBuild?
     // Claude에게 그림과 풀이를 맡긴 항목 수와 끝낸 수다. 맡기는 동안만 있다.
     private(set) var drawing: (done: Int, total: Int)?
     // Claude에게 영어로 옮기게 한 정리와 노트 제목의 수와 끝낸 수다. 맡기는 동안만 있다.
@@ -176,7 +171,8 @@ final class SolveSheetModel {
     var asksToReplaceCollection: Bool { heldCollection != nil }
 
     // Claude가 있으면 먼저 그림을 다시 그리고 빠진 풀이를 쓴다. 고른 문제에 노트의 정리가 있으면 정리와 그 노트의 제목을 영어로
-    // 옮기고, 옮기지 못하면 만들지 않는다. Tectonic 컴파일은 몇 초가 걸려서 화면 밖에서 하고, 만든 PDF를 액션에 넘긴다.
+    // 옮기고, 옮기지 못하면 만들지 않는다. 그림 그리기와 Tectonic 컴파일은 화면 밖에서 하고, 만든 PDF를 액션에 넘긴다
+    // (`Workspace.prebuilt`).
     func buildCollection() async {
         guard !buildingCollection, let loaded = workspace.course(course), !problems.isEmpty else { return }
         buildingCollection = true
@@ -205,16 +201,10 @@ final class SolveSheetModel {
             return
         }
 
-        guard let loaded = workspace.course(course) else { return }
-        let files = ProblemCollectionFiles(
-            store: loaded.store, file: loaded.file,
-            semester: workspace.transcript.semesters.first { $0.id == loaded.file.course.semesterId },
-            author: workspace.settings.study.coverName, problems: problems, art: await ProblemArtDrawing.rendered(loaded, picked: problems),
-            halfLines: workspace.settings.study.halfPageLines)
-        let (now, calendar) = (workspace.now, workspace.calendar)
         do {
-            let built = try await Task.detached { try files.build(at: now, calendar: calendar) }.value
-            place(built.problems, built.solutions, overwrite: false)
+            let built = try await workspace.prebuilt(ProblemCollectionBuild(course: course, problems: problems))
+            if let undrawn = built.undrawn { workspace.error = undrawn }
+            place(built.action)
         } catch {
             collectionFailure = "\(error)"
         }
@@ -229,16 +219,14 @@ final class SolveSheetModel {
     func replaceCollection() {
         guard let held = heldCollection else { return }
         heldCollection = nil
-        place(held.problems, held.solutions, overwrite: true)
+        place(held.overwriting())
     }
 
-    private func place(_ pdf: URL, _ solutions: URL, overwrite: Bool) {
+    private func place(_ built: ProblemCollectionBuild) {
         do {
-            _ = try workspace.runThrowing(
-                ProblemCollectionBuild(
-                    course: course, problems: problems, pdf: pdf.path, solutionsPDF: solutions.path, overwrite: overwrite))
+            _ = try workspace.runThrowing(built)
         } catch ActionError.conflict {
-            heldCollection = HeldCollection(problems: pdf, solutions: solutions)
+            heldCollection = built
             return
         } catch {
             collectionFailure = "\(error)"

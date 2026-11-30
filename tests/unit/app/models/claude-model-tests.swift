@@ -1,3 +1,4 @@
+import CoreGraphics
 import FolioAI
 import FolioActions
 import FolioCore
@@ -111,10 +112,10 @@ struct ClaudeModelTests {
         #expect(ClaudeModel.toolLabel("mcp__folio__action_run", input: #"{"action":"folio settings show"}"#) == "읽는 중: settings show")
     }
 
-    func until(_ condition: () -> Bool) async throws {
+    func until(within limit: Duration = .seconds(10), _ condition: () -> Bool) async throws {
         let clock = ContinuousClock(), start = clock.now
         while !condition() {
-            guard clock.now - start < .seconds(10) else { Issue.record("timed out"); return }
+            guard clock.now - start < limit else { Issue.record("timed out"); return }
             try await Task.sleep(for: .milliseconds(20))
         }
     }
@@ -610,6 +611,215 @@ struct ClaudeModelTests {
         model.dismiss(message: answer.id, only: nil, to: true, course: course)
         #expect(proposals().allSatisfy { $0.dismissed == true })
         #expect(try #require(model.chat).pending(course: graphTheory, targets: Actions.targets).isEmpty)
+    }
+
+    struct Hall {
+        let workspace: Workspace
+        let model: ClaudeModel
+        let course: LoadedCourse
+        let note: UUID
+        let theorem: UUID
+        let asked = Asked()
+    }
+
+    // 그려 달라고 받은 그림이다.
+    @MainActor final class Asked {
+        var svgs: [String] = []
+    }
+
+    static let figure = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>"#
+
+    // WebKit 없이 그린 한 쪽짜리 PDF다. 풀이집의 TeX이 이 파일을 넣어 컴파일하므로 실제로 열리는 PDF여야 한다.
+    static func page() -> Data {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 40, height: 20)
+        guard let consumer = CGDataConsumer(data: data), let context = CGContext(consumer: consumer, mediaBox: &box, nil) else {
+            return Data()
+        }
+        context.beginPDFPage(nil)
+        context.stroke(box.insetBy(dx: 4, dy: 4))
+        context.endPDFPage()
+        context.closePDF()
+        return data as Data
+    }
+
+    // 정리 하나와 그림이 든 증명이 있는 정리 노트다. `translated`면 정리와 노트 제목을 영어로 옮겨 두어 증명 문제집을 바로
+    // 만들 수 있다. 그림은 `draws`가 주는 PDF로 그린다. nil이면 그리지 못한 것이다.
+    func hall(translated: Bool = true, draws pdf: Data? = ClaudeModelTests.page()) throws -> Hall {
+        let workspace = try fixtureWorkspace()
+        let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "Hall의 정리"))?.made)
+        workspace.run(
+            SettingsSet(
+                settings: {
+                    var s = workspace.settings; s.newNoteMath = .latex; return s
+                }()))
+        let body = """
+            # Hall의 정리
+
+            > [!theorem] Hall
+            > 모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$이면 $X$를 포화하는 매칭이 있다.
+
+            > [!proof]
+            > ![귀납 단계](assets/hall-proof.svg)
+            >
+            > $|X|$에 대한 귀납법으로 보인다.
+            """
+        let note = try #require(
+            workspace.run(NoteAdd(course: graphTheory, title: "기말 02 Hall의 정리", kind: .unit, body: body, units: [unit]))?.made)
+        let store = try #require(workspace.course(graphTheory)).store
+        try FileManager.default.createDirectory(at: store.fileURL("Notes/assets"), withIntermediateDirectories: true)
+        try store.writeText("Notes/assets/hall-proof.svg", text: Self.figure)
+        let theorem = NoteTheorem.problemID(note: note, name: "Theorem 1 Hall")
+        if translated {
+            workspace.run(BookletTitle(course: graphTheory, note: note, title: "Final 02 Hall's Theorem"))
+            workspace.run(BookletTheorems(course: graphTheory, note: note))
+            workspace.run(
+                ProblemEnglishWrite(
+                    course: graphTheory, set: NoteTheorem.setID(note: note), problem: theorem, name: "Theorem 1 Hall's Theorem",
+                    text: "If $|N(S)| \\ge |S|$ for every $S \\subseteq X$, some matching saturates $X$."))
+        }
+        #expect(workspace.error == nil)
+
+        let model = ClaudeModel(workspace: workspace)
+        let course = try #require(workspace.course(graphTheory))
+        model.load(course)
+        let made = Hall(workspace: workspace, model: model, course: course, note: note, theorem: theorem)
+        let asked = made.asked
+        workspace.drawsFigure = { svg in
+            asked.svgs.append(svg)
+            return pdf
+        }
+        return made
+    }
+
+    func proofBooklet(_ h: Hall, id: UUID = UUID(), overwrite: Bool = false) throws -> ActionProposal {
+        ActionProposal(
+            id: id, command: BookletMake.command,
+            input: try JSONValue(BookletMake(course: graphTheory, note: h.note, kind: .proof, overwrite: overwrite)))
+    }
+
+    // 빌드 폴더에 남은 풀이집의 `.tex`다.
+    func solutionsTeX(_ h: Hall) throws -> String {
+        let course = try #require(h.workspace.course(graphTheory))
+        let booklet = try #require(course.file.booklet(note: h.note, kind: .proof))
+        let files = ProblemCollectionFiles(
+            store: course.store, file: course.file, semester: nil, author: "", problems: booklet.problems,
+            edition: ProblemCollectionFiles.Edition(note: h.note, kind: .proof))
+        return try String(contentsOf: files.solutionsTeX, encoding: .utf8)
+    }
+
+    // 승인한 문제집 제안은 액션을 그대로 돌리지 않는다. 앱은 액션 안에서 그림을 그리지 못하므로, 화면 밖에서 그림을 그리고
+    // 빌드한 PDF를 넘겨 실행한다. 그 전에는 그림이 든 문제집이면 그릴 수 없다는 이유로 막혔다(#629).
+    @Test func anApprovedBookletIsBuiltWithItsProofFigures() async throws {
+        let h = try hall()
+        let id = UUID()
+        let proposal = try proofBooklet(h, id: id)
+        // 그릴 그림이 있어도 승인 전에 막혔다고 보이지 않는다.
+        #expect(h.model.describe(proposal).refusal == nil)
+        let answer = open([proposal], in: h.model)
+        let ref = ProposalRef(message: answer.id, index: 0)
+        #expect(h.model.page(try #require(h.model.chat)).contains("folio://action/apply/\(answer.id)/0"))
+
+        h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
+        // 빌드하는 동안 그 줄은 단추 대신 진행 중임을 보이고, 다시 눌러도 두 번 만들지 않는다.
+        #expect(h.model.applying == [ref])
+        let busy = h.model.page(try #require(h.model.chat))
+        #expect(busy.contains(#"<span class="busy">적용하는 중</span>"#))
+        for gone in ["apply", "dismiss", "retry", "edit"] { #expect(!busy.contains("folio://action/\(gone)/"), "\(gone)") }
+        h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
+        h.model.dismiss(message: answer.id, only: 0, to: true, course: h.course)
+        try await until(within: .seconds(120)) { h.model.applying.isEmpty }
+
+        #expect(h.asked.svgs == [Self.figure])
+        #expect(h.workspace.error == nil && h.model.status?.hasPrefix("적용했습니다") == true)
+        let applied = try #require(h.model.chat?.messages[1].proposals?[0])
+        #expect(applied.applied == true && applied.dismissed != true && applied.failure == nil)
+        // 제안의 ID는 과목 문서에 남아, 다른 기기가 같은 제안을 다시 적용하지 않는다.
+        let file = try #require(h.workspace.course(graphTheory)?.file)
+        #expect(file.hasApplied(id) && file.booklet(note: h.note, kind: .proof)?.problems == [h.theorem])
+        #expect(file.materials.contains { $0.path == "Study/EC4207-기말 02 Hall의 정리-Proofs.pdf" })
+        #expect(try solutionsTeX(h).contains("\\artfigure{art-\(h.theorem.uuidString)-proof-1.pdf}"))
+        #expect(h.model.page(try #require(h.model.chat)).contains("적용함"))
+    }
+
+    // 하나씩 그리지 못한 그림은 빼고 만들되, 어느 문제의 그림이 빠졌는지 알린다. 그림 없는 문제집이 성공으로만 보이면 빠진
+    // 것을 PDF를 열어 봐야 안다.
+    @Test func aFigureTheAppCannotDrawIsLeftOutAndNamed() async throws {
+        let h = try hall(draws: nil)
+        let answer = open([try proofBooklet(h)], in: h.model)
+        h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
+        try await until(within: .seconds(120)) { h.model.applying.isEmpty }
+        #expect(h.model.chat?.messages[1].proposals?[0].applied == true)
+        let told = try #require(h.workspace.error)
+        #expect(told.contains("1개") && told.contains("기말 02 Hall의 정리 Theorem 1 Hall"), "\(told)")
+        #expect(try !solutionsTeX(h).contains("\\artfigure{art-"))
+    }
+
+    // 그릴 수 없다는 것 말고 다른 거절은 승인 전에 그대로 보이고, 승인해도 빌드하지 않고 그 이유를 남긴다.
+    @Test func aBookletProposalIsStillRefusedForOtherReasons() async throws {
+        let h = try hall(translated: false)
+        let untranslated = try proofBooklet(h)
+        #expect(h.model.describe(untranslated).refusal?.contains("영어로 옮기지 않았습니다") == true)
+        let answer = open([untranslated], in: h.model)
+        #expect(!h.model.page(try #require(h.model.chat)).contains("folio://action/apply/"))
+        h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
+        try await until { h.model.applying.isEmpty }
+        let refused = try #require(h.model.chat?.messages[1].proposals?[0])
+        #expect(refused.applied != true && refused.failure?.contains("영어로 옮기지 않았습니다") == true)
+        #expect(h.asked.svgs.isEmpty && h.workspace.course(graphTheory)?.file.booklets.isEmpty == true)
+
+        // 손으로 만든 같은 이름의 PDF는 덮어쓰라고 한 제안만 바꾼다.
+        let made = try hall()
+        try FileManager.default.createDirectory(at: made.course.store.fileURL("Study"), withIntermediateDirectories: true)
+        try Data("%PDF by hand".utf8).write(to: made.course.store.fileURL("Study/EC4207-기말 02 Hall의 정리-Proofs.pdf"))
+        #expect(made.model.describe(try proofBooklet(made)).refusal?.contains("Folio가 만든 것이 아니라서") == true)
+        #expect(made.model.describe(try proofBooklet(made, overwrite: true)).refusal == nil)
+
+        // 빌드하지 않은 액션을 앱이 그대로 돌리면 액션이 거절한다. 그릴 수 없는 곳에서 직접 빌드하지 않는다는 규칙은 그대로다.
+        #expect(throws: ActionError.self) {
+            _ = try made.workspace.runThrowing(BookletMake(course: graphTheory, note: made.note, kind: .proof))
+        }
+    }
+
+    // 모두 적용은 답의 차례대로 한다. 문제집을 만드는 제안은 앞의 제안을 실행한 뒤에 빌드하고, 그동안 그 제안과 뒤의 제안이
+    // 차례를 기다린다. 과목의 연습 문제집(`problem collect`)도 다시 그린 문제 그림을 넣는다.
+    @Test func applyingAllBuildsACollectionInItsTurn() async throws {
+        let h = try hall()
+        let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect class="ink" width="20" height="20"/></svg>"#
+        let set = UUID()
+        let problem = Problem(number: "1", text: "Prove it.")
+        h.workspace.run(ProblemSetAdd(id: set, course: graphTheory, title: "Exercise 1", problems: [problem]))
+        h.workspace.run(ProblemFigureWrite(course: graphTheory, set: set, number: "1", figure: svg))
+        #expect(h.workspace.error == nil)
+        func proposal(_ action: some Action) throws -> ActionProposal {
+            ActionProposal(id: UUID(), command: type(of: action).command, input: try JSONValue(action))
+        }
+        let answer = open(
+            [
+                try proposal(ExamAdd(course: graphTheory, title: "앞 제안")),
+                try proposal(ProblemCollectionBuild(course: graphTheory, sets: [set])),
+                try proposal(ExamAdd(course: graphTheory, title: "뒤 제안")),
+            ], in: h.model)
+        #expect(ClaudeModel.offered(answer, superseded: [], describe: h.model.describe) == [0, 1, 2])
+
+        h.model.applyAll(message: answer.id, course: h.course, confirmed: false)
+        #expect(h.workspace.course(graphTheory)?.file.exams.map(\.title) == ["앞 제안"])
+        #expect(h.model.applying == [ProposalRef(message: answer.id, index: 1), ProposalRef(message: answer.id, index: 2)])
+        let busy = h.model.page(try #require(h.model.chat))
+        #expect(!busy.contains("folio://action/applyall/") && !busy.contains("folio://action/dismissall/"))
+        // 차례를 기다리는 제안을 그사이 따로 적용하거나, 모두 적용을 다시 눌러도 두 번 실행하지 않는다.
+        h.model.apply(message: answer.id, index: 2, course: h.course, confirmed: false)
+        h.model.applyAll(message: answer.id, course: h.course, confirmed: false)
+        #expect(h.workspace.course(graphTheory)?.file.exams.count == 1)
+        try await until(within: .seconds(120)) { h.model.applying.isEmpty }
+
+        #expect(h.workspace.error == nil && h.model.status == "제안 3개를 적용했습니다")
+        #expect(h.model.chat?.messages[1].proposals?.allSatisfy { $0.applied == true } == true)
+        #expect(h.workspace.course(graphTheory)?.file.exams.map(\.title) == ["앞 제안", "뒤 제안"])
+        #expect(h.asked.svgs.count == 1 && h.asked.svgs.first?.contains("<rect") == true)
+        let course = try #require(h.workspace.course(graphTheory))
+        let files = ProblemCollectionFiles(store: course.store, file: course.file, semester: nil, author: "", sets: [set])
+        #expect(try String(contentsOf: files.problemsTeX, encoding: .utf8).contains("\\artfigure{art-\(problem.id.uuidString).pdf}"))
     }
 
     @Test func aChatIsRenamedAndRemoved() throws {
