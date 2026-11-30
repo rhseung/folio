@@ -309,7 +309,7 @@ Me/GIST/
 - `fixture`는 이미 있는 폴더에 쓰지 않는다. 상황(`busyDay` 등)은 회차와 마감이 채워진 폴더다. 다른 `.pdf`는 열리지 않는 자리표시자지만, `busyDay`와 `manyExams`의 그래프 이론 렉처(`05_Matchings.pdf`)는 단원으로 나눈 24쪽 PDF(`SampleLecture`)다.
 - 앱을 설치할 때는 `install-release`로 커밋된 코드를 깨끗한 임시 워크트리에서 빌드한다(`docs/release.md`). iPad와 iPhone에는 `install-release --devices`나 `install-device`로 넣는다.
 - 서명은 팀 ID(`FOLIO_TEAM`)가 있을 때만 팀으로 하고 iCloud 권한을 넣는다. 없으면 Sign to Run Locally라 CI와 새 체크아웃이 설정 없이 빌드된다. 그렇게 빌드한 Mac 앱과 CLI는 시스템에 컨테이너를 묻지 못하므로, 팀으로 서명한 앱이 만들어 둔 컨테이너 폴더를 경로로 연다.
-- 모든 CLI 쓰기 명령은 `--dry-run`으로 먼저 본다. GIST 폴더는 `--gist <경로>`, `FOLIO_GIST`, 앱이 연 폴더, iCloud 컨테이너의 폴더 순으로 정한다.
+- 모든 CLI 쓰기 명령은 `--dry-run`으로 먼저 본다. GIST 폴더는 `--gist <경로>`, `FOLIO_GIST`, iCloud 컨테이너의 폴더, 앱이 연 폴더 순으로 정한다. 컨테이너를 앞에 두는 것은 앱과 같은 이유다.
 - 에이전트 스킬의 원본은 `sources/cli/commands/skill.swift`다. 고친 뒤 `mise run cli -- skill > .claude/skills/folio/SKILL.md`로 사본을 맞춘다(테스트가 확인한다).
 - `import notion`, `import notes`, `import exams`, `import units`, `import requirements`, `import handbook`이 읽는 파일은 실제 학업 데이터라 저장소에 넣지 않는다.
 - 이름을 바꾸거나 옮기는 일회성 도구(`cleanup apply`, `note retitle`, `recording retitle`, `transcript move`)는 실제 GIST 폴더에 사용자 승인 뒤에만 돌린다. 출처가 불확실한 파일은 `cleanup`이 검토 표시로 두고 `--include-flagged` 없이는 옮기지 않는다.

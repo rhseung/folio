@@ -23,6 +23,11 @@ enum CLI {
         if let path = given ?? ProcessInfo.processInfo.environment["FOLIO_GIST"] {
             return GISTStore(url: URL(filePath: (path as NSString).expandingTildeInPath, directoryHint: .isDirectory))
         }
+        // 앱과 같은 순서다(`Workspace.openAtLaunch`). 앱이 기억한 경로와 북마크는 옮기고 남긴 옛 폴더를 가리킬 수 있어서,
+        // 컨테이너에 GIST 폴더가 있으면 그것을 먼저 쓴다. 그러지 않으면 새 앱을 아직 띄우지 않은 Mac에서 옛 사본에 쓴다.
+        if let container = CloudContainer.documents(), CloudContainer.holdsGIST(container) {
+            return GISTStore(url: container)
+        }
         let app = UserDefaults(suiteName: appDefaults)
         if let path = app?.string(forKey: appPathKey), FileManager.default.fileExists(atPath: path) {
             return GISTStore(url: URL(filePath: path, directoryHint: .isDirectory))
@@ -32,10 +37,6 @@ enum CLI {
             let url = try? URL(resolvingBookmarkData: data, options: .withoutUI, bookmarkDataIsStale: &stale)
         {
             return GISTStore(url: url)
-        }
-        // 앱을 한 번도 열지 않은 Mac에서도 iCloud가 내려 준 컨테이너를 찾는다.
-        if let container = CloudContainer.documents(), CloudContainer.holdsGIST(container) {
-            return GISTStore(url: container)
         }
         throw CLIError(
             exit: .usage, message: String(localized: .gistUnknown),

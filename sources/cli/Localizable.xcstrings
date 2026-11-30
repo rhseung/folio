@@ -2163,7 +2163,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "GIST 폴더. 없으면 FOLIO_GIST, 그다음 앱이 연 폴더, 그다음 iCloud의 Folio 폴더"
+            "value": "GIST 폴더. 없으면 FOLIO_GIST, 그다음 iCloud의 Folio 폴더, 그다음 앱이 연 폴더"
           }
         }
       }
