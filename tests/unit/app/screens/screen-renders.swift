@@ -112,7 +112,33 @@ struct ScreenRenders {
             batches.append(
                 Batch(sheets: [(name, { AnyView(SearchPalette(workspace: workspace, query: query, close: {}, choose: { _, _ in })) })]))
         }
-        return batches
+        return batches + cards(workspace)
+    }
+
+    // 카드를 뒤집은 모습과 답한 모습이다. 답하면 넘긴 기록이 남아 다른 화면의 카드 상태가 바뀌므로, 맨 뒤에서 답하는 화면마다 따로 그린다.
+    func cards(_ workspace: Workspace) -> [Batch] {
+        let noted = workspace.currentCourses.lazy.compactMap { course in
+            workspace.study(of: course.id)?.allCards.first { $0.card.noteId != nil }.map { (course.id, $0.card) }
+        }.first
+        guard let (course, card) = noted, let note = card.noteId else { return [] }
+        func page(_ show: ScreenRequest.CardsShow) -> Screen {
+            let entry = Navigator.Entry(link: AppLink(.noteCards, note), course: course)
+            return (
+                "study-note-cards-\(show)",
+                { AnyView(ScreenView(workspace: workspace, entry: entry).environment(\.screenRequests, [.cards(show)])) }
+            )
+        }
+        func sheet(_ show: ScreenRequest.CardsShow?) -> Screen {
+            let requests: Set<ScreenRequest> = show.map { [.cards($0)] } ?? []
+            return (
+                "form-card-flip\(show.map { "-\($0)" } ?? "")",
+                { AnyView(CardFlipSheet(workspace: workspace, course: course, unit: card.unitId).environment(\.screenRequests, requests)) }
+            )
+        }
+        return [
+            Batch(pages: [page(.flipped)], sheets: [sheet(nil), sheet(.flipped)]), Batch(pages: [page(.answered)]),
+            Batch(sheets: [sheet(.answered)]),
+        ]
     }
 }
 

@@ -468,7 +468,8 @@ private struct Builder {
             return card
         }
         let cards = [
-            card("이웃 집합 $N(S)$", "$S$의 꼭짓점 가운데 하나와 이웃한 꼭짓점의 집합", "용어"),
+            // 한 줄에 한글, 영문, 코드, 수식이 섞인 카드다. 카드 글꼴이 이 넷을 어떻게 맞추는지 보인다.
+            card("이웃 집합 $N(S)$", "$S$의 꼭짓점 가운데 하나와 이웃한 꼭짓점의 집합(neighborhood). 코드에서는 \\texttt{neighbors(S)}로 쓴다.", "용어"),
             card("$X$를 포화하는 매칭", "$X$의 모든 꼭짓점을 덮는 매칭", "용어"),
             card("Hall의 조건", "모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$", "정리와 증명"),
             card(

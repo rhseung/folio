@@ -64,6 +64,17 @@ final class CardFlipModel {
         return (String(localized: .noteCardsVerdict(verdict.label, String(localized: answer ? .solveTrue : .solveFalse))), verdict.tone)
     }
 
+    // 화면 확인의 요청을 따른다. 답한 모습은 참거짓 카드가 나올 때까지 앞뒤 카드를 넘기고 그 카드에 답한다.
+    func show(_ show: ScreenRequest.CardsShow) {
+        switch show {
+        case .flipped:
+            if current?.kind == .flip { flipped = true }
+        case .answered:
+            while current?.kind == .flip { mark(known: true) }
+            pick(true)
+        }
+    }
+
     func againUnknown() {
         let again = Set(unknown)
         deck = deck.filter { again.contains($0.id) }

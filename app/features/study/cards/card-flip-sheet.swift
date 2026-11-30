@@ -4,6 +4,7 @@ import SwiftUI
 struct CardFlipSheet: View {
     @State private var model: CardFlipModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.screenRequests) private var requests
 
     init(workspace: Workspace, course: UUID, unit: UUID?, scope: [UUID]? = nil) {
         _model = State(initialValue: CardFlipModel(workspace: workspace, courseId: course, unitId: unit, scope: scope))
@@ -38,6 +39,7 @@ struct CardFlipSheet: View {
         .frame(width: Theme.Size.solveSetup)
         .background(Theme.Palette.page)
         .font(Theme.Typeface.body)
+        .onChange(of: requests.cards, initial: true) { _, show in if let show { model.show(show) } }
     }
 
     // 앞면을 누르면 뒤집는다. 스페이스 키도 같다.

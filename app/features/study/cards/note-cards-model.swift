@@ -130,6 +130,20 @@ final class NoteCardsModel {
         focus = .some(section(of: card))
     }
 
+    // 화면 확인의 요청을 따른다. 답한 모습은 앞뒤 카드를 앎으로, 참거짓 카드를 참으로 답해 맞힌 카드와 틀린 카드를 함께 보인다.
+    func show(_ show: ScreenRequest.CardsShow) {
+        for record in study?.cards(ofNote: noteId) ?? [] {
+            let card = record.card
+            switch card.kind {
+            case .flip:
+                reveal(card)
+                if show == .answered { mark(card, known: true) }
+            case .trueFalse:
+                if show == .answered { pick(card, answer: true) }
+            }
+        }
+    }
+
     // 절을 찾지 못하는 카드는 노트 전체의 묶음에 있다.
     private func section(of card: StudyCard) -> String? {
         card.noteSection.flatMap { anchor in outline.contains { $0.anchor == anchor } ? anchor : nil }
