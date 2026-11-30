@@ -118,6 +118,12 @@ struct ChatTests {
         #expect(ClaudeClient.history(ChatMessage(role: .assistant, text: "그냥 답", at: now)) == "그냥 답")
     }
 
+    @Test func historySaysWhenAProposalWasRejected() {
+        let rejected = ActionProposal(command: "note add", input: .object([:]), dismissed: true)
+        let message = ChatMessage(role: .assistant, text: "답", at: .now, proposals: [rejected])
+        #expect(ClaudeClient.history(message).contains("not applied; the user rejected it"))
+    }
+
     @Test func historySaysWhichProposalsWereSuperseded() async throws {
         let first = ActionProposal(
             command: "note write", input: .object(["course": .string("c"), "note": .string("Notes/a.md"), "text": .string("1")]))

@@ -40,7 +40,7 @@ struct ClaudePanel: View {
                 Theme.Palette.lineSoft.frame(height: 1)
                 conversation
             }
-            if model.sending || model.status != nil { statusLine }
+            if !model.compact, model.sending || model.status != nil { statusLine }
             ChatComposer(model: model, course: course, close: close)
         }
         .font(Theme.Typeface.body)
@@ -52,6 +52,7 @@ struct ClaudePanel: View {
         .task(id: [openNote] + alsoOpen.map(Optional.some)) { model.loadOpenNote(openNote, alsoOpen: alsoOpen, course: course) }
         .onChange(of: panes, initial: true) { _, panes in model.panes = panes }
         .onChange(of: selection, initial: true) { _, selection in model.pick(selection) }
+        .onChange(of: requests) { _, requests in model.follow(requests) }
         .dropDestination(for: URL.self) { urls, _ in model.attach(urls, course: course) }
         .onChange(of: incoming, initial: true) { _, item in
             guard let item else { return }
@@ -123,7 +124,8 @@ struct ClaudePanel: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(Theme.Inset.control)
             .surface(Theme.Palette.fill, in: .capsule)
-            .onAppear { renaming = true }
+            // 바깥 요청으로 연 패널은 키보드를 가져가지 않는다. 화면을 확인하는 동안 사용자가 다른 앱에 치던 글이 여기로 들어온다.
+            .onAppear { renaming = !requests.contains(.claude) }
         Button {
             model.rename(course: course)
         } label: {

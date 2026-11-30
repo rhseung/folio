@@ -24,8 +24,9 @@ struct WindowClaude: View {
         let accent = target.course.map { workspace.accent($0) } ?? .graphite
         VStack(alignment: .trailing, spacing: Theme.Space.m) {
             if shown {
+                let model = models.model(for: target.course, workspace: workspace)
                 ClaudePanel(
-                    model: models.model(for: target.course, workspace: workspace),
+                    model: model,
                     course: target.course.flatMap { workspace.course($0) }, openNote: target.note,
                     alsoOpen: target.alsoOpen, panes: Self.context(panes: panes, folded: folded, workspace: workspace),
                     selection: selection, incoming: $incoming,
@@ -39,10 +40,11 @@ struct WindowClaude: View {
                 .id(target.course)
                 // 유리 안에서는 컨트롤을 단색 채움이 아니라 옅은 색으로 그린다. `floatingGlass()` 안에서 설정해야
                 // 하고, 밖에서 설정하면 유리 대신 옅은 색을 그린다.
-                .environment(\.onGlass, true)
+                // 접으면 바깥 패널 없이 입력 칸만 남는다. 입력 칸이 제 유리를 그리도록 유리 위 표시를 끄고, 높이도 입력 칸에 맞춘다.
+                .environment(\.onGlass, !model.compact)
                 // 고정 폭은 좁은 창의 가장자리를 넘었으므로, 칸들이 좁으면 이보다 좁게 둔다.
-                .frame(maxWidth: width, maxHeight: Self.maxHeight)
-                .floatingGlass()
+                .frame(maxWidth: width, maxHeight: model.compact ? nil : Self.maxHeight)
+                .modifier(PanelGlass(shown: !model.compact))
                 .overlay(alignment: .leading) { resizeHandle }
                 .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
             }
@@ -128,5 +130,13 @@ struct WindowClaude: View {
                     shows: folded.contains(i) ? nil : workspace.paneMark(of: entry, trail: panes.trails[i]).title,
                     focused: i == panes.focus)
             })
+    }
+}
+
+private struct PanelGlass: ViewModifier {
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        if shown { content.floatingGlass() } else { content }
     }
 }

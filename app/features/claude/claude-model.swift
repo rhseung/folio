@@ -320,6 +320,8 @@ final class ClaudeModel {
 
     func send(_ question: String, course: LoadedCourse?) {
         guard hasKey, !sending else { return }
+        // 접은 채로 보내면 답이 보이지 않으므로 펼친다.
+        compact = false
         // "다시 보내기"는 입력 칸의 글이 아니라 실패한 질문을 보낸다. 그사이 새로 쓴 글은 지우지 않는다.
         if draft.trimmingCharacters(in: .whitespacesAndNewlines) == question { draft = "" }
         let open = chats.first { $0.model.id == chatID }
@@ -453,6 +455,33 @@ final class ClaudeModel {
 
     func stop() { answer?.cancel() }
 
+    // 화면 확인의 요청을 따른다. 앞 요청이 남긴 상태를 지우고 새 요청의 상태만 둔다.
+    func follow(_ requests: Set<ScreenRequest>) {
+        let shows = requests.compactMap { request -> ScreenRequest.ClaudeShow? in
+            if case .claudeShow(let show) = request { show } else { nil }
+        }
+        guard !shows.isEmpty || followed else { return }
+        followed = !shows.isEmpty
+        draft = ""
+        cancelEditing()
+        shownContext = []
+        renaming = nil
+        compact = false
+        pick(nil)
+        for show in shows {
+            switch show {
+            case .draft(let text): draft = text
+            case .editing: if let chat, let last = Self.lastExchange(chat) { edit(last.question.id) }
+            case .context: shownContext = Set(chat?.messages.last { $0.role == .assistant }.map { [$0.id] } ?? [])
+            case .renaming: startRenaming()
+            case .compact: compact = true
+            case .selection(let text): pick(ContextBuilder.selection(text, in: chat?.title ?? ""))
+            }
+        }
+    }
+
+    private var followed = false
+
     func startRenaming() { renaming = chat?.title }
 
     func rename(course: LoadedCourse?) {
@@ -497,6 +526,14 @@ final class ClaudeModel {
             UIPasteboard.general.string = message.text
             #endif
             status = String(localized: .claudeStatusCopied)
+        case "dismiss":
+            guard parts.count == 4, let index = Int(parts[3]) else { break }
+            dismiss(message: id, only: index, to: true, course: course)
+        case "restore":
+            guard parts.count == 4, let index = Int(parts[3]) else { break }
+            dismiss(message: id, only: index, to: false, course: course)
+        case "dismissall":
+            dismiss(message: id, only: nil, to: true, course: course)
         case "retry":
             retry(course: course)
         case "edit":
@@ -533,8 +570,10 @@ final class ClaudeModel {
         let line: ProposalLine
         if let action = workspace.action(proposal) {
             let pending = proposal.applied != true
+            // 기다리는 제안은 할 일의 꼴로 보인다. 완료 문구 그대로면 이미 한 일처럼 읽힌다.
+            let summary = workspace.summary(action)
             line = ProposalLine(
-                text: workspace.summary(action), refusal: pending ? workspace.refusal(action) : nil,
+                text: pending ? ProposalPhrase.pending(summary) : summary, refusal: pending ? workspace.refusal(action) : nil,
                 change: pending ? change(proposal) : nil)
         } else {
             line = ProposalLine(text: proposal.command, refusal: String(localized: .claudeProposalUnknown))
@@ -574,7 +613,7 @@ final class ClaudeModel {
     static func offered(_ message: ChatMessage, superseded: Set<ProposalRef>, describe: (ActionProposal) -> ProposalLine) -> [Int] {
         var offered: [Int] = []
         for (i, p) in (message.proposals ?? []).enumerated()
-        where p.applied != true && !superseded.contains(ProposalRef(message: message.id, index: i)) {
+        where p.applied != true && p.dismissed != true && !superseded.contains(ProposalRef(message: message.id, index: i)) {
             switch waiting(message, i, superseded: superseded, describe: describe) {
             case nil: if describe(p).refusal == nil { offered.append(i) }
             case .earlier(let before)?: if before.allSatisfy(offered.contains) { offered.append(i) }
@@ -590,7 +629,8 @@ final class ClaudeModel {
     ) -> ChatMessage.Waiting? {
         let proposals = message.proposals ?? []
         return message.waiting(index) { j in
-            superseded.contains(ProposalRef(message: message.id, index: j)) || describe(proposals[j]).refusal != nil
+            superseded.contains(ProposalRef(message: message.id, index: j)) || proposals[j].dismissed == true
+                || describe(proposals[j]).refusal != nil
         }
     }
 
@@ -627,6 +667,21 @@ final class ClaudeModel {
         }
 
         if run(action, proposal, at: index, of: m, in: &doc) { status = String(localized: .claudeStatusApplied(workspace.summary(action))) }
+        save(doc, course: course)
+    }
+
+    // 거절은 파일을 바꾸지 않고 대화에만 남기므로 묻지 않는다. 되돌리면 다시 승인을 기다린다. `only`가 없으면 그 답에서
+    // 기다리는 제안을 모두 거절한다.
+    func dismiss(message: UUID, only index: Int?, to dismissed: Bool, course: LoadedCourse?) {
+        guard var doc = current, let m = doc.model.messages.firstIndex(where: { $0.id == message }),
+            let proposals = doc.model.messages[m].proposals
+        else { return }
+        let replaced = superseded(doc.model)
+        for i in proposals.indices where index == nil || i == index {
+            guard proposals[i].applied != true, !replaced.contains(ProposalRef(message: message, index: i)) else { continue }
+            doc.model.messages[m].proposals?[i].dismissed = dismissed ? true : nil
+        }
+        guard doc.model.messages[m].proposals != proposals else { return }
         save(doc, course: course)
     }
 
@@ -779,19 +834,36 @@ final class ClaudeModel {
                         if p.applied != true, !replaced, let waiting = Self.waiting(m, i, superseded: superseded, describe: describe) {
                             line.refusal = Self.reason(waiting)
                         }
+                        let dismissed = p.applied != true && p.dismissed == true
+                        // 적용할 수 없는 제안도 거절할 수 있다. 그렇지 않으면 기다리는 목록에서 뺄 길이 없다.
+                        let reject =
+                            #"<a class="no" href="folio://action/dismiss/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalDismiss))</a>"#
                         let button =
                             p.applied == true
                             ? #"<span class="done">\#(String(localized: .claudeProposalApplied))</span>"#
-                            : replaced
-                                ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
-                                : line.refusal.map { _ in #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"# }
-                                    ?? #"<a href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#
-                        let why = p.applied == true || replaced ? nil : line.refusal ?? p.failure
+                            : dismissed
+                                ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
+                                    + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
+                                : replaced
+                                    ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
+                                    : reject
+                                        + (line.refusal.map { _ in
+                                            #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
+                                        }
+                                            ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
+                        let why = p.applied == true || replaced || dismissed ? nil : line.refusal ?? p.failure
                         let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
-                        let change = replaced ? "" : line.change.map(changeHTML) ?? ""
+                        let change = replaced || dismissed ? "" : line.change.map(changeHTML) ?? ""
                         return
-                            #"<div class="proposal"><div class="row"><span>\#(escape(line.text))\#(reason)</span>\#(button)</div>\#(change)</div>"#
+                            #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="row"><span>\#(escape(line.text))\#(reason)</span><span class="buttons">\#(button)</span></div>\#(change)</div>"#
                     }.joined()
+                    let waiting = (m.proposals ?? []).enumerated().count { i, p in
+                        p.applied != true && p.dismissed != true && !superseded.contains(ProposalRef(message: m.id, index: i))
+                    }
+                    let dismissAll =
+                        waiting < 2
+                        ? ""
+                        : #"<a class="dismiss-all" href="folio://action/dismissall/\#(m.id)">\#(String(localized: .claudeProposalDismissAll))</a>"#
 
                     let applyAll =
                         offered < 2
@@ -808,7 +880,7 @@ final class ClaudeModel {
                     // 복사와 "모두 적용"을 한 줄에 둔다. 따로 두면 오른쪽 단추 아래 왼쪽에 아이콘 하나가 떨어져 보인다.
                     return #"""
                         <div class="msg assistant" data-id="\#(m.id)">\#(body)\#(proposals)<div class="actions">\#
-                        <span class="icons">\#(icons)</span>\#(applyAll)</div>\#(context)</div>
+                        <span class="icons">\#(icons)</span><span class="ends">\#(dismissAll)\#(applyAll)</span></div>\#(context)</div>
                         """#
                 }
             }
@@ -828,6 +900,8 @@ final class ClaudeModel {
     static let editIcon = picture(#"<path d="M10.5 2.5l3 3-8 8-3.5.5.5-3.5z"/><path d="M9 4l3 3"/>"#)
     static let contextIcon = picture(#"<path d="M3 4.5h10M3 8h10M3 11.5h6"/>"#)
 
+    // 아이콘 줄은 말풍선이나 답에서 10px 아래에 선다. 오른쪽에 알약 단추가 있으면 줄이 그만큼 높아져 가운데에 선 아이콘이
+    // 내려가므로 그 줄만 위 여백을 줄인다. 그러지 않으면 답 아래의 아이콘이 내 말풍선 아래의 것보다 멀어 보인다.
     // 대화는 유리 패널 위에 놓인다. 웹 페이지는 `\.onGlass`를 받지 못하므로, 노트 CSS의 불투명한 채움(`--fill`,
     // `--code-fill`)을 여기서 글자색 wash로 바꿔 네이티브 구성 요소와 같은 규칙을 따르게 한다. 내 말풍선은 과목색으로 채우고
     // 그 안의 변수를 흰 글자 기준으로 다시 정한다. 변수는 선언한 요소에서 계산되어 내려가기 때문이다. 과목색 채움은 내 말풍선만
@@ -847,23 +921,29 @@ final class ClaudeModel {
             .user { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--accent-fill); color: var(--on-fill);
               --text: var(--on-fill); --wash: \(onFill); --fill: var(--wash); --code-fill: var(--wash); }
             .user a, .user a.wikilink.missing { color: inherit; background-image: none; text-decoration: underline; }
-            .actions { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
-            .proposal + .actions { margin-top: 12px; }
-            .actions .icons, .mine .actions { display: flex; gap: 14px; }
-            .mine .actions { justify-content: flex-end; margin-top: 10px; margin-right: -6px; }
-            .actions a.icon { display: inline-flex; padding: 6px; margin: -6px 0 -6px -6px; border-radius: 8px; color: var(--text-3); background-image: none; }
+            .actions { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+            .actions:has(.ends a) { margin-top: 6px; }
+            .actions .icons, .mine .actions { display: flex; gap: 2px; }
+            .mine .actions { justify-content: flex-end; margin-top: 10px; }
+            .actions a.icon { display: inline-flex; padding: 6px; margin: -6px 0; border-radius: 8px; color: var(--text-3); background-image: none; }
             .sent { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 12px; color: var(--text-2); }
             .sent .label { color: var(--text-3); } .sent .label:not(:first-child) { margin-top: 8px; }
             .sent ul { margin: 4px 0 0; padding-left: 16px; } .sent li { margin: 2px 0; }
             .actions a.icon:hover { color: var(--text); background: var(--wash); background-image: none; border-radius: 8px; }
-            .actions svg { display: block; width: 16px; height: 16px; }
+            .actions svg { display: block; width: 14px; height: 14px; }
             .proposal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 13px; }
             .proposal .row { display: flex; align-items: baseline; gap: 12px; }
             .proposal .row > span:first-child { flex: 1; }
             .proposal .off, .proposal .done { color: var(--text-3); cursor: default; font-size: 12px; white-space: nowrap; }
-            .proposal .row > a, .actions a.apply-all { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
-              white-space: nowrap; background-image: none; background-color: \(tint); color: var(--accent-ink); }
-            .proposal .row > a:hover, .actions a.apply-all:hover { background-image: none; border-radius: 999px; filter: brightness(0.94); }
+            .proposal .buttons, .actions .ends { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+            .proposal .buttons a.yes, .proposal .buttons a.no, .actions .ends a { display: inline-block; padding: 4px 12px; border-radius: 999px;
+              font-size: 12px; font-weight: 600; white-space: nowrap; background-image: none; }
+            .proposal .buttons a.yes, .actions a.apply-all { background-color: \(tint); color: var(--accent-ink); }
+            .proposal .buttons a.no, .actions a.dismiss-all { background-color: var(--wash); color: var(--text-2); }
+            .proposal .buttons a.yes:hover, .proposal .buttons a.no:hover, .actions .ends a:hover { background-image: none; border-radius: 999px;
+              filter: brightness(0.94); }
+            .proposal .buttons a.undo { font-size: 12px; color: var(--text-2); }
+            .proposal.dismissed .row > span:first-child { color: var(--text-3); text-decoration: line-through; }
             .proposal .why { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
             .change { margin-top: 8px; } .change summary { font-size: 12px; color: var(--text-2); cursor: default; }
             .diff { margin-top: 8px; padding: 4px 0; border-radius: 8px; background: var(--wash); overflow-x: auto;
@@ -877,8 +957,10 @@ final class ClaudeModel {
               box-shadow: inset 0 0 0 1px var(--line-soft); }
             .figure img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
             @media (pointer: coarse) {
-              .actions a.icon { padding: 14px; margin: -14px 0 -14px -14px; }
-              .proposal .row > a, .actions a.apply-all { padding: 14px 16px; }
+              .actions .icons, .mine .actions { gap: 0; }
+              .actions a.icon { padding: 14px; margin: -14px 0; }
+              .proposal .buttons a.yes, .proposal .buttons a.no, .actions .ends a { padding: 14px 16px; }
+              .proposal .buttons a.undo { padding: 14px 4px; }
             }
             """
     }()

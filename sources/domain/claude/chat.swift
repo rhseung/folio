@@ -42,7 +42,7 @@ extension Chat {
         let superseded = supersededProposals(targets: targets)
         return messages.flatMap { m in
             (m.proposals ?? []).enumerated().compactMap { i, p -> Proposal? in
-                guard p.applied != true, !superseded.contains(ProposalRef(message: m.id, index: i)) else { return nil }
+                guard p.applied != true, p.dismissed != true, !superseded.contains(ProposalRef(message: m.id, index: i)) else { return nil }
                 let source = ChatProposal(course: course, chat: id, chatTitle: title, message: m.id, index: i, proposal: p)
                 return Proposal(kind: .claude, source: .claude(source), action: p)
             }

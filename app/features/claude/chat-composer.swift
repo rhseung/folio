@@ -8,6 +8,7 @@ struct ChatComposer: View {
     @Bindable var model: ClaudeModel
     let course: LoadedCourse?
     let close: () -> Void
+    @Environment(\.screenRequests) private var requests
     @FocusState private var focused: Bool
     #if os(macOS)
     @State private var pasteMonitor: Any?
@@ -17,32 +18,21 @@ struct ChatComposer: View {
 
     var body: some View {
         let enabled = model.hasKey, sending = model.sending
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if model.editing != nil {
-                HStack(spacing: Theme.Space.s) {
-                    Caption(String(localized: .claudeEditing))
-                    Spacer(minLength: 0)
-                    Button {
-                        model.cancelEditing()
-                    } label: {
-                        Image(systemName: "xmark").font(Theme.Glyph.small.weight(.semibold))
-                    }
-                    .buttonStyle(.ghost)
-                    .help(Text(.claudeEditingCancel))
-                    .accessibilityLabel(Text(.claudeEditingCancel))
-                }
-            }
+        VStack(spacing: 0) {
+            if model.editing != nil { editingTab }
             field(enabled: enabled, sending: sending)
+                .padding(.horizontal, Theme.Space.m)
+                .padding(.vertical, Theme.Space.l)
+                .floatingGlass()
         }
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.vertical, Theme.Space.l)
-        .floatingGlass()
-        .padding(Theme.Space.m)
+        // 접으면 바깥 패널이 없으므로 여백도 두지 않는다.
+        .padding(model.compact ? 0 : Theme.Space.m)
         // 터치 기기에서는 포커스를 주지 않는다. 패널을 열자마자 화면 키보드가 올라와 보던 내용을 가린다.
         #if os(macOS)
-        .onAppear { focused = enabled }
+        // 바깥 요청으로 연 패널은 키보드를 가져가지 않는다. 화면을 확인하는 동안 사용자가 다른 앱에 치던 글이 여기로 들어온다.
+        .onAppear { focused = enabled && !requests.contains(.claude) }
         #endif
-        .onChange(of: model.editing) { _, editing in if editing != nil { focused = true } }
+        .onChange(of: model.editing) { _, editing in if editing != nil, !requests.contains(.claude) { focused = true } }
         .onChange(of: model.voice.text) { _, _ in model.heard() }
         .onDisappear { Task { await model.voice.stop() } }
         // 낱말 처음에 `@`를 치면 맥락에 더할 것을 고르는 목록을 연다. 그 `@`는 글에 남기지 않는다.
@@ -71,6 +61,28 @@ struct ChatComposer: View {
         }
     }
     #endif
+
+    // 입력 칸은 건드리지 않고 그 위에 얹힌 띠로 보인다. 입력 칸보다 조금 좁고 아래 모서리가 각져서 입력 칸에 붙은 것으로 읽힌다.
+    var editingTab: some View {
+        HStack(spacing: Theme.Space.s) {
+            Image(systemName: "pencil").font(Theme.Glyph.regular).foregroundStyle(Theme.Palette.textTertiary).accessibilityHidden(true)
+            Caption(String(localized: .claudeEditing))
+            Spacer(minLength: 0)
+            Button {
+                model.cancelEditing()
+            } label: {
+                Image(systemName: "xmark").font(Theme.Glyph.small.weight(.semibold)).accessibilityLabel(Text(.claudeEditingCancel))
+            }
+            .buttonStyle(.ghost)
+            .help(Text(.claudeEditingCancel))
+        }
+        .padding(.horizontal, Theme.Space.m)
+        .padding(.vertical, Theme.Space.s)
+        .surface(
+            Theme.Palette.fill, in: UnevenRoundedRectangle(topLeadingRadius: Theme.Radius.block, topTrailingRadius: Theme.Radius.block)
+        )
+        .padding(.horizontal, Theme.Space.m)
+    }
 
     // Esc는 고치는 중이면 고치기를 그만두고, 아니면 패널을 닫는다.
     func escape() {

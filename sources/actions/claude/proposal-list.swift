@@ -42,7 +42,7 @@ public struct ProposalList {
                 return Item(
                     id: p.id, kind: p.kind, course: source.course, chat: source.chat, chatTitle: source.chatTitle,
                     proposal: source.proposal.id, command: source.proposal.command, input: source.proposal.input,
-                    summary: Actions.summary(source.proposal, ctx: ctx.base) ?? source.proposal.command)
+                    summary: Actions.summary(source.proposal, ctx: ctx.base).map(ProposalPhrase.pending) ?? source.proposal.command)
             }
         }
     }

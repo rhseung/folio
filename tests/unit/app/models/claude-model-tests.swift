@@ -173,7 +173,7 @@ struct ClaudeModelTests {
         model.select(chat.id)
         let page = ClaudeModel.html(chat, describe: model.describe)
         #expect(page.contains(#"<div class="proposal"><div class="row"><span>"#))
-        #expect(page.contains(#"<a href="folio://action/apply/\#(answer.id)/0">"#))
+        #expect(page.contains(#"<a class="yes" href="folio://action/apply/\#(answer.id)/0">"#))
         #expect(!page.contains("SQL("))
 
         model.apply(message: answer.id, index: 0, course: course, confirmed: false)
@@ -539,6 +539,37 @@ struct ClaudeModelTests {
 
         model.removeChat(course: nil)
         #expect(try #require(workspace.gist).chatFolder.chats().isEmpty)
+    }
+
+    @Test func aProposalIsRejectedAndRestored() throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace)
+        let course = try #require(workspace.course(graphTheory))
+        model.load(course)
+        func add(_ title: String) throws -> ActionProposal {
+            ActionProposal(id: UUID(), command: NoteAdd.command, input: try JSONValue(NoteAdd(course: graphTheory, title: title)))
+        }
+        let answer = open([try add("첫 노트"), try add("둘째 노트")], in: model)
+        func proposals() -> [ActionProposal] { model.chat?.messages[1].proposals ?? [] }
+        func page() throws -> String { ClaudeModel.html(try #require(model.chat), describe: model.describe) }
+
+        // 기다리는 제안은 할 일의 꼴로 보이고, 거절과 적용을 함께 내놓는다.
+        #expect(try page().contains("만들기") && !(try page().contains("만들었습니다")))
+        #expect(try page().contains("folio://action/dismiss/\(answer.id)/0") && page().contains("folio://action/dismissall/\(answer.id)"))
+
+        model.dismiss(message: answer.id, only: 0, to: true, course: course)
+        #expect(proposals().map { $0.dismissed == true } == [true, false])
+        #expect(ClaudeModel.offered(try #require(model.chat?.messages[1]), superseded: [], describe: model.describe) == [1])
+        #expect(try page().contains("folio://action/restore/\(answer.id)/0") && !page().contains("folio://action/apply/\(answer.id)/0"))
+        #expect(try course.store.chats().first?.model.messages[1].proposals?.first?.dismissed == true)
+        #expect(try #require(model.chat).pending(course: graphTheory, targets: Actions.targets).count == 1)
+
+        model.dismiss(message: answer.id, only: 0, to: false, course: course)
+        #expect(proposals().allSatisfy { $0.dismissed != true })
+
+        model.dismiss(message: answer.id, only: nil, to: true, course: course)
+        #expect(proposals().allSatisfy { $0.dismissed == true })
+        #expect(try #require(model.chat).pending(course: graphTheory, targets: Actions.targets).isEmpty)
     }
 
     @Test func aChatIsRenamedAndRemoved() throws {
