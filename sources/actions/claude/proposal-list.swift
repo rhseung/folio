@@ -30,9 +30,14 @@ public struct ProposalList {
     public func read(_ ctx: ReadContext) throws -> [Item] {
         let all = ctx.courses()
         let applied = Set(all.flatMap { $0.file.appliedProposals ?? [] })
+        // 과목 밖 대화(GIST 폴더의 `.folio/chats`)의 제안은 그 제안이 가리키는 과목 아래에 싣는다. 과목을 가리키지 않는 제안은
+        // 과목마다 나누는 이 목록에 자리가 없다.
+        let outside = ((try? ctx.base.gist.chatFolder.chats()) ?? []).map { $0.model.markingApplied(applied) }
         return all.filter { course == nil || $0.id == course }.flatMap { c in
             let chats = ((try? c.store.chats()) ?? []).map { $0.model.markingApplied(applied) }
-            return chats.flatMap { $0.pending(course: c.id, targets: Actions.targets) }.compactMap { p -> Item? in
+            let own = chats.flatMap { $0.pending(course: c.id, targets: Actions.targets) }
+            let pointed = outside.flatMap { $0.pending(course: c.id, targets: Actions.targets) }.filter { Self.points($0, at: c.id) }
+            return (own + pointed).compactMap { p -> Item? in
                 guard case .claude(let source) = p.source else { return nil }
                 return Item(
                     id: p.id, kind: p.kind, course: source.course, chat: source.chat, chatTitle: source.chatTitle,
@@ -40,5 +45,10 @@ public struct ProposalList {
                     summary: Actions.summary(source.proposal, ctx: ctx.base) ?? source.proposal.command)
             }
         }
+    }
+
+    static func points(_ proposal: Proposal, at course: UUID) -> Bool {
+        guard case .claude(let source) = proposal.source, case .string(let named)? = source.proposal.input["course"] else { return false }
+        return UUID(uuidString: named) == course
     }
 }

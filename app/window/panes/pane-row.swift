@@ -93,6 +93,7 @@ struct PaneRow: View {
                 .environment(\.paneNotes, PaneNotes(panes: panes, pane: id))
                 .environment(\.askClaude, askClaude)
                 .environment(\.selectClaude) { text in select(text, in: id) }
+                .environment(\.openClaude) { claude = true }
                 .modifier(PaneScreenWidth(panes: panes, index: i, kept: kept, sizes: sizes))
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in

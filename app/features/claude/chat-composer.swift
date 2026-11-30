@@ -81,6 +81,17 @@ struct ChatComposer: View {
         // 마지막 baseline에 맞추므로 긴 글은 위로 자라고 버튼은 마지막 줄 옆에 남는다. 버튼의 중심은 그 baseline보다
         // 4.5pt 위, 즉 13pt 한글 줄의 가운데에 있다. 이미지의 아래 끝에 맞추면 글이 2-3pt 아래로 처졌다.
         HStack(alignment: .lastTextBaseline, spacing: Theme.Space.s) {
+            if model.compact {
+                Button {
+                    model.compact = false
+                } label: {
+                    Image(systemName: "chevron.up").font(Theme.Glyph.line).accessibilityLabel(Text(.claudeExpand))
+                }
+                .buttonStyle(.ghost)
+                .help(Text(.claudeExpand))
+                .frame(height: 0)
+                .alignmentGuide(.lastTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
+            }
             TextField(String(localized: enabled ? .claudeAsk : .claudeAskDisabled), text: $model.draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...8)

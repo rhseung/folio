@@ -32,6 +32,8 @@ import WebKit
     // 애셋 서랍의 크게 보기다. 처음 그린 뒤 첫 그림을 그림 보기로 열고, 사용자가 그림 보기를 닫으면 부른다.
     var figureOnly: (@MainActor () -> Void)?
     var select: (@MainActor (String?) -> Void)?
+    var openClaude: (@MainActor () -> Void)?
+    fileprivate(set) var selectedText: String?
     private var figureOpened = false
 
     private(set) var ready = false
@@ -310,6 +312,7 @@ import WebKit
             if body["type"] as? String == "selection" {
                 page?.selectionAnchor = anchor
                 page?.selectionCallout = callout
+                page?.selectedText = body["text"] as? String
                 page?.select?(body["text"] as? String)
             }
             if body["type"] as? String == "figureClosed" { page?.figureOnly?() }

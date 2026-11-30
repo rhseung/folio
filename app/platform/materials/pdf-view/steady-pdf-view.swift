@@ -4,6 +4,18 @@ import PDFKit
 import SwiftUI
 
 final class SteadyPDFView: PDFView {
+    #if os(iOS)
+    var openClaude: (@MainActor () -> Void)?
+
+    // 고른 글은 이미 패널의 맥락에 실려 있다. 이 메뉴는 그 패널을 연다.
+    override func buildMenu(with builder: any UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .context, currentSelection?.string?.isEmpty == false, let openClaude else { return }
+        let ask = UIAction(title: String(localized: .courseClaudeAsk), image: UIImage(systemName: "sparkle")) { _ in openClaude() }
+        builder.insertChild(UIMenu(options: .displayInline, children: [ask]), atStartOfMenu: .root)
+    }
+    #endif
+
     private var held: PDFDestination?
     private var settled: PDFDestination?
     private var letGo: DispatchWorkItem?

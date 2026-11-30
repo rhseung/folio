@@ -50,11 +50,21 @@ struct WindowClaude: View {
                 shown.toggle()
             } label: {
                 Image(systemName: shown ? "xmark" : "sparkle")
+                    .accessibilityHidden(true)
                     .font(Theme.Glyph.fab)
                     .foregroundStyle(shown ? Theme.Palette.textSecondary : accent.color)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: Theme.Size.fab, height: Theme.Size.fab)
                     .glassEffect(.regular.interactive(), in: .circle)
+                    // 고른 글이 맥락에 실려 기다리고 있다는 표시다. 패널을 열면 그 글이 "선택" 항목으로 보인다.
+                    .overlay(alignment: .topTrailing) {
+                        if selection != nil, !shown {
+                            Circle().fill(accent.color).frame(width: Theme.Size.smallDot, height: Theme.Size.smallDot).padding(
+                                Theme.Space.s
+                            )
+                            .accessibilityHidden(true)
+                        }
+                    }
                     .contentShape(.circle)
             }
             .buttonStyle(.pointing(.plain))

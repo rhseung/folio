@@ -860,6 +860,7 @@ final class SourceTextView: NoteTextView, NSTextViewDelegate {
 final class SourceTextView: NoteTextView, UITextViewDelegate {
     var onChange: () -> Void = {}
     var onSelect: @MainActor (String?) -> Void = { _ in }
+    var openClaude: (@MainActor () -> Void)?
     var openGuide: @MainActor () -> Void = {}
     var onScroll: @MainActor (Int, Double) -> Void = { _, _ in }
     var saveFile: (String, Data) -> String? = { _, _ in nil }
@@ -1007,6 +1008,12 @@ final class SourceTextView: NoteTextView, UITextViewDelegate {
             return false
         }
         return true
+    }
+
+    func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard range.length > 0, let openClaude else { return nil }
+        let ask = UIAction(title: String(localized: .courseClaudeAsk), image: UIImage(systemName: "sparkle")) { _ in openClaude() }
+        return UIMenu(children: suggestedActions + [ask])
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {

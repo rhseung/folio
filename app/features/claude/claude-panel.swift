@@ -7,6 +7,8 @@ extension EnvironmentValues {
     @Entry var askClaude: (@MainActor (ContextItem) -> Void)?
     // 화면이 지금 고른 글을 알린다. 고른 것이 없어지면 nil을 보낸다. 어느 칸의 무엇인지는 칸 줄이 붙인다.
     @Entry var selectClaude: (@MainActor (String?) -> Void)?
+    // 패널을 연다. 터치에서는 고른 글의 메뉴에 "Claude에게 묻기"를 두어 이것을 부른다. 고른 글은 이미 맥락에 실려 있다.
+    @Entry var openClaude: (@MainActor () -> Void)?
 }
 
 struct ClaudePanel: View {
@@ -30,12 +32,14 @@ struct ClaudePanel: View {
     var body: some View {
         let built = model.built(course)
         VStack(spacing: 0) {
-            header
-            contextList(built)
-                .padding(.horizontal, Theme.Space.m)
-                .padding(.bottom, Theme.Space.m)
-            Theme.Palette.lineSoft.frame(height: 1)
-            conversation
+            if !model.compact {
+                header
+                contextList(built)
+                    .padding(.horizontal, Theme.Space.m)
+                    .padding(.bottom, Theme.Space.m)
+                Theme.Palette.lineSoft.frame(height: 1)
+                conversation
+            }
             if model.sending || model.status != nil { statusLine }
             ChatComposer(model: model, course: course, close: close)
         }
@@ -99,6 +103,13 @@ struct ClaudePanel: View {
         }
         .buttonStyle(.ghost)
         .help(Text(.claudeNewChat))
+        Button {
+            model.compact = true
+        } label: {
+            Image(systemName: "chevron.down").accessibilityLabel(Text(.claudeCollapse))
+        }
+        .buttonStyle(.ghost)
+        .help(Text(.claudeCollapse))
     }
 
     // 이름은 머리 줄의 그 자리에서 고친다. Return이나 체크로 저장하고, Esc나 ×로 그만둔다.
@@ -138,6 +149,10 @@ struct ClaudePanel: View {
                 Spacer()
                 Text(model.tokens(built))
                     .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).monospacedDigit()
+                #if os(iOS)
+                PasteButton(supportedContentTypes: [.image]) { providers in model.paste(providers) }
+                    .labelStyle(.iconOnly).buttonBorderShape(.capsule).controlSize(.small)
+                #endif
                 if course != nil { addMenu }
             }
             .padding(.horizontal, Theme.Space.xs)

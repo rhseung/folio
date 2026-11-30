@@ -38,6 +38,7 @@ extension MarkdownEditor: UIViewRepresentable {
         let view = SourceTextView()
         view.onChange = { [weak coordinator = context.coordinator] in coordinator?.changed() }
         if let select = context.environment.selectClaude { view.onSelect = select }
+        view.openClaude = context.environment.openClaude
         context.coordinator.view = view
         view.load(text)
         update(

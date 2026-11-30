@@ -28,9 +28,11 @@ struct NotePreview {
     // `enabled`가 false이면 앞 탭 뒤에 남겨 둔 탭이므로, 이 페이지가 ⌘E를 받으면 안 된다. 웹 뷰는 SwiftUI의 비활성 버튼이 거절하기 전에 키를 먼저 받는다.
     @MainActor func update(
         _ page: NotePreviewPage, accent: CourseAccent, callouts: CalloutTable = .standard, dark: Bool,
-        openLink: OpenLinkAction = OpenLinkAction(), enabled: Bool = true, select: (@MainActor (String?) -> Void)? = nil
+        openLink: OpenLinkAction = OpenLinkAction(), enabled: Bool = true, select: (@MainActor (String?) -> Void)? = nil,
+        openClaude: (@MainActor () -> Void)? = nil
     ) {
         page.select = select
+        page.openClaude = openClaude
         page.openNote = openNote
         page.openLink = openLink
         page.noteLink = noteLink
@@ -73,7 +75,8 @@ extension NotePreview: UIViewRepresentable {
         update(
             context.coordinator.page, accent: context.environment.accent, callouts: context.environment.noteCallouts,
             dark: context.environment.colorScheme == .dark,
-            openLink: context.environment.openLink, select: context.environment.selectClaude)
+            openLink: context.environment.openLink, select: context.environment.selectClaude,
+            openClaude: context.environment.openClaude)
         return context.coordinator.page.view
     }
 
@@ -81,7 +84,8 @@ extension NotePreview: UIViewRepresentable {
         update(
             context.coordinator.page, accent: context.environment.accent, callouts: context.environment.noteCallouts,
             dark: context.environment.colorScheme == .dark,
-            openLink: context.environment.openLink, select: context.environment.selectClaude)
+            openLink: context.environment.openLink, select: context.environment.selectClaude,
+            openClaude: context.environment.openClaude)
     }
 
     static func dismantleUIView(_ view: PreviewWebView, coordinator: Coordinator) { coordinator.page.recycle() }

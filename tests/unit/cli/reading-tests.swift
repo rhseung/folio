@@ -283,5 +283,14 @@ extension ReadingTests {
         let items = try JSONDecoder().decode([Item].self, from: Data(json.out.utf8))
         #expect(items.map(\.proposal) == [open.id])
         #expect(items.map(\.kind) == ["claude"])
+
+        // 과목 밖 대화의 제안은 그 제안이 가리키는 과목 아래에 실린다.
+        let outside = ActionProposal(
+            id: UUID(), command: ExamAdd.command, input: try JSONValue(ExamAdd(id: UUID(), course: Harness.graphTheory, title: "Quiz 5")))
+        var general = Chat(device: h.device, at: h.now, title: "이번 주 계획")
+        general.messages = [ChatMessage(role: .assistant, text: "", at: h.now, proposals: [outside])]
+        try GISTStore(url: gist).chatFolder.save(StoredDocument(new: general))
+        let both = try JSONDecoder().decode([Item].self, from: Data(h.cli(["proposal", "list", "EC4207", "--json"], gist: gist).out.utf8))
+        #expect(Set(both.map(\.proposal)) == [open.id, outside.id])
     }
 }

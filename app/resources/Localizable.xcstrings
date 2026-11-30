@@ -25212,6 +25212,28 @@
           }
         }
       }
+    },
+    "claude.collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 접기"
+          }
+        }
+      }
+    },
+    "claude.expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 펼치기"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

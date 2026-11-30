@@ -26,7 +26,7 @@ extension Workspace {
         return !(APIKeyStore.read() ?? "").isEmpty
     }
 
-    // 과목이 없으면 과목 밖 대화다. GIST 폴더에서 돌고, 과목마다의 사용량 기록에는 남기지 않는다.
+    // 과목이 없으면 과목 밖 대화다. GIST 폴더에서 돌고, 사용량은 GIST 폴더의 기록에 남긴다.
     func claude(for course: LoadedCourse?, folioTools: Bool = false) -> ClaudeClient {
         #if os(macOS)
         if usesSubscription, let executable = CLIProvider.find() {
@@ -38,7 +38,7 @@ extension Workspace {
             return ClaudeClient(provider: CLIProvider(executable: executable, workingDirectory: folder, folio: tools))
         }
         #endif
-        let log = course?.store.log, device = device
+        let log = course?.store.log ?? gist?.log, device = device
         return ClaudeClient(provider: APIProvider(apiKey: { APIKeyStore.read() })) { event in
             try? log?.append(event, device: device, at: .now)
         }
@@ -57,6 +57,7 @@ extension Workspace {
         let events = courses.flatMap { course in
             ((try? course.store.log.readAll()) ?? []).events(APIUsageEvent.self)
         }
-        return APIUsageEvent.monthly(events, calendar: calendar)
+        let outside = ((try? gist?.log.readAll()) ?? []).events(APIUsageEvent.self)
+        return APIUsageEvent.monthly(events + outside, calendar: calendar)
     }
 }

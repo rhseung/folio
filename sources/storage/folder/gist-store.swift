@@ -16,6 +16,8 @@ public struct GISTStore: Sendable {
     public var catalogURL: URL { metadataURL.appending(path: StandardLayout.catalogFile) }
 
     public var settingsURL: URL { metadataURL.appending(path: StandardLayout.settingsFile) }
+    // 과목에 속하지 않는 기록이다. 과목 밖 Claude 대화의 사용량이 여기에 남는다.
+    public var log: EventLog { EventLog(folder: metadataURL.appending(path: StandardLayout.logsFolder)) }
 
     public func loadSettings() throws -> StoredDocument<Settings> {
         FileManager.default.fileExists(atPath: settingsURL.path)

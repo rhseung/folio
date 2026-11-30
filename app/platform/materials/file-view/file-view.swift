@@ -10,6 +10,9 @@ struct FileView: View {
     @State private var query = ""
     @Environment(\.askClaude) private var askClaude
     @Environment(\.selectClaude) private var selectClaude
+    #if os(iOS)
+    @Environment(\.openClaude) private var openClaude
+    #endif
     @Environment(\.screenRequests) private var requests
 
     init(
@@ -69,6 +72,9 @@ struct FileView: View {
         .onChange(of: pdf == nil, initial: true) { _, _ in model.takeSplitAsk(pdf) }
         .onChange(of: model.splitAsk) { _, _ in model.takeSplitAsk(pdf) }
         .onChange(of: pdf?.selection) { _, text in selectClaude?(text) }
+        #if os(iOS)
+        .onChange(of: pdf == nil, initial: true) { _, _ in (pdf?.view as? SteadyPDFView)?.openClaude = openClaude }
+        #endif
         .onChange(of: requests.contains(.askPage)) { _, ask in
             if ask, let c = pdf, let item = model.pageContext(c.page, in: c) { askClaude?(item) }
         }

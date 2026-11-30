@@ -7,6 +7,7 @@ import FolioStorage
 import Foundation
 import Observation
 import Synchronization
+import UniformTypeIdentifiers
 
 #if os(macOS)
 import AppKit
@@ -58,6 +59,8 @@ final class ClaudeModel {
     var removing = false
     // 맥락에 더할 것을 고르는 목록이 열려 있는지다. 입력 칸에 `@`를 치면 연다.
     var adding = false
+    // 대화를 접고 입력 칸만 남긴다. 패널이 가린 본문을 보면서 계속 쓸 때 쓴다.
+    var compact = false
     private var pasted = 0
     let voice = VoiceInput()
     // 음성 입력을 시작할 때 입력 칸에 있던 글이다. 받아쓴 글은 그 뒤에 이어 붙인다.
@@ -283,11 +286,28 @@ final class ClaudeModel {
         #else
         guard !UIPasteboard.general.hasStrings, let data = UIPasteboard.general.image?.pngData() else { return false }
         #endif
+        return attach(image: data)
+    }
+
+    @discardableResult
+    func attach(image data: Data) -> Bool {
         guard let image = CourseStore.attachmentImage(data) else { return false }
         pasted += 1
         add(ContextBuilder.attachment(name: String(localized: .claudePastedImage(pasted)) + ".jpg", text: nil, image: image))
         return true
     }
+
+    #if os(iOS)
+    // iPad와 iPhone은 글 칸의 붙여넣기를 가로챌 수 없어, 맥락 줄의 붙여넣기 단추가 클립보드의 그림을 넘겨준다.
+    func paste(_ providers: [NSItemProvider]) {
+        for provider in providers {
+            _ = provider.loadDataRepresentation(for: .image) { data, _ in
+                guard let data else { return }
+                Task { @MainActor in self.attach(image: data) }
+            }
+        }
+    }
+    #endif
 
     // 뺀 선택도 새로 고르면 다시 싣는다. 빼기는 그때 고른 글에 한 것이다.
     func pick(_ item: ContextItem?) {
