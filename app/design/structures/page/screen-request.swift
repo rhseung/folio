@@ -25,7 +25,7 @@ enum ScreenRequest: Hashable, Sendable {
 
     enum ClaudeShow: Hashable, Sendable {
         case draft(String)
-        case editing, context, renaming, compact
+        case editing, context, changes, renaming, compact
         case selection(String)
     }
 

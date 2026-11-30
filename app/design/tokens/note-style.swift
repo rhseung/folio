@@ -22,11 +22,18 @@ enum NoteStyle {
                 + callouts.map { ($0.0, pick($0.1.light, $0.1.dark)) }
                 + [
                     ("accent", pick(accent.light, accent.dark)), ("accent-ink", pick(accent.inkLight, accent.inkDark)),
-                    ("accent-fill", pick(accent.fillLight, accent.fillDark)), ("on-fill", pick(Swatch.onFill.light, Swatch.onFill.dark)),
+                    ("accent-fill", pick(accent.fillLight, accent.fillDark)),
+                    ("on-fill", pick(onFill(accent.fillLight), onFill(accent.fillDark))),
                 ]
             return pairs.map { String(format: "--%@:#%06X;", $0.0, $0.1) }.joined()
         }
         return ":root{\(block { l, _ in l })}@media (prefers-color-scheme: dark){:root{\(block { _, d in d })}}" + sizes
+    }
+
+    // 채움 위의 글자색이다. 과목색 채움은 흰 글자에 맞춰 어둡지만, 무채색의 다크 채움은 밝아서 글자가 어두워야 한다.
+    static func onFill(_ fill: UInt32) -> UInt32 {
+        let r = Double((fill >> 16) & 0xFF), g = Double((fill >> 8) & 0xFF), b = Double(fill & 0xFF)
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5 ? Swatch.text.light : Swatch.onFill.light
     }
 
     // 종류마다 쓸 색 변수를 정한다. note.css의 `.note .callout`보다 구체적인 선택자라 페이지에서 어디에 두어도 이긴다.

@@ -54,6 +54,7 @@ final class ClaudeModel {
     // 고치거나 다시 받다가 실패하면 원래 대화를 되돌리므로 `failed`에 둘 질문이 없다. 오류라는 것만 남긴다.
     private var errored = false
     private var shownContext: Set<UUID> = []
+    private var openChanges = false
     // 대화 이름을 바꾸는 중이면 쓰고 있는 이름이다.
     var renaming: String?
     var removing = false
@@ -465,6 +466,7 @@ final class ClaudeModel {
         draft = ""
         cancelEditing()
         shownContext = []
+        openChanges = false
         renaming = nil
         compact = false
         pick(nil)
@@ -473,6 +475,7 @@ final class ClaudeModel {
             case .draft(let text): draft = text
             case .editing: if let chat, let last = Self.lastExchange(chat) { edit(last.question.id) }
             case .context: shownContext = Set(chat?.messages.last { $0.role == .assistant }.map { [$0.id] } ?? [])
+            case .changes: openChanges = true
             case .renaming: startRenaming()
             case .compact: compact = true
             case .selection(let text): pick(ContextBuilder.selection(text, in: chat?.title ?? ""))
@@ -551,6 +554,7 @@ final class ClaudeModel {
     func page(_ chat: Chat) -> String {
         Self.html(
             chat, partial: sending && answering == chatID ? partial : nil, busy: sending, shownContext: shownContext,
+            openChanges: openChanges,
             superseded: superseded(chat),
             callouts: CalloutTable(workspace.settings), describe: describe)
     }
@@ -799,7 +803,8 @@ final class ClaudeModel {
     // `busy`는 답을 기다리는 중이다. 그동안에는 마지막 질문과 답을 고치거나 다시 받을 수 없다. 말풍선마다 `data-id`를 두어
     // 페이지가 바뀐 말풍선만 갈아끼우게 한다(sources/web/src/reader.js).
     static func html(
-        _ chat: Chat, partial: String? = nil, busy: Bool = false, shownContext: Set<UUID> = [], superseded: Set<ProposalRef> = [],
+        _ chat: Chat, partial: String? = nil, busy: Bool = false, shownContext: Set<UUID> = [], openChanges: Bool = false,
+        superseded: Set<ProposalRef> = [],
         callouts: CalloutTable = .standard, describe: (ActionProposal) -> ProposalLine = { ProposalLine(text: $0.command) }
     ) -> String {
         let writing = partial.map {
@@ -855,9 +860,10 @@ final class ClaudeModel {
                                             ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
                         let why = p.applied == true || replaced || dismissed ? nil : line.refusal ?? p.failure
                         let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
-                        let change = replaced || dismissed ? "" : line.change.map(changeHTML) ?? ""
+                        let change = replaced || dismissed ? "" : line.change.map { changeHTML($0, open: openChanges) } ?? ""
+                        // 단추는 바뀌는 내용 뒤에 둔다. 카드의 격자가 이 순서로 자리를 정해 단추가 늘 오른쪽 아래에 온다.
                         return
-                            #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="row"><span>\#(escape(line.text))\#(reason)</span><span class="buttons">\#(button)</span></div>\#(change)</div>"#
+                            #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="what">\#(escape(line.text))\#(reason)</div>\#(change)<span class="buttons">\#(button)</span></div>"#
                     }.joined()
                     let waiting = (m.proposals ?? []).enumerated().count { i, p in
                         p.applied != true && p.dismissed != true && !superseded.contains(ProposalRef(message: m.id, index: i))
@@ -901,6 +907,7 @@ final class ClaudeModel {
     static let retryIcon = picture(#"<path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89"/><path d="M13.5 2v3.5H10"/>"#)
     static let editIcon = picture(#"<path d="M10.5 2.5l3 3-8 8-3.5.5.5-3.5z"/><path d="M9 4l3 3"/>"#)
     static let contextIcon = picture(#"<path d="M3 4.5h10M3 8h10M3 11.5h6"/>"#)
+    static let chevronIcon = picture(#"<path d="M6 3.5l4.5 4.5L6 12.5"/>"#)
 
     // 아이콘 줄은 말풍선이나 답에서 10px 아래에 선다. 오른쪽에 알약 단추가 있으면 줄이 그만큼 높아져 가운데에 선 아이콘이
     // 내려가므로 그 줄만 위 여백을 줄인다. 그러지 않으면 답 아래의 아이콘이 내 말풍선 아래의 것보다 멀어 보인다.
@@ -908,6 +915,9 @@ final class ClaudeModel {
     // `--code-fill`)을 여기서 글자색 wash로 바꿔 네이티브 구성 요소와 같은 규칙을 따르게 한다. 내 말풍선은 과목색으로 채우고
     // 그 안의 변수를 흰 글자 기준으로 다시 정한다. 변수는 선언한 요소에서 계산되어 내려가기 때문이다. 과목색 채움은 내 말풍선만
     // 쓴다. 단추까지 채우면 오른쪽에 붙은 "모두 적용"이 말풍선처럼 보인다.
+    // 바뀐 줄 상자의 테두리는 `::after`로 줄 위에 그린다. 상자에 그리면 색을 깐 줄이 양옆의 테두리를 덮는다.
+    // 제안 카드는 두 칸 격자다. 단추는 오른쪽 칸에서 앞 요소 옆의 빈 줄에 놓인다. 바뀌는 내용이 없으면 글의 마지막 줄 옆,
+    // 접혀 있으면 접는 줄 옆이고, 펼치면 바뀌는 내용이 두 칸을 다 써서 단추가 그 아랫줄로 내려간다.
     static let css: String = {
         func mix(_ color: String, _ opacity: Double) -> String {
             "color-mix(in srgb, var(--\(color)) \(Int((opacity * 100).rounded()))%, transparent)"
@@ -933,44 +943,88 @@ final class ClaudeModel {
             .sent ul { margin: 4px 0 0; padding-left: 16px; } .sent li { margin: 2px 0; }
             .actions a.icon:hover { color: var(--text); background: var(--wash); background-image: none; border-radius: 8px; }
             .actions svg { display: block; width: 14px; height: 14px; }
-            .proposal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 13px; }
-            .proposal .row { display: flex; align-items: baseline; gap: 12px; }
-            .proposal .row > span:first-child { flex: 1; }
+            .proposal { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; margin-top: 8px;
+              padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 13px; }
+            .proposal > .what, .proposal > .change, .proposal > .why { grid-column: 1; }
+            .proposal:has(> .change, > .why) > .what, .proposal > .change[open] { grid-column: 1 / -1; }
+            .proposal > .buttons { grid-column: 2; }
+            .proposal > .what, .proposal > .buttons { align-self: last baseline; }
             .proposal .off, .proposal .done { color: var(--text-3); cursor: default; font-size: 12px; white-space: nowrap; }
             .proposal .buttons, .actions .ends { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-            .proposal .buttons a.yes, .proposal .buttons a.no, .actions .ends a { display: inline-block; padding: 4px 12px; border-radius: 999px;
+            .proposal .buttons a, .actions .ends a { display: inline-block; padding: 4px 12px; border-radius: 999px;
               font-size: 12px; font-weight: 600; white-space: nowrap; background-image: none; }
             .proposal .buttons a.yes, .actions a.apply-all { background-color: \(tint); color: var(--accent-ink); }
-            .proposal .buttons a.no, .actions a.dismiss-all { background-color: var(--wash); color: var(--text-2); }
-            .proposal .buttons a.yes:hover, .proposal .buttons a.no:hover, .actions .ends a:hover { background-image: none; border-radius: 999px;
-              filter: brightness(0.94); }
-            .proposal .buttons a.undo { font-size: 12px; color: var(--text-2); }
-            .proposal.dismissed .row > span:first-child { color: var(--text-3); text-decoration: line-through; }
+            .proposal .buttons a.no, .proposal .buttons a.undo, .actions a.dismiss-all { background-color: var(--wash); color: var(--text-2); }
+            .proposal .buttons a:hover, .actions .ends a:hover { background-image: none; border-radius: 999px; filter: brightness(0.94); }
+            .proposal.dismissed .what { color: var(--text-3); text-decoration: line-through; }
             .proposal .why { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
-            .change { margin-top: 8px; } .change summary { font-size: 12px; color: var(--text-2); cursor: default; }
-            .diff { margin-top: 8px; padding: 4px 0; border-radius: 8px; background: var(--wash); overflow-x: auto;
-              font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-            .diff .l { white-space: pre-wrap; padding: 0 8px 0 24px; text-indent: -16px; min-height: 18px; }
-            .diff .add { background: color-mix(in srgb, var(--c-example) 16%, transparent); }
-            .diff .del { background: color-mix(in srgb, var(--c-danger) 14%, transparent); }
-            .diff .skip, .diff .label { color: var(--text-3); font-family: -apple-system, sans-serif; }
-            .diff .gap { height: 8px; }
-            .figure { margin-top: 8px; padding: 8px; border-radius: 8px; background: color-mix(in srgb, var(--card) 72%, transparent);
-              box-shadow: inset 0 0 0 1px var(--line-soft); }
+            .proposal > .why { margin-top: 0; }
+            .change summary { display: flex; align-items: center; gap: 4px; list-style: none; font-size: 12px; color: var(--text-2);
+              cursor: default; }
+            .change summary::-webkit-details-marker { display: none; }
+            .change summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+            .change summary svg { width: 12px; height: 12px; color: var(--text-3); transition: transform 0.15s ease-out; }
+            .change[open] summary svg { transform: rotate(90deg); }
+            .change .stat { display: inline-flex; gap: 6px; margin-left: 4px; font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+            .change .plus, .diff .add .sign { color: var(--c-example); }
+            .change .minus, .diff .del .sign { color: var(--c-danger); }
+            .diff, .figure { margin-top: 8px; border-radius: 8px; background: color-mix(in srgb, var(--card) 72%, transparent); }
+            .figure { box-shadow: inset 0 0 0 1px var(--line-soft); }
+            .diff { position: relative; padding: 4px 0; overflow: hidden; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+            .diff::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line-soft);
+              pointer-events: none; }
+            .diff .l { display: grid; grid-template-columns: 24px 1fr; padding-right: 8px; }
+            .diff .sign { text-align: center; font-weight: 600; color: var(--text-3); -webkit-user-select: none; user-select: none; }
+            .diff .t { min-width: 0; min-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+            .diff .add { background: color-mix(in srgb, var(--c-example) 12%, transparent); }
+            .diff .del { background: color-mix(in srgb, var(--c-danger) 10%, transparent); }
+            .diff .x { border-radius: 2px; background: color-mix(in srgb, var(--c-example) 32%, transparent); }
+            .diff .del .x { background: color-mix(in srgb, var(--c-danger) 28%, transparent); }
+            .diff .skip, .diff .label { padding: 4px 8px; font: 11px/1.5 -apple-system, sans-serif; color: var(--text-3); }
+            .diff .skip { display: flex; align-items: center; gap: 8px; }
+            .diff .skip::before, .diff .skip::after { content: ""; flex: 1; height: 1px; background: var(--line-soft); }
+            .diff .gap { height: 1px; margin: 4px 0; background: var(--line-soft); }
+            .figure { padding: 8px; }
+            @media (prefers-reduced-motion: reduce) { .change summary svg { transition: none; } }
             .figure img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
             @media (pointer: coarse) {
               .actions .icons, .mine .actions { gap: 0; }
               .actions a.icon { padding: 14px; margin: -14px 0; }
-              .proposal .buttons a.yes, .proposal .buttons a.no, .actions .ends a { padding: 14px 16px; }
-              .proposal .buttons a.undo { padding: 14px 4px; }
+              .proposal .buttons a, .actions .ends a { padding: 14px 16px; }
+              .change summary { min-height: 44px; }
+              .change[open] summary { margin-bottom: -8px; }
             }
             """
     }()
 
-    static func changeHTML(_ change: ProposalLine.Change) -> String {
-        func row(_ kind: String, _ sign: String, _ text: String) -> String { #"<div class="l \#(kind)">\#(sign) \#(escape(text))</div>"# }
+    // 기호는 글과 다른 칸에 두고 고르지 못하게 한다. 그래야 줄을 복사했을 때 `+`와 `-`가 따라오지 않는다. 색만으로 더한 줄과
+    // 지운 줄을 가르지 않도록 기호는 남긴다.
+    static func changeHTML(_ change: ProposalLine.Change, open: Bool = false) -> String {
         var rows: [String] = []
         var added = 0, removed = 0
+        func text(_ text: String, _ changed: Range<Int>?) -> String {
+            guard let changed, !changed.isEmpty else { return escape(text) }
+            let letters = Array(text)
+            return escape(String(letters[..<changed.lowerBound])) + #"<span class="x">"# + escape(String(letters[changed])) + "</span>"
+                + escape(String(letters[changed.upperBound...]))
+        }
+        func line(_ kind: String, _ sign: String, _ body: String, _ changed: Range<Int>? = nil) {
+            rows.append(#"<div class="l \#(kind)"><span class="sign">\#(sign)</span><span class="t">\#(text(body, changed))</span></div>"#)
+        }
+        func draw(_ lines: [TextDiff.Line]) {
+            for row in TextDiff.rows(lines) {
+                switch row.line {
+                case .same(let s): line("same", "", s)
+                case .removed(let s):
+                    line("del", "−", s, row.changed)
+                    removed += 1
+                case .added(let s):
+                    line("add", "+", s, row.changed)
+                    added += 1
+                case .skipped(let n): rows.append(#"<div class="skip">\#(String(localized: .claudeProposalSkipped(n)))</div>"#)
+                }
+            }
+        }
 
         switch change {
         case .figure(let svg):
@@ -979,33 +1033,33 @@ final class ClaudeModel {
             guard !lines.isEmpty else {
                 return #"<div class="why">\#(String(localized: .claudeProposalNoChanges))</div>"#
             }
-            for line in lines {
-                switch line {
-                case .same(let s): rows.append(row("same", " ", s))
-                case .removed(let s): rows.append(row("del", "-", s)); removed += 1
-                case .added(let s): rows.append(row("add", "+", s)); added += 1
-                case .skipped(let n): rows.append(#"<div class="l skip">\#(String(localized: .claudeProposalSkipped(n)))</div>"#)
-                }
-            }
+            draw(lines)
         case .edit(let replacements, let append):
             for (i, r) in replacements.enumerated() {
                 if i > 0 { rows.append(#"<div class="gap"></div>"#) }
-                let old = TextDiff.split(r.old), new = TextDiff.split(r.new)
-                rows += old.map { row("del", "-", $0) } + new.map { row("add", "+", $0) }
-                removed += old.count
-                added += new.count
+                draw(TextDiff.full(from: TextDiff.split(r.old), to: TextDiff.split(r.new)))
             }
             if let append {
                 if !replacements.isEmpty { rows.append(#"<div class="gap"></div>"#) }
-                let lines = TextDiff.split(append)
-                rows.append(#"<div class="l label">\#(String(localized: .claudeProposalAppended))</div>"#)
-                rows += lines.map { row("add", "+", $0) }
-                added += lines.count
+                rows.append(#"<div class="label">\#(String(localized: .claudeProposalAppended))</div>"#)
+                draw(TextDiff.split(append).map { .added($0) })
             }
         }
 
+        func count(_ kind: String, _ sign: String, _ n: Int, _ label: LocalizedStringResource) -> String {
+            let label = escape(String(localized: label))
+            return n == 0 ? "" : #"<span class="\#(kind)" title="\#(label)" aria-label="\#(label)">\#(sign)\#(n)</span>"#
+        }
+        let stat =
+            #"<span class="stat">"# + count("plus", "+", added, .claudeProposalLinesAdded(added))
+            + count("minus", "−", removed, .claudeProposalLinesRemoved(removed)) + "</span>"
         return
-            #"<details class="change"><summary>\#(String(localized: .claudeProposalChanges(added, removed)))</summary><div class="diff">\#(rows.joined())</div></details>"#
+            #"<details class="change"\#(open ? " open" : "")>\#(summary(.claudeProposalChanges, stat))<div class="diff">\#(rows.joined())</div></details>"#
+    }
+
+    // 접고 펴는 줄이다. 브라우저의 기본 삼각형은 글자라서 크기와 색이 옆의 아이콘과 맞지 않는다.
+    static func summary(_ label: LocalizedStringResource, _ trailing: String = "") -> String {
+        #"<summary>\#(chevronIcon)<span>\#(escape(String(localized: label)))</span>\#(trailing)</summary>"#
     }
 
     // `<img>` 안의 SVG는 페이지의 모양을 따르므로 패널이 다크일 때 그림 스타일의 다크 규칙이 보인다. 그 안에서는 스크립트를 돌리지
@@ -1013,7 +1067,7 @@ final class ClaudeModel {
     static func figureHTML(_ svg: String) -> String {
         let data = Data(svg.utf8).base64EncodedString()
         return
-            #"<details class="change" open><summary>\#(String(localized: .claudeProposalFigure))</summary><div class="figure"><img src="data:image/svg+xml;base64,\#(data)" alt=""></div></details>"#
+            #"<details class="change" open>\#(summary(.claudeProposalFigure))<div class="figure"><img src="data:image/svg+xml;base64,\#(data)" alt=""></div></details>"#
     }
 
     static func escape(_ text: String) -> String {
