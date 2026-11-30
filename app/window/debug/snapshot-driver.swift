@@ -127,12 +127,14 @@ final class SnapshotDriver {
             let long = "Hall의 정리 증명에서 꽉 찬 부분집합이 있을 때와 없을 때를 왜 나누는지, 그리고 귀납 가정을 어느 쪽에 쓰는지 순서대로 설명해 줘. 예시 그래프도 하나 들어 주면 좋겠어."
             let shows: [(String, ScreenRequest.ClaudeShow)] = [
                 ("draft", .draft(long)), ("editing", .editing), ("context", .context), ("renaming", .renaming),
-                ("selection", .selection("A set of pairwise non-adjacent edges.")), ("compact", .compact),
+                ("selection", .selection("A set of pairwise non-adjacent edges.")), ("applying", .applying), ("compact", .compact),
             ]
             for (name, show) in shows {
                 ask(.claudeShow(show))
                 try? await Task.sleep(for: .seconds(1.2))
                 capture(to: directory.appending(path: "claude-\(name).png"))
+                // 창을 뒤에 띄워 찍으면 창 그림에 대화(web view)가 비어 나온다. 제안 줄의 상태는 대화에 있으므로 따로 남긴다.
+                await captureWebViews(to: directory, name: "claude-\(name)")
                 guard Self.holdSteps.contains("claude") else { continue }
                 // folio:not-an-action debug screenshots, outside the GIST folder
                 try? Data().write(to: directory.appending(path: "claude-\(name).ready"))

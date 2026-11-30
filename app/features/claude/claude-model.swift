@@ -41,6 +41,9 @@ final class ClaudeModel {
     private var answer: Task<Void, Never>?
     private let client: ((LoadedCourse?) -> ClaudeClient)?
     var confirming: PendingProposal?
+    // 적용하는 중인 제안이다. 문제집을 만드는 제안은 승인한 뒤 화면 밖에서 그림을 그리고 빌드하느라 몇 초가 걸린다. 그동안 그
+    // 제안과 그 뒤에서 차례를 기다리는 제안은 단추 대신 진행 중임을 보이고, 다시 적용하거나 거절할 수 없다.
+    private(set) var applying: Set<ProposalRef> = []
     // 쓰던 글은 대화마다 따로 둔다. 새 대화의 글은 `nil` 아래에 있다.
     private var drafts: [UUID?: String] = [:]
 
@@ -88,8 +91,10 @@ final class ClaudeModel {
 
     var chat: Chat? { current?.model }
 
-    private var current: StoredDocument<Chat>? {
-        guard var doc = chats.first(where: { $0.model.id == chatID }) else { return nil }
+    private var current: StoredDocument<Chat>? { chatID.flatMap(document) }
+
+    private func document(_ chat: UUID) -> StoredDocument<Chat>? {
+        guard var doc = chats.first(where: { $0.model.id == chat }) else { return nil }
         doc.model = doc.model.markingApplied(Set(workspace.courses.flatMap { $0.file.appliedProposals ?? [] }))
         return doc
     }
@@ -348,7 +353,8 @@ final class ClaudeModel {
     }
 
     func retry(course: LoadedCourse?) {
-        guard hasKey, !sending, let chat, let last = Self.lastExchange(chat), let open = chats.first(where: { $0.model.id == chatID })
+        guard hasKey, !sending, applying.isEmpty, let chat, let last = Self.lastExchange(chat),
+            let open = chats.first(where: { $0.model.id == chatID })
         else { return }
         var base = open
         base.model.messages.removeLast(2)
@@ -357,7 +363,7 @@ final class ClaudeModel {
     }
 
     func edit(_ question: UUID) {
-        guard !sending, let chat, let last = Self.lastExchange(chat), last.question.id == question else { return }
+        guard !sending, applying.isEmpty, let chat, let last = Self.lastExchange(chat), last.question.id == question else { return }
         editing = question
         draft = last.question.text
     }
@@ -467,9 +473,15 @@ final class ClaudeModel {
         shownContext = []
         renaming = nil
         compact = false
+        applying = []
         pick(nil)
         for show in shows {
             switch show {
+            case .applying:
+                guard let answer = chat?.messages.last(where: { $0.role == .assistant }),
+                    let waiting = answer.proposals?.firstIndex(where: { $0.applied != true && $0.dismissed != true })
+                else { break }
+                applying = [ProposalRef(message: answer.id, index: waiting)]
             case .draft(let text): draft = text
             case .editing: if let chat, let last = Self.lastExchange(chat) { edit(last.question.id) }
             case .context: shownContext = Set(chat?.messages.last { $0.role == .assistant }.map { [$0.id] } ?? [])
@@ -549,9 +561,10 @@ final class ClaudeModel {
     // MARK: Proposals
 
     func page(_ chat: Chat) -> String {
+        // 적용하는 중에는 그 답을 고치거나 다시 받지 못하게 한다. 답을 바꾸면 적용하고 있는 제안이 대화에서 사라진다.
         Self.html(
-            chat, partial: sending && answering == chatID ? partial : nil, busy: sending, shownContext: shownContext,
-            superseded: superseded(chat),
+            chat, partial: sending && answering == chatID ? partial : nil, busy: sending || !applying.isEmpty,
+            shownContext: shownContext, superseded: superseded(chat), applying: applying,
             callouts: CalloutTable(workspace.settings), describe: describe)
     }
 
@@ -610,10 +623,13 @@ final class ClaudeModel {
         }
     }
 
-    static func offered(_ message: ChatMessage, superseded: Set<ProposalRef>, describe: (ActionProposal) -> ProposalLine) -> [Int] {
+    static func offered(
+        _ message: ChatMessage, superseded: Set<ProposalRef>, applying: Set<ProposalRef> = [], describe: (ActionProposal) -> ProposalLine
+    ) -> [Int] {
         var offered: [Int] = []
-        for (i, p) in (message.proposals ?? []).enumerated()
-        where p.applied != true && p.dismissed != true && !superseded.contains(ProposalRef(message: message.id, index: i)) {
+        for (i, p) in (message.proposals ?? []).enumerated() where p.applied != true && p.dismissed != true {
+            let ref = ProposalRef(message: message.id, index: i)
+            guard !superseded.contains(ref), !applying.contains(ref) else { continue }
             switch waiting(message, i, superseded: superseded, describe: describe) {
             case nil: if describe(p).refusal == nil { offered.append(i) }
             case .earlier(let before)?: if before.allSatisfy(offered.contains) { offered.append(i) }
@@ -650,10 +666,11 @@ final class ClaudeModel {
     }
 
     func apply(message: UUID, index: Int, course: LoadedCourse?, confirmed: Bool) {
-        guard var doc = current,
+        let ref = ProposalRef(message: message, index: index)
+        guard let doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message }),
             let proposals = doc.model.messages[m].proposals, proposals.indices.contains(index),
-            case let proposal = proposals[index], proposal.applied != true,
+            case let proposal = proposals[index], proposal.applied != true, !applying.contains(ref),
             let action = workspace.action(proposal)
         else { return }
 
@@ -666,8 +683,9 @@ final class ClaudeModel {
             return
         }
 
-        if run(action, proposal, at: index, of: m, in: &doc) { status = String(localized: .claudeStatusApplied(workspace.summary(action))) }
-        save(doc, course: course)
+        run([Picked(ref: ref, proposal: proposal, action: action)][...], in: doc.model.id, course: course) { [self] applied in
+            if applied == 1 { status = String(localized: .claudeStatusApplied(workspace.summary(action))) }
+        }
     }
 
     // 거절은 파일을 바꾸지 않고 대화에만 남기므로 묻지 않는다. 되돌리면 다시 승인을 기다린다. `only`가 없으면 그 답에서
@@ -678,9 +696,10 @@ final class ClaudeModel {
         else { return }
         let replaced = superseded(doc.model)
         for i in proposals.indices where index == nil || i == index {
+            let ref = ProposalRef(message: message, index: i)
             // 대체된 제안은 거절할 것이 없어 건너뛴다. 되돌릴 때는 보지 않는다. 거절한 뒤에 대체된 제안은 "되돌리기"를 보이므로,
             // 여기서 건너뛰면 단추를 눌러도 아무 일이 없다.
-            guard proposals[i].applied != true, !dismissed || !replaced.contains(ProposalRef(message: message, index: i)) else { continue }
+            guard proposals[i].applied != true, !applying.contains(ref), !dismissed || !replaced.contains(ref) else { continue }
             doc.model.messages[m].proposals?[i].dismissed = dismissed ? true : nil
         }
         guard doc.model.messages[m].proposals != proposals else { return }
@@ -688,11 +707,13 @@ final class ClaudeModel {
     }
 
     func applyAll(message: UUID, course: LoadedCourse?, confirmed: Bool) {
-        guard var doc = current,
+        guard let doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message })
         else { return }
-        let picked = Self.offered(doc.model.messages[m], superseded: superseded(doc.model), describe: describe).compactMap { i in
-            doc.model.messages[m].proposals.flatMap { workspace.action($0[i]) }.map { (index: i, action: $0) }
+        let proposals = doc.model.messages[m].proposals ?? []
+        let offered = Self.offered(doc.model.messages[m], superseded: superseded(doc.model), applying: applying, describe: describe)
+        let picked = offered.compactMap { i in
+            workspace.action(proposals[i]).map { Picked(ref: ProposalRef(message: message, index: i), proposal: proposals[i], action: $0) }
         }
         guard !picked.isEmpty else { return }
 
@@ -700,11 +721,11 @@ final class ClaudeModel {
         // 쌓인 제안은 그 노트가 있는 staged copy에서 다시 검사한다.
         let actions = picked.map(\.action)
         var refusal = workspace.refusal(actions)
-        if refusal != nil, picked.contains(where: { doc.model.messages[m].proposals?[$0.index].after?.isEmpty == false }) {
+        if refusal != nil, picked.contains(where: { $0.proposal.after?.isEmpty == false }) {
             refusal = workspace.stagedRefusal(actions)
         }
         if let refused = refusal {
-            workspace.error = String(localized: .claudeProposalBlocked(picked[refused.index].index + 1, refused.reason))
+            workspace.error = String(localized: .claudeProposalBlocked(picked[refused.index].ref.index + 1, refused.reason))
             return
         }
 
@@ -718,30 +739,86 @@ final class ClaudeModel {
             return
         }
 
-        var applied = 0
-        for p in picked {
-            guard let proposal = doc.model.messages[m].proposals?[p.index], run(p.action, proposal, at: p.index, of: m, in: &doc) else {
-                break
-            }
-            applied += 1
+        run(picked[...], in: doc.model.id, course: course) { [self] applied in
+            if applied == picked.count { status = String(localized: .claudeStatusAppliedAll(applied)) }
         }
-        if applied == picked.count { status = String(localized: .claudeStatusAppliedAll(applied)) }
-        save(doc, course: course)
     }
 
+    private struct Picked: Sendable {
+        var ref: ProposalRef
+        var proposal: ActionProposal
+        var action: any Action
+    }
+
+    // 고른 제안을 답의 차례대로 실행하고 실행한 수를 `finish`에 알린다. 하나가 실패하면 거기서 멈춘다. 문제집을 만드는 제안은
+    // 그 PDF를 화면 밖에서 그리고 빌드한 뒤에 실행해야 해서(`Workspace.prebuilt`), 그 제안부터는 빌드가 끝난 뒤 Task에서
+    // 잇는다. 빌드는 앞의 제안을 실행한 뒤에 시작한다. 앞의 제안이 쓴 문제와 그림이 문제집에 들어가야 하기 때문이다.
     private func run(
-        _ action: any Action, _ proposal: ActionProposal, at index: Int, of message: Int, in doc: inout StoredDocument<Chat>
-    ) -> Bool {
-        do {
-            do { _ = try workspace.runThrowing(action, proposal: proposal) } catch let e as ActionError where e == .applied {}
-            doc.model.messages[message].proposals?[index].applied = true
-            doc.model.messages[message].proposals?[index].failure = nil
-            return true
-        } catch {
-            doc.model.messages[message].proposals?[index].failure = "\(error)"
-            workspace.error = "\(error)"
-            return false
+        _ queue: ArraySlice<Picked>, in chat: UUID, course: LoadedCourse?, applied: Int = 0, told: [String] = [],
+        then finish: @escaping @MainActor (Int) -> Void
+    ) {
+        var queue = queue, applied = applied
+        while let next = queue.first {
+            if let making = next.action as? any CollectionMaking, !making.isBuilt {
+                applying.formUnion(queue.map(\.ref))
+                let (rest, done) = (queue, applied)
+                Task {
+                    // 어차피 거절될 제안은 빌드하지 않는다.
+                    if let reason = workspace.refusal(making) {
+                        end(rest, in: chat, course: course, applied: done, told: told, failure: reason, then: finish)
+                        return
+                    }
+                    do {
+                        let built = try await workspace.prebuilt(making)
+                        var rest = rest
+                        rest[rest.startIndex].action = built.action
+                        let told = told + [built.undrawn].compactMap { $0 }
+                        run(rest, in: chat, course: course, applied: done, told: told, then: finish)
+                    } catch {
+                        end(rest, in: chat, course: course, applied: done, told: told, failure: "\(error)", then: finish)
+                    }
+                }
+                return
+            }
+            do {
+                do { _ = try workspace.runThrowing(next.action, proposal: next.proposal) } catch let e as ActionError where e == .applied {}
+            } catch {
+                end(queue, in: chat, course: course, applied: applied, told: told, failure: "\(error)", then: finish)
+                return
+            }
+            mark(next.ref, in: chat, course: course) {
+                $0.applied = true
+                $0.failure = nil
+            }
+            applying.remove(next.ref)
+            applied += 1
+            queue = queue.dropFirst()
         }
+        end(queue, in: chat, course: course, applied: applied, told: told, then: finish)
+    }
+
+    // 남은 제안을 그만두고 끝낸다. 실패했으면 멈춘 제안에 이유를 남긴다. `told`는 적용하면서 사용자에게 알릴 것이다(그리지
+    // 못한 그림). 실패한 이유와 함께 한 번에 보인다. 따로 보이면 뒤의 것이 앞의 것을 덮는다.
+    private func end(
+        _ rest: ArraySlice<Picked>, in chat: UUID, course: LoadedCourse?, applied: Int, told: [String], failure: String? = nil,
+        then finish: @MainActor (Int) -> Void
+    ) {
+        if let failure, let stopped = rest.first { mark(stopped.ref, in: chat, course: course) { $0.failure = failure } }
+        applying.subtract(rest.map(\.ref))
+        let lines = told + [failure].compactMap { $0 }
+        if !lines.isEmpty { workspace.error = lines.joined(separator: "\n") }
+        finish(applied)
+    }
+
+    // 대화의 그 제안을 고쳐 저장한다. 빌드하는 동안 패널이 다른 과목으로 넘어갔으면 그 대화가 메모리에 없어 적지 못한다.
+    // 적용한 제안은 과목 문서에도 남으므로(`appliedProposals`) 대화를 다시 열면 적용한 것으로 보인다.
+    private func mark(_ ref: ProposalRef, in chat: UUID, course: LoadedCourse?, _ change: (inout ActionProposal) -> Void) {
+        guard var doc = document(chat), let m = doc.model.messages.firstIndex(where: { $0.id == ref.message }),
+            var proposals = doc.model.messages[m].proposals, proposals.indices.contains(ref.index)
+        else { return }
+        change(&proposals[ref.index])
+        doc.model.messages[m].proposals = proposals
+        save(doc, course: course)
     }
 
     private func save(_ doc: StoredDocument<Chat>, course: LoadedCourse?) {
@@ -800,7 +877,8 @@ final class ClaudeModel {
     // 페이지가 바뀐 말풍선만 갈아끼우게 한다(sources/web/src/reader.js).
     static func html(
         _ chat: Chat, partial: String? = nil, busy: Bool = false, shownContext: Set<UUID> = [], superseded: Set<ProposalRef> = [],
-        callouts: CalloutTable = .standard, describe: (ActionProposal) -> ProposalLine = { ProposalLine(text: $0.command) }
+        applying: Set<ProposalRef> = [], callouts: CalloutTable = .standard,
+        describe: (ActionProposal) -> ProposalLine = { ProposalLine(text: $0.command) }
     ) -> String {
         let writing = partial.map {
             #"<div class="msg assistant" data-id="writing">\#(HTMLRenderer.render(answer: $0, callouts: callouts))</div>"#
@@ -829,10 +907,13 @@ final class ClaudeModel {
                 case .assistant:
                     // 반환 타입을 적어 둔다. 추론에 맡기면 리터럴이 GRDB의 `SQL`이 되고(FolioIndex를 거쳐 그 확장이
                     // 들어온다), 그 `joined()`가 대화에 `SQL(elements: ...)`를 찍는다.
-                    let offered = Self.offered(m, superseded: superseded, describe: describe).count
+                    let offered = Self.offered(m, superseded: superseded, applying: applying, describe: describe).count
                     let proposals = (m.proposals ?? []).enumerated().map { i, p -> String in
                         var line = describe(p)
-                        let replaced = p.applied != true && superseded.contains(ProposalRef(message: m.id, index: i))
+                        let ref = ProposalRef(message: m.id, index: i)
+                        // 적용하는 중인 제안은 단추와 막힌 이유 대신 진행 중임만 보인다. 누를 것이 없어야 두 번 적용하지 않는다.
+                        let running = p.applied != true && applying.contains(ref)
+                        let replaced = p.applied != true && superseded.contains(ref)
                         if p.applied != true, !replaced, let waiting = Self.waiting(m, i, superseded: superseded, describe: describe) {
                             line.refusal = Self.reason(waiting)
                         }
@@ -843,24 +924,27 @@ final class ClaudeModel {
                         let button =
                             p.applied == true
                             ? #"<span class="done">\#(String(localized: .claudeProposalApplied))</span>"#
-                            : dismissed
-                                ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
-                                    + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
-                                : replaced
-                                    ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
-                                    : reject
-                                        + (line.refusal.map { _ in
-                                            #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
-                                        }
-                                            ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
-                        let why = p.applied == true || replaced || dismissed ? nil : line.refusal ?? p.failure
+                            : running
+                                ? #"<span class="busy">\#(String(localized: .claudeProposalApplying))</span>"#
+                                : dismissed
+                                    ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
+                                        + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
+                                    : replaced
+                                        ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
+                                        : reject
+                                            + (line.refusal.map { _ in
+                                                #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
+                                            }
+                                                ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
+                        let why = p.applied == true || running || replaced || dismissed ? nil : line.refusal ?? p.failure
                         let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
                         let change = replaced || dismissed ? "" : line.change.map(changeHTML) ?? ""
                         return
                             #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="row"><span>\#(escape(line.text))\#(reason)</span><span class="buttons">\#(button)</span></div>\#(change)</div>"#
                     }.joined()
                     let waiting = (m.proposals ?? []).enumerated().count { i, p in
-                        p.applied != true && p.dismissed != true && !superseded.contains(ProposalRef(message: m.id, index: i))
+                        let ref = ProposalRef(message: m.id, index: i)
+                        return p.applied != true && p.dismissed != true && !superseded.contains(ref) && !applying.contains(ref)
                     }
                     let dismissAll =
                         waiting < 2
@@ -937,6 +1021,12 @@ final class ClaudeModel {
             .proposal .row { display: flex; align-items: baseline; gap: 12px; }
             .proposal .row > span:first-child { flex: 1; }
             .proposal .off, .proposal .done { color: var(--text-3); cursor: default; font-size: 12px; white-space: nowrap; }
+            .proposal .busy { color: var(--text-2); cursor: default; font-size: 12px; white-space: nowrap; }
+            .proposal .busy::before { content: ""; display: inline-block; box-sizing: border-box; width: 12px; height: 12px;
+              margin-right: 6px; vertical-align: -2px; border-radius: 50%; border: 2px solid var(--wash);
+              border-top-color: var(--text-2); animation: turn 0.8s linear infinite; }
+            @keyframes turn { to { transform: rotate(360deg); } }
+            @media (prefers-reduced-motion: reduce) { .proposal .busy::before { animation: none; } }
             .proposal .buttons, .actions .ends { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
             .proposal .buttons a.yes, .proposal .buttons a.no, .actions .ends a { display: inline-block; padding: 4px 12px; border-radius: 999px;
               font-size: 12px; font-weight: 600; white-space: nowrap; background-image: none; }

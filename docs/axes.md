@@ -131,5 +131,8 @@ AGENTS.md "구조 축" 표의 축마다 지킬 규칙이다. 축에 기능을 �
 
 - 그림은 이미지라서 표를 `<style>`과 `<marker>`로 그림 안에 넣고(`NoteFigureFinish`), 위젯과 노트 페이지는 같은 값을 CSS 변수(`FigureStyle.variables`)로 받는다. 그림 엔진(`figure.js`)은 표를 JSON(`engineJSON`)으로 받으므로 JS에 색을 적지 않는다.
 - 쓸 때 넣은 `<style>`과 `<defs>`는 id(`styleID`, `defsID`)로 찾아 고쳐 쓸 때 걷어 내고 다시 넣는다. 표를 바꿔도 이미 쓴 그림은 다시 쓸 때만 새 값을 받는다.
-- 문제집 그림(`ProblemArt`, `.folio/problem-figures/<문제나 지문 ID>.json`)은 노트 그림과 같은 규칙(`NoteWritingGuide.figureRules`)으로 쓰고 같은 검사(`NoteFigureFinish`)를 거친다. 문제집은 인쇄물이라 라이트 색으로만 PDF로 그린다(`ProblemArt.printPage`). SVG를 PDF로 그리는 일은 WebKit이 한다. 앱은 화면 밖에서 그려(`FigurePDF`) 빌드한 PDF를 액션에 넘기고, 액션이 직접 빌드할 때는 컨텍스트의 `drawsFigure`로 그린다(`ProblemCollectionFiles.art`). macOS의 CLI가 그 함수를 넣으므로 명령, `folio run`, MCP 도구가 같은 그림을 넣는다. 그릴 것이 있는데 그 함수가 없는 곳(앱의 Claude 패널이 승인한 제안)에서는 그림 없는 문제집을 만들지 않고 거절한다. 제안 단계의 CLI(`folio mcp --propose`)에도 그 함수를 넣지 않아, 앱이 실행하지 못할 제안을 Claude가 만들기 전에 같은 이유로 거절한다. 하나씩 그리지 못한 그림은 빼고 어느 문제인지 알린다.
+- 문제집 그림(`ProblemArt`, `.folio/problem-figures/<문제나 지문 ID>.json`)은 노트 그림과 같은 규칙(`NoteWritingGuide.figureRules`)으로 쓰고 같은 검사(`NoteFigureFinish`)를 거친다. 문제집은 인쇄물이라 라이트 색으로만 PDF로 그린다(`ProblemArt.printPage`). SVG를 PDF로 그리는 일은 WebKit이 한다. 어느 그림을 그릴지는 `ProblemCollectionFiles.sketches` 하나가 정하고, 그리는 쪽은 둘이다.
+    - 액션이 직접 빌드할 때는 컨텍스트의 `drawsFigure`로 그린다(`ProblemCollectionFiles.art`). macOS의 CLI가 그 함수를 넣으므로 명령, `folio run`, MCP 도구(제안 단계 포함)가 같은 그림을 넣는다. 그릴 것이 있는데 그 함수가 없는 곳에서는 그림 없는 문제집을 만들지 않고 거절한다.
+    - 앱의 그리기(`FigurePDF`)는 비동기라 액션 안에서 부를 수 없다. 그래서 앱은 문제집을 만드는 액션(`CollectionMaking`: `booklet make`, `problem collect`)을 돌리기 전에 `Workspace.prebuilt`로 그림을 그리고 main actor 밖에서 빌드해, 그 PDF를 받은 액션을 실행한다. 문제집 화면과 Claude 패널이 승인한 제안이 이 함수 하나를 쓴다. 앱의 검사(`can`, `refusal`)는 앱을 그릴 수 있는 곳으로 보고, 빌드하지 않은 액션을 그대로 실행하면 액션이 거절한다.
+    - 어느 쪽이든 하나씩 그리지 못한 그림은 빼고 어느 문제인지 알린다. 앱은 그 글을 알림으로 보인다.
 - 다크의 원색은 OKLCH에서 같은 색조로 밝기를 올리고 채도를 70%로 낮춘 값이다. 이 성질은 테스트가 본다.

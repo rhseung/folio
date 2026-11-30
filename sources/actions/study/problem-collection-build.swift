@@ -26,24 +26,49 @@ public struct ProblemCollectionBuild {
     public func run(_ ctx: ActionContext) throws {
         let store = try ctx.store(course)
         let file = try ctx.file(course)
-        for set in sets { _ = try index(set, in: file.problemSets, .valueProblemSet) }
-        let build = { (art: [UUID: ProblemCollectionFiles.Art]) in
-            ProblemCollectionFiles(
-                store: store, file: file, semester: try ctx.semester(of: file.course), author: try ctx.settings().study.coverName,
-                problems: problems, sets: sets, art: art, halfLines: try ctx.settings().study.halfPageLines)
-        }
-        var files = try build([:])
-        guard files.collection.problemCount > 0 else { throw ActionError.rule(String(localized: .errorCollectionEmpty)) }
+        var files = try files(ctx, art: [:])
         // 앱이 빌드해 둔 PDF에는 앱이 그린 그림이 이미 들어 있다. 직접 빌드할 때는 여기서 그린다. 그리는 데 그림마다 시간이
         // 걸리므로, 어차피 만들지 않을 문제집은 그리기 전에 거절한다.
-        if pdf == nil || solutionsPDF == nil {
+        if !isBuilt {
             try files.refuseUntranslated()
             let art = try ProblemCollectionFiles.art(ctx, store: store, file: file, problems: problems, sets: sets)
-            if !art.isEmpty { files = try build(art) }
+            if !art.isEmpty { files = try self.files(ctx, art: art) }
         }
 
         guard try files.place(ctx, course: course, store: store, file: file, pdf: pdf, solutionsPDF: solutionsPDF, overwrite: overwrite)
         else { return }
         try ctx.edit(course) { f in _ = try files.register(in: &f, store: store, ctx: ctx) }
+    }
+}
+
+extension ProblemCollectionBuild: CollectionMaking {
+    public var isBuilt: Bool { pdf != nil && solutionsPDF != nil }
+
+    public func sketches(_ ctx: ActionContext) throws -> [ProblemCollectionFiles.Sketch] {
+        ProblemCollectionFiles.sketches(store: try ctx.store(course), file: try ctx.file(course), problems: problems, sets: sets)
+    }
+
+    public func files(_ ctx: ActionContext, art: [UUID: ProblemCollectionFiles.Art]) throws -> ProblemCollectionFiles {
+        let file = try ctx.file(course)
+        for set in sets { _ = try index(set, in: file.problemSets, .valueProblemSet) }
+        let files = ProblemCollectionFiles(
+            store: try ctx.store(course), file: file, semester: try ctx.semester(of: file.course),
+            author: try ctx.settings().study.coverName, problems: problems, sets: sets, art: art,
+            halfLines: try ctx.settings().study.halfPageLines)
+        guard files.collection.problemCount > 0 else { throw ActionError.rule(String(localized: .errorCollectionEmpty)) }
+        return files
+    }
+
+    public func built(pdf: String, solutionsPDF: String) -> ProblemCollectionBuild {
+        var made = self
+        made.pdf = pdf
+        made.solutionsPDF = solutionsPDF
+        return made
+    }
+
+    public func overwriting() -> ProblemCollectionBuild {
+        var made = self
+        made.overwrite = true
+        return made
     }
 }

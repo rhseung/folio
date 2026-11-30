@@ -26,6 +26,8 @@ enum ScreenRequest: Hashable, Sendable {
     enum ClaudeShow: Hashable, Sendable {
         case draft(String)
         case editing, context, renaming, compact
+        // 마지막 답에서 기다리는 첫 제안을 적용하는 중으로 보인다. 실제로는 문제집을 빌드하는 몇 초 동안만 보이는 모습이다.
+        case applying
         case selection(String)
     }
 
