@@ -92,12 +92,13 @@ struct ChatComposer: View {
     func field(enabled: Bool, sending: Bool) -> some View {
         // 마지막 baseline에 맞추므로 긴 글은 위로 자라고 버튼은 마지막 줄 옆에 남는다. 버튼의 중심은 그 baseline보다
         // 4.5pt 위, 즉 13pt 한글 줄의 가운데에 있다. 이미지의 아래 끝에 맞추면 글이 2-3pt 아래로 처졌다.
-        HStack(alignment: .lastTextBaseline, spacing: Theme.Space.s) {
+        // 단추는 모두 같은 크기의 선 아이콘이다. 보내기만 채운 원으로 크게 두면 옆의 마이크가 어느 크기든 어색해 보인다.
+        HStack(alignment: .lastTextBaseline, spacing: Theme.Space.m) {
             if model.compact {
                 Button {
                     model.compact = false
                 } label: {
-                    Image(systemName: "chevron.up").font(Theme.Typeface.body).accessibilityLabel(Text(.claudeExpand))
+                    Image(systemName: "chevron.up").font(Theme.Glyph.line).accessibilityLabel(Text(.claudeExpand))
                 }
                 .buttonStyle(.ghost)
                 .help(Text(.claudeExpand))
@@ -121,7 +122,7 @@ struct ChatComposer: View {
             Button {
                 Task { await model.toggleVoice(course: course) }
             } label: {
-                Image(systemName: model.voice.state == .listening ? "mic.fill" : "mic").font(Theme.Typeface.body)
+                Image(systemName: model.voice.state == .listening ? "mic.fill" : "mic").font(Theme.Glyph.line)
                     .symbolEffect(.pulse, isActive: model.voice.state != .idle)
             }
             .buttonStyle(.ghost)
@@ -133,7 +134,8 @@ struct ChatComposer: View {
             Button {
                 if sending { model.stop() } else { submit() }
             } label: {
-                Image(systemName: sending ? "stop.circle.fill" : "arrow.up.circle.fill").font(Theme.Glyph.large)
+                Image(systemName: sending ? "stop.fill" : "return").font(Theme.Glyph.line)
+                    .accessibilityLabel(Text(sending ? .claudeStop : .claudeSend))
             }
             .buttonStyle(.ghost)
             .disabled(!enabled || (!sending && question.isEmpty))
