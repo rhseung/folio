@@ -33,7 +33,8 @@ public struct CourseStudy: Sendable {
     public private(set) var cards: [UUID: CardRecord] = [:]
     public private(set) var cardOrder: [UUID] = []
     public private(set) var seen: [UUID: Set<Int>] = [:]
-    public private(set) var manualChecks: Set<UUID> = []
+    // 손으로든 저절로든 체크되어 있는 계획 항목과 그 체크를 한 공부일이다. 계획의 날짜 칸이 체크한 날에 그 양을 센다.
+    public private(set) var checkDays: [UUID: LocalDate] = [:]
     // 풀기가 끝난 묶음이다. 섞어 풀기와 모의시험 항목이 이것으로 체크된다.
     public private(set) var runs: Set<UUID> = []
 
@@ -72,7 +73,7 @@ public struct CourseStudy: Sendable {
         }
 
         for (_, v) in log.views { seen[v.materialId, default: []].insert(v.page) }
-        manualChecks = ExamPlan.done(log.checks)
+        checkDays = ExamPlan.checkedAt(log.checks).mapValues(day)
     }
 
     // MARK: Problems
