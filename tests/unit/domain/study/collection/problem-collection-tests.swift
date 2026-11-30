@@ -116,13 +116,17 @@ struct ProblemCollectionTests {
         ).problemsTeX
         #expect(tex.contains("\\ifprobnamed\\else \\setprobwant{\\tmpsize}%"))
         #expect(tex.contains("\\global\\advance\\pageused by \\dimexpr\\probheight+\\probgap+1pt\\relax"))
+        // 새 쪽으로 넘긴 뒤에도 지문의 높이를 반 쪽 칸에서 다시 뺀다(`\probwantnow`). 빼지 않으면 지문과 반 쪽 둘이 한 쪽에 들지 않는다.
         #expect(
             tex.contains(
-                "\\ifdim\\dimexpr\\pageused+\\probahead+\\probheight\\relax>\\pagelimit\n        \\newprobpage\\probaheadnow\\probwantfor\\probcap\\fi"
+                "\\ifdim\\dimexpr\\pageused+\\probahead+\\probheight\\relax>\\pagelimit\n        \\newprobpage\\probaheadnow\\probwantnow\\probcap\\fi"
             ))
+        #expect(tex.contains("\\newcommand{\\probwantnow}{%\n  \\probwantfor\n  \\ifdim\\stemroom>0pt\\ifx\\tmpsize\\tmphalf"))
         #expect(tex.contains("\\setlength{\\probahead}{\\dimexpr\\titleroom+\\stemroom\\relax}"))
         #expect(tex.contains("\\ifprobstarted\\else\\clearpage\\global\\probstartedtrue\\global\\pageused=0pt\\fi"))
         #expect(tex.contains("\\probplace\\probflushahead"))
+        // 쓸 자리가 없는 칸은 글 아래의 선을 찍지 않는다. 찍으면 붙어 있는 다음 문제의 윗선과 두 줄이 된다.
+        #expect(tex.contains("\\ifdim\\dimexpr\\probheight-\\probneed\\relax<5mm \\probruledfalse\\fi"))
         #expect(!tex.contains("firstonpage") && !tex.contains("\\clearpage\\markboth"))
     }
 
@@ -302,7 +306,9 @@ struct ProblemCollectionTests {
         let leading = #"\newcommand{\problemleading}{\linespread{1.2}\selectfont\setlength{\parskip}{1mm}}"#
         #expect(collection.problemsTeX.contains(leading) && collection.solutionsTeX.contains(leading))
         #expect(collection.problemsTeX.contains(#"\par\vspace{2mm}{\problemleading #3\par}\vspace{3mm}}%"#))
-        #expect(collection.problemsTeX.contains(#"{\problemleading #3\par}\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}}"#))
+        #expect(
+            collection.problemsTeX.contains(
+                #"{\problemleading #3\par}\vspace{3mm}\ifprobruled{\color{rulegray!50}\hrule height 0.2pt}\fi}"#))
         #expect(collection.solutionsTeX.contains(#"\problemleading{\bfseries #1 \,--\, #2}\par #3}}\par}"#))
         #expect(collection.solutionsTeX.contains(#"\problemleading{\bfseries #1}%"#))
         // 풀이용 그림이 다음 쪽으로 넘어가도 "Solution" 머리가 앞 쪽에 혼자 남지 않는다.

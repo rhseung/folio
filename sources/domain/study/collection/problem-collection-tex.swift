@@ -11,12 +11,15 @@ import Foundation
 //   높이로 늘린다. 늘리지 않으면 넘친 글 위에 다음 문제가 찍힌다. 비율로 정한 칸에서 글을 빼고 남는 자리가
 //   `\probreserve`(두세 줄)보다 작으면 자리를 더 준다. 수로 정한 칸은 그만큼 늘리고, 이름으로 정한 칸은 한 단계 큰 칸으로
 //   바꾼다. 쓸 자리가 없는 칸은 fit과 다를 것이 없다.
+//   문제 글 아래의 가는 선은 글이 끝나고 쓸 자리가 시작하는 곳이다. 쓸 자리가 없는 칸에서는 찍지 않는다(`\ifprobruled`).
+//   찍으면 바로 아래에 붙는 다음 문제의 윗선과 나란히 두 줄이 된다.
 // - 묶음의 제목(`\problemset`)과 지문(`\stem`)은 바로 찍지 않고 그 첫 문제가 올 때까지 들고 있다(`\titlebox`, `\stembox`).
 //   제목이나 지문만 쪽 끝에 남고 문제가 다음 쪽으로 넘어가는 것을 막으려면 셋의 높이를 더해 한 번에 판단해야 한다. 그래서
 //   묶음은 새 쪽에서 시작하지 않고, 앞 묶음의 쪽에 제목과 첫 문제가 들어가면 이어서 찍는다. 지문 바로 아래의 반 쪽 문제는
 //   칸에서 지문의 높이(`\stemroom`)를 뺀다. 빼지 않으면 지문 뒤의 half 두 개가 한 쪽에 들어가지 않는다. 빼고 남는 칸이
 //   `\minprobheight`나 글의 높이보다 작으면 그 문제는 쪽의 남은 자리를 다 쓴다. 지문 높이를 그대로 빼면 칸 높이가 음수가 되어
-//   다음 문제가 같은 자리에 겹쳐 찍힌다. 지문이 쪽을 거의 다 차지해 문제 글이 들어갈 자리도 없으면 지문만 찍고 문제는 다음
+//   다음 문제가 같은 자리에 겹쳐 찍힌다. 칸을 다시 잴 때마다 지문을 다시 뺀다(`\probwantnow`). 새 쪽으로 넘긴 뒤에 빼지 않으면
+//   지문과 반 쪽 둘이 한 쪽에 들지 않는다. 지문이 쪽을 거의 다 차지해 문제 글이 들어갈 자리도 없으면 지문만 찍고 문제는 다음
 //   쪽에 둔다. 제목이 있는 쪽에서는 비율로 정한 칸을 제목만큼 같은 비율로 줄여서, 제목이 없는 쪽과 같은 수의 칸이 든다.
 // - `\tfboxes`: 참·거짓 문제의 답 칸이다. 네모 둘 가운데 하나를 칠하면 되어서 쓸 자리를 두지 않는다.
 // - `\sheetfigure`: 그림을 다시 그리지 않고 문제지 PDF의 칸을 잘라 넣는다. 칸은 쪽 크기의 비율이라 TeX이 쪽을 한 번 읽어 크기를
@@ -152,7 +155,7 @@ enum ProblemCollectionTeX {
 
     private static let problemsMacros = #"""
         \setlist{nosep,leftmargin=*}
-        \newif\iftitleonpage \newif\ifprobnamed \newif\ifprobstarted
+        \newif\iftitleonpage \newif\ifprobnamed \newif\ifprobstarted \newif\ifprobruled
         \newlength{\probheight} \newlength{\stemroom} \newlength{\titleroom} \newlength{\pageused} \newlength{\pagelimit}
         \newlength{\probgap}\setlength{\probgap}{2mm}
         \newlength{\titlegap}\setlength{\titlegap}{6mm}
@@ -182,7 +185,7 @@ enum ProblemCollectionTeX {
           {\bfseries #1}%
           \if\relax\detokenize{#2}\relax\else\quad{\color{taggray}#2}\fi
           \hfill{\small\color{taggray}Attempt\;$\square$\,$\square$\,$\square$}\par\vspace{2mm}
-          {\problemleading #3\par}\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}}
+          {\problemleading #3\par}\vspace{3mm}\ifprobruled{\color{rulegray!50}\hrule height 0.2pt}\fi}
         \newcommand{\tfboxes}{\par\vspace{1mm}{$\square$\;True\qquad$\square$\;False}\par}
         \newcommand{\probaheadnow}{%
           \setlength{\pagelimit}{\dimexpr\textheight-2\baselineskip\relax}%
@@ -221,33 +224,39 @@ enum ProblemCollectionTeX {
             \probflushahead\newprobpage\probaheadnow\fi
           \setlength{\probheight}{\dimexpr\pagelimit-\pageused-\probahead\relax}%
           \ifdim\probheight<\probneed \setlength{\probheight}{\probneed}\fi}
-        \newcommand{\probplace}{%
-          \setlength{\probfloor}{\minprobheight}\ifdim\probneed>\probfloor \setlength{\probfloor}{\probneed}\fi
-          \probaheadnow\probwantfor
+        \newcommand{\probwantnow}{%
+          \probwantfor
           \ifdim\stemroom>0pt\ifx\tmpsize\tmphalf
             \addtolength{\probheight}{-\stemroom}%
             \ifdim\probheight<\probfloor \let\tmpsize\tmpfull\fi
-          \fi\fi
+          \fi\fi}
+        \newcommand{\probplace}{%
+          \setlength{\probfloor}{\minprobheight}\ifdim\probneed>\probfloor \setlength{\probfloor}{\probneed}\fi
+          \probaheadnow\probwantnow
+          \ifx\tmpsize\tmpfull\else
+            \probcap
+            \ifdim\pageused>0pt
+              \ifdim\dimexpr\pageused+\probahead+\probheight\relax>\pagelimit
+                \newprobpage\probaheadnow\probwantnow\probcap\fi
+            \fi
+          \fi
           \ifx\tmpsize\tmpfull
             \ifdim\pageused>0pt \newprobpage\probaheadnow\fi
             \probrest
           \else
-            \probcap
-            \ifdim\pageused>0pt
-              \ifdim\dimexpr\pageused+\probahead+\probheight\relax>\pagelimit
-                \newprobpage\probaheadnow\probwantfor\probcap\fi
-            \fi
             \ifdim\dimexpr\pageused+\probahead+\probheight\relax>\pagelimit
               \ifdim\dimexpr\pagelimit-\pageused-\probahead\relax<\probneed
-                \probflushahead\newprobpage\probaheadnow\probwantfor\probcap
+                \probflushahead\newprobpage\probaheadnow\probwantnow\probcap
               \else \setlength{\probheight}{\dimexpr\pagelimit-\pageused-\probahead\relax}\fi
             \fi
           \fi}
         \NewDocumentCommand{\prob}{O{full} m m +m}{%
           \def\tmpsize{#1}\def\tmpfit{fit}\def\tmpquarter{quarter}\def\tmpthird{third}\def\tmphalf{half}\def\tmpfull{full}%
+          \probruledtrue
           \setbox\probbox\vbox{\hsize\textwidth\noindent\begin{minipage}[t]{\textwidth}\probbody{#2}{#3}{#4}\end{minipage}}%
           \setlength{\probneed}{\dimexpr\ht\probbox+\dp\probbox\relax}%
           \probplace\probflushahead
+          \ifdim\dimexpr\probheight-\probneed\relax<5mm \probruledfalse\fi
           \addcontentsline{toc}{subsection}{#2}%
           \par\noindent\begin{minipage}[t][\probheight][t]{\textwidth}\probbody{#2}{#3}{#4}\end{minipage}\par
           \vspace{\probgap}%
