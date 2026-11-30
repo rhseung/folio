@@ -78,6 +78,9 @@ struct ScreenRenders {
         plain.sheets += MathSyntax.allCases.map { syntax in
             ("input-guide-\(syntax.rawValue)", { AnyView(InputGuideSheet(workspace: workspace, syntax: syntax)) })
         }
+        let plan = Navigator.Entry(link: .place(.plan))
+        plain.pages.append(
+            ("plan-periods", { AnyView(ScreenView(workspace: workspace, entry: plan).environment(\.screenRequests, [.planPeriods])) }))
         let columns = ScreenCatalog.columns(workspace)
         let hidden = ColumnPrefs(collapsed: Set(ColumnKind.allCases))
         var batches = [
@@ -107,6 +110,7 @@ struct ScreenRenders {
     static func entries(_ workspace: Workspace) -> [(name: String, entry: Navigator.Entry)] {
         var entries: [(String, Navigator.Entry)] = [
             ("today", Navigator.Entry(link: .place(.today))),
+            ("plan", Navigator.Entry(link: .place(.plan))),
             ("grades", Navigator.Entry(link: .place(.grades))),
             ("requirements", Navigator.Entry(link: .place(.requirements))),
             ("people", Navigator.Entry(link: .place(.people))),

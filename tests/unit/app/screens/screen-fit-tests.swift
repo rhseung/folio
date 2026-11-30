@@ -32,7 +32,7 @@ struct ScreenFitTests {
         for kind in AppLink.Kind.allCases {
             let link: AppLink
             switch kind {
-            case .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: link = .place(kind)
+            case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: link = .place(kind)
             case .semester: link = AppLink(.semester, try #require(workspace.currentSemester).id)
             case .course: link = .course(course.id)
             case .session: link = try first(.session, file.sessions.map(\.id))
@@ -124,6 +124,15 @@ extension ScreenFitTests {
             let hidden = try await draw(entry, workspace, width: 1440, collapsed: Set(ColumnKind.allCases))
             #expect(hidden.labels.contains(label.show), "\(entry.link) hidden by hand: \(hidden.labels)")
             #expect(hidden.width <= 1440.5)
+        }
+    }
+
+    // 계획 화면은 "고치기"로 기간 행을 펼친 모습도 받은 폭에 들어가야 한다. 타임라인의 날짜 칸은 가로로 스크롤되어 폭을 밀어내지 않는다.
+    @Test func thePlanScreenFitsWithItsPeriodsOpen() async throws {
+        let workspace = try Workspace.scenario(.busyDay)
+        for width in Self.widths {
+            let drawn = try await draw(Navigator.Entry(link: .place(.plan)), workspace, width: width, requests: [.planPeriods])
+            #expect(drawn.width <= width + 0.5, "plan with periods open at \(Int(width)) is \(drawn.width) wide")
         }
     }
 

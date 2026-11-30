@@ -1,13 +1,17 @@
 import FolioDomain
 import SwiftUI
 
-// 계획 블록이다. 기간, 오늘의 줄, 다음 날들의 카드 순서로 쌓는다. 오늘 화면에서는 오늘의 줄만 보인다.
+// 계획 블록이다. 기간, 오늘의 줄, 다음 날들의 카드 순서로 쌓는다. 오늘 화면에서는 오늘의 줄만 보이고, 계획 화면에서는 기간이 타임라인이다.
 struct PlanBlock: View {
     @State private var model: PlanModel
+    @Environment(\.screenRequests) private var requests
 
     init(workspace: Workspace, scope: PlanModel.Scope) {
         _model = State(initialValue: PlanModel(workspace: workspace, scope: scope))
     }
+
+    // 계획 화면은 머리의 요약과 블록이 같은 모델을 읽는다.
+    init(model: PlanModel) { _model = State(initialValue: model) }
 
     var body: some View {
         let board = model.board
@@ -23,14 +27,10 @@ struct PlanBlock: View {
 
     @ViewBuilder func blocks(_ board: PlanBoard, _ periods: [PlanModel.Period]) -> some View {
         Group {
-            if !periods.isEmpty {
-                Block(String(localized: .planTitle), note: model.periodNote(periods)) {
-                    Card {
-                        ForEach(Array(periods.enumerated()), id: \.element.id) { i, period in
-                            PlanPeriodRow(model: model, period: period, last: i == periods.count - 1)
-                        }
-                    }
-                }
+            if model.showsTimeline {
+                if !periods.isEmpty { timeline(periods) }
+            } else if !periods.isEmpty {
+                Block(String(localized: .planTitle), note: model.periodNote(periods)) { periodCard(periods) }
             }
             if !board.today.isEmpty {
                 Block(String(localized: model.showsNext ? .planToday : .planTitle), note: model.todayNote(board)) {
@@ -43,6 +43,28 @@ struct PlanBlock: View {
             }
             if model.showsNext, !board.next.isEmpty { next(board) }
             if model.addsTasks { addRow }
+        }
+    }
+
+    func periodCard(_ periods: [PlanModel.Period]) -> some View {
+        Card {
+            ForEach(Array(periods.enumerated()), id: \.element.id) { i, period in
+                PlanPeriodRow(model: model, period: period, last: i == periods.count - 1)
+            }
+        }
+    }
+
+    // 타임라인은 보기만 하고, 기간은 "고치기"로 펼친 행에서 고친다. 고치는 동안에도 타임라인이 위에 남아 바뀐 기간이 바로 보인다.
+    func timeline(_ periods: [PlanModel.Period]) -> some View {
+        let timeline = model.timeline
+        return Block(title: String(localized: .planPeriods), note: model.timelineNote(timeline)) {
+            Button(model.editsPeriods ? .commonDone : .planPeriodsEdit) { withAnimation(.snappy) { model.editsPeriods.toggle() } }
+                .buttonStyle(.ghost)
+        } content: {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Card { PlanTimelineView(model: model, timeline: timeline) }
+                if model.editsPeriods || requests.contains(.planPeriods) { periodCard(periods) }
+            }
         }
     }
 

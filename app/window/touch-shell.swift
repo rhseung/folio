@@ -192,7 +192,7 @@ extension RootView {
         ensurePhoneTabs()
         let kind = entry.link.kind
         let tab: PhoneTab? =
-            if kind == .today { .today } else if kind == .grades || kind == .requirements { .grades } else {
+            if kind == .today || kind == .plan { .today } else if kind == .grades || kind == .requirements { .grades } else {
                 phoneSearching ? .courses : nil
             }
         guard let tab else { return nil }
@@ -259,6 +259,8 @@ extension RootView {
             Spacer(minLength: 0)
             switch tab {
             case .today:
+                // iPhone에는 사이드바가 없어 계획 화면을 오늘 탭 안에서 연다. 뒤로 가기로 오늘로 돌아온다.
+                if navigator.screen != .plan { placeButton(.plan).phoneGlass() }
                 placeButton(.settings).phoneGlass()
             case .courses:
                 if !navigator.history.canGoBack { phoneCoursesMenu }

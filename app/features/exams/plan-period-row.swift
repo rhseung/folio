@@ -9,8 +9,14 @@ struct PlanPeriodRow: View {
 
     var body: some View {
         CardRow(last: last) {
+            if model.showsCourse { CourseMark(model.workspace, period.courseId) }
             FoldingRow {
-                Text(period.title).lineLimit(1)
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text(period.title).lineLimit(1)
+                    if let detail = period.detail {
+                        Text(detail).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
+                    }
+                }
             } control: {
                 // 좁은 칸에서는 기간 뒤 고르기가 날짜 아래로 내려간다. 날짜 둘은 한 쌍이라 함께 둔다.
                 FlowLayout(spacing: Theme.Space.m, centered: true) {

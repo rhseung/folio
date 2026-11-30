@@ -9,6 +9,7 @@ struct ScreenView: View {
         Group {
             switch Screen(entry) {
             case .today: TodayView(workspace: workspace)
+            case .plan: PlanView(workspace: workspace)
             case .grades: GradesView(workspace: workspace)
             case .requirements: RequirementsView(workspace: workspace)
             case .people: PeopleView(workspace: workspace)

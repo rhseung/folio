@@ -26,4 +26,9 @@ extension Workspace {
         }
         return PlanBoard.merged(boards.sorted { $0.start < $1.start }.map(\.board))
     }
+
+    // 과목들의 공부 기간을 한 판으로 모은다. 줄을 세우고 칸을 채우는 규칙은 `PlanTimeline`에 있다.
+    func planTimeline(_ courses: [LoadedCourse]) -> PlanTimeline {
+        PlanTimeline(courses.compactMap { study(of: $0.id) }, now: now, settings: settings, calendar: calendar)
+    }
 }

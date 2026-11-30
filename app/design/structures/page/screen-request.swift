@@ -21,6 +21,8 @@ enum ScreenRequest: Hashable, Sendable {
     case outlinePopover
     case mathPalette
     case expand(UUID)
+    // 계획 화면의 기간을 고치는 행을 펼친다.
+    case planPeriods
     case assets(expanded: Bool)
 
     enum ClaudeShow: Hashable, Sendable {

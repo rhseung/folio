@@ -251,9 +251,9 @@ private struct Builder {
         try recording(graph, session: s(graph, 11, 2), start: at(11, 2, 9))
         let coloring = try unit(graph, "그래프 채색", [s(graph, 10, 26), s(graph, 10, 28)], at: at(10, 28, 11))
         try lectureSections(graph, matching: matching, classes: [s(graph, 10, 19), s(graph, 10, 21), s(graph, 11, 2)])
-        _ = try unit(os, "프로세스 스케줄링", [s(os, 10, 19), s(os, 10, 21)], at: at(10, 21, 15))
-        _ = try unit(os, "교착 상태", [s(os, 10, 26)], at: at(10, 26, 15))
-        _ = try unit(prob, "조건부 확률", [s(prob, 10, 26), s(prob, 10, 28)], at: at(10, 28, 16))
+        let scheduling = try unit(os, "프로세스 스케줄링", [s(os, 10, 19), s(os, 10, 21)], at: at(10, 21, 15))
+        let deadlock = try unit(os, "교착 상태", [s(os, 10, 26)], at: at(10, 26, 15))
+        let conditional = try unit(prob, "조건부 확률", [s(prob, 10, 26), s(prob, 10, 28)], at: at(10, 28, 16))
         let makeup = try run(SessionAdd(course: robotics, date: at(10, 30, 19), end: at(10, 30, 20, 15), kind: .makeup), at: at(10, 28, 12))
         try run(SessionNote(course: robotics, session: makeup, kind: .review), at: at(10, 30, 21))
         try run(SessionSet(course: robotics, session: makeup, reviewUnfinished: .set(false)), at: at(10, 30, 21))
@@ -303,7 +303,7 @@ private struct Builder {
         let quiz = try run(
             ExamAdd(course: prob, title: "Quiz 3", start: at(11, 6, 14, 30), end: at(11, 6, 15), location: "A203"), at: setup)
         try run(ExamAdd(course: physics, title: "2차 시험", start: at(11, 13, 19), end: at(11, 13, 21), location: "Physics 101"), at: setup)
-        try run(ExamAdd(course: os, title: "기말고사", start: at(12, 2, 13), end: at(12, 2, 15), location: "B115"), at: setup)
+        let osFinal = try run(ExamAdd(course: os, title: "기말고사", start: at(12, 2, 13), end: at(12, 2, 15), location: "B115"), at: setup)
         let graphFinal = try run(
             ExamAdd(course: graph, title: "기말고사", start: at(12, 14, 9), end: at(12, 14, 11), location: "A101"), at: setup)
         for unit in [matching, coloring] { try run(ExamScope(course: graph, exam: graphFinal, unit: unit), at: setup) }
@@ -316,6 +316,34 @@ private struct Builder {
         try run(
             ExamPlanAdd(course: prob, exam: quiz, title: "조건부 확률 연습문제 풀기", day: LocalDate(at(11, 4), in: Scenario.calendar)),
             at: at(11, 1, 10))
+        try finalPlan(os, exam: osFinal, notes: [("기말 01 프로세스 스케줄링", scheduling), ("기말 02 교착 상태", deadlock)])
+        try quizPlan(prob, exam: quiz, unit: conditional)
+    }
+
+    // 계획 화면이 여러 과목의 기간을 한 판에 보이도록 두 시험에 계획을 더 놓는다. 운영체제의 기말은 그래프 이론을 끝낸 뒤인
+    // 11/9부터 놓아, 한 과목을 몰아서 끝내고 다음 과목을 시작하는 모양이다.
+    func finalPlan(_ course: UUID, exam: UUID, notes: [(title: String, unit: UUID)]) throws {
+        let made = at(11, 2, 20)
+        for (title, unit) in notes {
+            try run(ExamScope(course: course, exam: exam, unit: unit), at: made)
+            try run(NoteAdd(course: course, title: title, kind: .unit, body: "# \(title)\n", units: [unit]), at: made)
+        }
+        try run(
+            ExamPlanMake(
+                course: course, exam: exam, start: LocalDate(at(11, 9), in: Scenario.calendar),
+                end: LocalDate(at(11, 20), in: Scenario.calendar)), at: at(11, 3, 9))
+    }
+
+    // 확률과 통계의 퀴즈는 오늘부터 이틀에 놓고 정독을 오늘 끝냈다. 오늘의 칸이 한 만큼 찬 모습이 보인다.
+    func quizPlan(_ course: UUID, exam: UUID, unit: UUID) throws {
+        let made = at(11, 2, 20)
+        try run(ExamScope(course: course, exam: exam, unit: unit), at: made)
+        let note = try run(NoteAdd(course: course, title: "퀴즈 03 조건부 확률", kind: .unit, body: "# 조건부 확률\n", units: [unit]), at: made)
+        let today = LocalDate(at(11, 4), in: Scenario.calendar)
+        try run(ExamPlanMake(course: course, exam: exam, start: today, end: today.adding(days: 1)), at: at(11, 4, 8))
+        let ctx = ActionContext(gist: gist, device: device, now: at(11, 4, 9), calendar: Scenario.calendar)
+        let read = try ctx.file(course).exams.first { $0.id == exam }?.plan.first { $0.target == .note(note, .read) }
+        if let read { try run(ExamPlanCheck(course: course, items: [read.id]), at: at(11, 4, 9, 30)) }
     }
 
     // 기말 정리 노트 셋을 11/3부터 사흘에 놓고 그 뒤에 모의고사를 둔다. 첫 노트는 정독만 끝내서 오늘(11/4)에 밀린 단계가
