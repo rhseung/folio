@@ -459,6 +459,20 @@ struct BookletMakeTests {
         #expect(text.contains("\\alpha") && text.contains("\\beta") && text.contains("\\sum") && !text.contains("alpha'(G) = beta"))
     }
 
+    // 노트가 줄을 바꿔 쓴 항목은 문제집에서도 줄마다 찍힌다. 증명은 문단으로 잇는다.
+    @Test func aStatementKeepsTheLineEndsOfItsItems() throws {
+        let listed = UUID()
+        try run(
+            NoteAdd(
+                id: listed, course: Self.course, title: "기말 04 Inner product", kind: .unit,
+                body: "> [!theorem] 6.1\n> The following are true.\n> (a) $x = y$.\n> (b) $y = z$.\n\n"
+                    + "> [!proof]\n> First line.\n> Second line.\n", units: [unit]))
+        try run(BookletTheorems(course: Self.course, note: listed))
+        let theorem = try #require(try file().theoremSet(of: listed)?.problems.first)
+        #expect(theorem.text == "The following are true. \\\\{}\n(a) $x = y$. \\\\{}\n(b) $y = z$.")
+        #expect(theorem.solution == "First line. Second line.")
+    }
+
     @Test func aProblemMovesBetweenTheProofAndSolveLists() throws {
         let hw = try #require(try file().problemSets.first { $0.id == homework })
         try run(ProblemKindSet(course: Self.course, set: homework, problem: hw.problems[0].id, kind: .proof))
