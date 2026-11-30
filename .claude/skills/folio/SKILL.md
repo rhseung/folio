@@ -66,7 +66,8 @@ folio problem solve "EC4207/Exercise 1" 3a wrong --reason concept --dry-run
 # 길이로 정해진다
 # 정리 노트의 문제집은 노트와 종류(proof, solve)마다 하나다. `folio booklet show <과목>/<노트> <종류>`로 넣을 문제를 보고
 # `folio booklet make`로 문제집과 풀이집 PDF를 만든다. 증명 문제집의 맨 앞은 노트의 정리류 블록이고 그 뒤의 증명 블록이 풀이다(사이의 그림과 설명은 건너뛴다).
-# PDF는 이 명령과 `folio problem collect`로 만든다. `folio run`으로 같은 액션을 부르면 다시 그린 그림 없이 만들어진다
+# 다시 그린 그림과 증명 안의 그림은 만들 때 PDF로 그려 넣는다. `folio run`과 MCP 도구로 만들어도 같다. 그리지 못한 그림이
+# 있으면 어느 문제인지 알리므로, 그 알림이 나오면 PDF를 그대로 넘기지 말고 사용자에게 알린다
 # 사용자가 손으로 푼 PDF를 채점하면 문제마다 `folio problem solve <과목>/<묶음> <번호> <판정> --mode handwriting --booklet <노트>`로
 # 남긴다. --booklet을 줘야 계획의 증명과 문제풀이 단계가 채점받은 만큼 찬다
 folio booklet show "EC4207/매칭 정리" solve

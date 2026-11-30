@@ -163,6 +163,25 @@ struct MCPTests {
         #expect(missing.1.joined().contains("not_found") || missing.1.joined().contains("notFound"), "\(missing.1)")
     }
 
+    // 제안은 승인한 뒤 앱이 실행하고, 앱은 액션 안에서 그림을 그리지 못한다. 그래서 그림이 든 문제집은 제안 단계에서 같은
+    // 이유로 거절해 Claude가 먼저 알리게 한다. 사본에서 그려 통과시키면 승인할 때에야 막힌다. 제안이 아닌 서버는 만든다.
+    @Test func aCollectionWithArtIsRefusedAtTheProposalStage() throws {
+        let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect class="ink" width="20" height="20"/></svg>"#
+        let set = UUID()
+        let gist = try Harness.fixtureCopy()
+        try h.direct(
+            ProblemSetAdd(id: set, course: Harness.graphTheory, title: "Exercise 1", problems: [Problem(number: "1", text: "Prove it.")]),
+            gist: gist)
+        try h.direct(ProblemFigureWrite(course: Harness.graphTheory, set: set, number: "1", figure: svg), gist: gist)
+        let input: JSONValue = ["course": "EC4207", "sets": ["Exercise 1"]]
+        let before = try Harness.files(gist)
+        let (failed, texts) = try call(MCPServer(gist: nil, propose: true), gist, "problem_collect", input)
+        #expect(failed && texts.joined().contains("그릴 수 없어서"), "\(texts)")
+        #expect(try Harness.files(gist) == before)
+        let made = try call(MCPServer(gist: nil, propose: false), gist, "problem_collect", input)
+        #expect(!made.0, "\(made.1)")
+    }
+
     @Test func proposingLeavesFilesAndHandsBackTheAction() throws {
         let (a, b) = (try Harness.fixtureCopy(), try Harness.fixtureCopy())
         let before = try Harness.files(a)

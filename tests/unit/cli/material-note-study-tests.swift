@@ -578,6 +578,24 @@ struct MaterialNoteStudyTests {
         }
     }
 
+    // `folio run`과 MCP 도구도 명령과 같은 액션을 같은 컨텍스트로 돌리므로 다시 그린 그림을 그려 넣는다. 전에는 손으로 쓴
+    // 명령만 그림을 그려 넘겨서, `folio run`으로 만든 문제집은 그림 없이 만들어지고도 성공으로 보였다. 테스트는 메인 스레드가
+    // 아니라서 WebKit이 그리지 못한다. 그리려 했다는 것을 그리지 못했다는 알림으로 본다.
+    @Test func runDrawsACollectionsArtLikeTheCommand() throws {
+        let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect class="ink" width="20" height="20"/></svg>"#
+        let input = #"{"course":"EC4207","sets":["Exercise 1"]}"#
+        for args in [["problem", "collect", "EC4207", "--set", "EC4207/Exercise 1"], ["run", "problem", "collect", "--input", input]] {
+            let gist = try Harness.fixtureCopy()
+            try h.direct(
+                ProblemSetAdd(id: Self.set, course: course, title: "Exercise 1", problems: [Problem(number: "1", text: "Prove it.")]),
+                gist: gist)
+            try h.direct(ProblemFigureWrite(course: course, set: Self.set, number: "1", figure: svg), gist: gist)
+            let made = h.cli(args + ["--json"], gist: gist)
+            #expect(made.code == 0, "\(args): \(made.err)")
+            #expect(Thread.isMainThread || made.out.contains("그림을 그리지 못한 항목이 1개") && made.out.contains("Exercise 1 1"), "\(made.out)")
+        }
+    }
+
     @Test func problemFigure() throws {
         let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect class="ink" width="20" height="20"/></svg>"#
         let url = FileManager.default.temporaryDirectory.appending(path: "folio-cli-\(UUID().uuidString).svg")

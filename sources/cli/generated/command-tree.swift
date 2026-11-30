@@ -28,7 +28,7 @@ extension BackupCommand {
 
 extension BookletCommand {
     static let subcommandTypes: [any ParsableCommand.Type] = alphabetical([
-        BookletCommand.Make.self,
+        GeneratedCommands.BookletMake.self,
         GeneratedCommands.BookletShow.self,
         GeneratedCommands.BookletTheorems.self,
         GeneratedCommands.BookletTitle.self,
@@ -197,6 +197,7 @@ extension NoteCommand.Widget {
 
 extension ProblemCommand {
     static let subcommandTypes: [any ParsableCommand.Type] = alphabetical([
+        GeneratedCommands.ProblemCollectionBuild.self,
         GeneratedCommands.ProblemEnglishWrite.self,
         GeneratedCommands.ProblemFigureWrite.self,
         GeneratedCommands.ProblemKindSet.self,
@@ -204,7 +205,6 @@ extension ProblemCommand {
         GeneratedCommands.ProblemSave.self,
         GeneratedCommands.ProblemSolve.self,
         GeneratedCommands.ProblemVerdict.self,
-        ProblemCommand.Collect.self,
     ])
 }
 

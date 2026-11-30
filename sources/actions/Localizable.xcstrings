@@ -2157,6 +2157,28 @@
         }
       }
     },
+    "error.collection.cannot-draw": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그려 넣을 그림이 %lld개 있는데 여기서는 그림을 PDF로 그릴 수 없어서 문제집을 만들지 않았습니다. Mac의 folio 명령이나 앱의 문제집 만들기로 만드세요"
+          }
+        }
+      }
+    },
+    "note.collection.undrawn": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그림을 그리지 못한 항목이 %1$lld개 있습니다: %2$@. 문제의 그림은 문제지에서 자른 것으로 찍었고 풀이의 그림은 빠졌습니다"
+          }
+        }
+      }
+    },
     "error.booklet.title-english": {
       "extractionState": "manual",
       "localizations": {
