@@ -14,8 +14,8 @@ public struct StudySettings: Codable, Sendable, Equatable {
     public var autoExtract: Bool
     // 문제집 PDF의 표지에 쓰는 이름이다. 비어 있으면 표지에서 뺀다.
     public var coverName: String
-    // 크기를 정하지 않은 서술형 문제를 문제집의 반 쪽 칸에 두는 풀이 분량이다. 풀이집에서 이 줄 수 안에 드는 풀이다
-    // (`ProblemSize.fallback`).
+    // 크기를 정하지 않은 서술형 문제에 문제집의 반 쪽 칸을 주는 풀이 분량이다. 풀이집에서 세는 줄 수이고, 칸의 높이는 이 줄 수에
+    // 비례한다(`ProblemSize.fallback`).
     public var halfPageLines: Int
 
     public init(

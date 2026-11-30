@@ -108,7 +108,7 @@ struct ProblemCollectionBuildTests {
         let f = ProblemCollectionFiles(store: try store, file: try file(), semester: nil, author: "Kim", problems: [picked.id])
         #expect(f.collection.problemCount == 1 && f.collection.author == "Kim")
         #expect(f.collection.course == "EC4207" && f.collection.label == nil && f.untitled.isEmpty)
-        #expect(f.collection.problemsTeX.contains("\\prob[half]{Exercise 1 \\,--\\, Problem 2}{}"))
+        #expect(f.collection.problemsTeX.contains("\\prob[0.150]{Exercise 1 \\,--\\, Problem 2}{}"))
     }
 
     // 예전 문제와 손으로 넣은 문제에는 마크다운으로 적힌 글이 있다. 화면이 마크다운으로 그리는 글은 문제집도 LaTeX 본문으로

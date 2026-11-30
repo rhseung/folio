@@ -51,7 +51,7 @@ public struct ProblemCollection: Sendable, Equatable {
     public var label: String?
     public var sections: [Section]
     public var art: [UUID: Art]
-    // 크기를 정하지 않은 서술형 문제를 반 쪽에 두는 풀이 분량이다(`ProblemSize.fallback`).
+    // 크기를 정하지 않은 서술형 문제에 반 쪽 칸을 주는 풀이 분량이다(`ProblemSize.fallback`).
     public var halfLines: Int
 
     public init(
@@ -136,8 +136,8 @@ public struct ProblemCollection: Sendable, Equatable {
                     case .stem(let g):
                         "\\stem{\(Self.escaped(section.title))}{\(Self.stemName(g))}{%\n\(body(g.text, g.figures, sheet: section.sheet, art: art[g.id]))}"
                     case .problem(let p):
-                        "\\prob[\(p.layoutSize(halfLines: halfLines).rawValue)]{\(Self.label(p, in: section))}{\(Self.tag(p))}{%\n"
-                            + statement(p, sheet: section.sheet) + "}"
+                        "\\prob[\(p.layoutBox(halfLines: halfLines).argument)]{\(Self.label(p, in: section))}{\(Self.tag(p))}{%\n"
+                            + statement(p, sheet: section.sheet, answerBoxes: true) + "}"
                     }
                 }
         }
@@ -227,14 +227,17 @@ public struct ProblemCollection: Sendable, Equatable {
         return "(\(n)pt)"  // strings: data, 문제집 PDF의 배점 표시
     }
 
-    func statement(_ p: Problem, sheet: String?) -> String {
+    // `answerBoxes`는 문제집에서만 켠다. 참·거짓 문제에 칠할 네모를 붙인다. 풀이집의 회색 상자는 답을 쓰는 곳이 아니다.
+    func statement(_ p: Problem, sheet: String?, answerBoxes: Bool = false) -> String {
         var parts = [p.text.trimmingCharacters(in: .whitespacesAndNewlines)]
         if p.format == .choice, !p.options.isEmpty {
             parts.append(
                 (["\\begin{enumerate}[label=(\\alph*),leftmargin=8mm,topsep=2mm,itemsep=1mm]"]
                     + p.options.map { "\\item " + $0 } + ["\\end{enumerate}"]).joined(separator: "\n"))
         }
-        return body(parts.joined(separator: "\n\n"), p.figures, sheet: sheet, art: art[p.id])
+        var text = body(parts.joined(separator: "\n\n"), p.figures, sheet: sheet, art: art[p.id])
+        if answerBoxes, p.format == .trueFalse { text += ProblemCollectionTeX.trueFalseBoxes + "\n" }
+        return text
     }
 
     // 다시 그린 그림은 문제의 그림을 모두 한 장에 담으므로, 있으면 자른 그림을 넣지 않는다.

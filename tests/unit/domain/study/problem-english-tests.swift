@@ -102,7 +102,7 @@ struct ProblemEnglishTests {
         #expect(collection.solutionsTeX.contains("some matching saturates $X$") && collection.solutionsTeX.contains(Self.proof))
         // 칸 머리와 목차는 정리의 영어 이름뿐이다. 노트의 제목은 절 제목과 쪽 머리말에 이미 찍혀 있어 문제마다 되풀이하지 않는다.
         // 노트에 쓴 이름과 제목은 찍지 않는다.
-        #expect(collection.problemsTeX.contains(#"\prob[half]{Theorem 1 Hall's Theorem}{}{%"#))
+        #expect(collection.problemsTeX.contains(#"\prob[0.150]{Theorem 1 Hall's Theorem}{}{%"#))
         #expect(collection.solutionsTeX.contains(#"\sol{Theorem 1 Hall's Theorem}{}{%"#))
         for tex in [collection.problemsTeX, collection.solutionsTeX] {
             #expect(tex.contains(#"\problemset{Final 02 Hall's Theorem}{Final 02 Hall's Theorem}{}"#))
