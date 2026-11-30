@@ -95,6 +95,16 @@ struct ScreenRenders {
                 pages: FirstRunStep.allCases.map { step in
                     ("first-run-\(step.rawValue)", { AnyView(FirstRunView(workspace: workspace, step: step)) })
                 }))
+        let place = "~/Library/Mobile Documents/com~apple~CloudDocs/GIST"
+        let troubles: [(String, FolderTrouble)] = [
+            ("missing", .missing(path: place)), ("downloading", .downloading(path: place, done: 1204, total: 4812)),
+            ("arriving", .arriving),
+        ]
+        batches.append(
+            Batch(
+                pages: troubles.map { name, trouble in
+                    ("first-run-\(name)", { AnyView(FirstRunView(workspace: workspace, trouble: trouble)) })
+                }))
         for (name, query) in [("search-empty", ""), ("search", "매칭")] {
             batches.append(
                 Batch(sheets: [(name, { AnyView(SearchPalette(workspace: workspace, query: query, close: {}, choose: { _, _ in })) })]))

@@ -14,6 +14,15 @@ struct FirstRunView: View {
         _model = State(initialValue: FirstRunModel(workspace: workspace, step: step))
     }
 
+    #if DEBUG
+    // 폴더를 연 실행에서는 폴더를 열 수 없는 모습이 뜨지 않으므로, 렌더와 폭 검사가 이것으로 그 모습을 그린다.
+    init(workspace: Workspace, trouble: FolderTrouble) {
+        let model = FirstRunModel(workspace: workspace, step: .folder)
+        model.debugTrouble = trouble
+        _model = State(initialValue: model)
+    }
+    #endif
+
     private var narrow: Bool { width > 0 && width < Theme.Size.firstRunNarrow }
 
     var body: some View {
@@ -453,7 +462,7 @@ struct FirstRunView: View {
                     ProgressView().controlSize(.small)
                 } rows: {
                     CardRow(last: true) {
-                        icon("folder"); placeText(String(localized: .settingsCloudFolder))
+                        icon("folder"); Text(.settingsCloudFolder).foregroundStyle(Theme.Palette.textSecondary)
                     }
                 }
             }
