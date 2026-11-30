@@ -82,6 +82,33 @@ struct ProblemCollectionTests {
         #expect(tex.hasSuffix("\\end{document}\n"))
     }
 
+    // 지문이 길면 다음 문제 칸의 높이가 음수가 되어 문제가 겹쳐 찍힌다. 틀이 남은 높이를 재서 칸을 키우거나 쪽을 넘긴다.
+    @Test func aBoxIsNeverSmallerThanWhatItHolds() {
+        let m = midterm
+        let tex = ProblemCollection(
+            course: "EC4207", term: nil, author: nil,
+            sections: ProblemCollection.sections(sets: [m], picked: Set(m.problems.map(\.id)), sheets: [:])
+        ).problemsTeX
+        #expect(tex.contains("\\setlength{\\minprobheight}{0.23\\textheight}"))
+        // 남은 쪽이 모자라면 쪽을 넘기고 지문 높이를 더 빼지 않는다.
+        #expect(
+            tex.contains(
+                "\\ifdim\\dimexpr\\textheight-2\\baselineskip-\\stemroom\\iftitleonpage-3.6\\baselineskip\\fi\\relax<\\minprobheight\n"
+                    + "      \\clearpage\\global\\firstonpagetrue\\global\\titleonpagefalse\\global\\stemroom=0pt"))
+        // 반 쪽 칸이 모자라면 남은 쪽을 다 쓴다.
+        #expect(
+            tex.contains(
+                "\\ifdim\\dimexpr0.465\\textheight-\\stemroom\\iftitleonpage-1.9\\baselineskip\\fi\\relax<\\minprobheight\n"
+                    + "        \\def\\tmpsize{full}\\fi"))
+        // 문제 글이 칸보다 길어도 겹치지 않는다. 글의 높이를 먼저 재서 반 쪽 칸을 한 쪽으로 바꾸고, 그래도 모자라면 칸을 글만큼 늘린다.
+        #expect(tex.contains("\\setlength{\\probneed}{\\dimexpr\\ht\\probbox+\\dp\\probbox\\relax}"))
+        #expect(
+            tex.contains(
+                "\\ifdim\\dimexpr0.465\\textheight-\\stemroom\\iftitleonpage-1.9\\baselineskip\\fi\\relax<\\probneed\n"
+                    + "      \\def\\tmpsize{full}\\fi"))
+        #expect(tex.contains("\\ifdim\\probheight<\\probneed \\setlength{\\probheight}{\\probneed}\\fi"))
+    }
+
     // 문제지 PDF가 없는 묶음(Claude가 쓴 문제)은 그림 없이 넣는다. 그림을 다시 그리지 않는다.
     @Test func withoutASheetFiguresAreLeftOut() {
         let m = midterm

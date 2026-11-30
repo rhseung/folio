@@ -1,11 +1,15 @@
 import Foundation
 
 // 문제집과 풀이집의 머리말과 매크로다. 사용자의 `exam-problem-collection` 형식(§7.1, §7.2)을 그대로 따르고, 거기에 없는 것만 더했다.
-// 더한 것은 다섯이다.
+// 더한 것은 여섯이다.
 // - kotex: 사용자가 지은 묶음 이름(과제, 족보)은 한글일 수 있고, 영어로 옮겨 쓰기 전에 뽑은 문제도 한국어다. Tectonic은 XeTeX라서
 //   kotex가 xetexko를 쓴다.
 // - `\stem`: 지문을 소문제 앞에 한 번 둔다. 지문이 쓴 높이(`\stemroom`)를 다음 문제 칸에서 빼고, 반 쪽 문제 아래에서는 새 쪽을
-//   연다. 그러지 않으면 지문 뒤의 half 두 개가 한 쪽에 들어가지 않아 다음 쪽으로 밀리고 쪽 나눔이 모두 어긋난다.
+//   연다. 그러지 않으면 지문 뒤의 half 두 개가 한 쪽에 들어가지 않아 다음 쪽으로 밀리고 쪽 나눔이 모두 어긋난다. 지문이 길어
+//   남는 칸이 `\minprobheight`(반 쪽 칸의 절반)보다 작으면 그 문제는 남은 쪽을 다 쓰고, 남은 쪽도 그보다 작으면 다음 쪽에서
+//   시작한다. 지문 높이를 그대로 빼면 칸 높이가 음수가 되어 다음 문제가 같은 자리에 겹쳐 찍힌다.
+// - `\prob`의 칸은 높이가 정해진 minipage라서, 문제 글이 칸보다 길면 넘친 글 위에 다음 문제가 찍힌다. 글을 먼저 조판해
+//   높이(`\probneed`)를 재고, 반 쪽 칸보다 길면 한 쪽을 주고, 그보다도 길면 칸을 글의 높이로 늘린다.
 // - `\sheetfigure`: 그림을 다시 그리지 않고 문제지 PDF의 칸을 잘라 넣는다. 칸은 쪽 크기의 비율이라 TeX이 쪽을 한 번 읽어 크기를
 //   잰 뒤 trim으로 바꾼다. PDF를 그대로 넣으므로 그림은 벡터로 남는다.
 // - `\artfigure`: Claude가 노트 그림 스타일로 다시 그린 그림(`ProblemArt`)을 PDF로 넣는다. 그림의 글자는 14px이라 1px을 1pt로
@@ -133,6 +137,8 @@ enum ProblemCollectionTeX {
     private static let problemsMacros = #"""
         \setlist{nosep,leftmargin=*}
         \newif\iffirstonpage \newif\iftitleonpage \newlength{\probheight} \newlength{\stemroom}
+        \newlength{\minprobheight}\setlength{\minprobheight}{0.23\textheight}
+        \newsavebox{\probbox} \newlength{\probneed}
         \NewDocumentCommand{\problemset}{m m m}{%
           \clearpage\markboth{#1}{#1}\addcontentsline{toc}{section}{#2}%
           {\Large\bfseries #2\par}%
@@ -146,22 +152,37 @@ enum ProblemCollectionTeX {
             {\bfseries #1 \,--\, #2}\par\vspace{2mm}#3\par\vspace{3mm}}%
           \global\stemroom=\dimexpr\ht0+\dp0\relax
           \par\noindent\box0\par}
+        \NewDocumentCommand{\probbody}{m m +m}{%
+          {\color{rulegray}\hrule height 0.4pt}\vspace{1.2mm}
+          {\bfseries #1}%
+          \if\relax\detokenize{#2}\relax\else\quad{\color{taggray}#2}\fi
+          \hfill{\small\color{taggray}Attempt\;$\square$\,$\square$\,$\square$}\par\vspace{2mm}
+          #3\par\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}}
         \NewDocumentCommand{\prob}{O{full} m m +m}{%
           \def\tmpsize{#1}\def\tmphalf{half}%
+          \setbox\probbox\vbox{\hsize\textwidth\noindent\begin{minipage}[t]{\textwidth}\probbody{#2}{#3}{#4}\end{minipage}}%
+          \setlength{\probneed}{\dimexpr\ht\probbox+\dp\probbox\relax}%
+          \ifdim\stemroom>0pt
+            \ifdim\dimexpr\textheight-2\baselineskip-\stemroom\iftitleonpage-3.6\baselineskip\fi\relax<\minprobheight
+              \clearpage\global\firstonpagetrue\global\titleonpagefalse\global\stemroom=0pt
+            \else\ifx\tmpsize\tmphalf
+              \ifdim\dimexpr0.465\textheight-\stemroom\iftitleonpage-1.9\baselineskip\fi\relax<\minprobheight
+                \def\tmpsize{full}\fi
+            \fi\fi
+          \fi
+          \ifx\tmpsize\tmphalf
+            \ifdim\dimexpr0.465\textheight-\stemroom\iftitleonpage-1.9\baselineskip\fi\relax<\probneed
+              \def\tmpsize{full}\fi
+          \fi
           \ifx\tmpsize\tmphalf \setlength{\probheight}{0.465\textheight}%
           \else \iffirstonpage\else\clearpage\fi
             \setlength{\probheight}{\dimexpr\textheight-2\baselineskip\relax}\fi
           \iftitleonpage \ifx\tmpsize\tmphalf \addtolength{\probheight}{-1.9\baselineskip}%
             \else \addtolength{\probheight}{-3.6\baselineskip}\fi\fi
           \addtolength{\probheight}{-\stemroom}\global\stemroom=0pt
+          \ifdim\probheight<\probneed \setlength{\probheight}{\probneed}\fi
           \addcontentsline{toc}{subsection}{#2}%
-          \par\noindent\begin{minipage}[t][\probheight][t]{\textwidth}
-            {\color{rulegray}\hrule height 0.4pt}\vspace{1.2mm}
-            {\bfseries #2}%
-            \if\relax\detokenize{#3}\relax\else\quad{\color{taggray}#3}\fi
-            \hfill{\small\color{taggray}Attempt\;$\square$\,$\square$\,$\square$}\par\vspace{2mm}
-            #4\par\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}
-          \end{minipage}\par
+          \par\noindent\begin{minipage}[t][\probheight][t]{\textwidth}\probbody{#2}{#3}{#4}\end{minipage}\par
           \ifx\tmpsize\tmphalf
             \iffirstonpage\global\firstonpagefalse\vspace{2mm}%
             \else\clearpage\global\firstonpagetrue\global\titleonpagefalse\fi
