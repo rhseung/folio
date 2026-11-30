@@ -54,6 +54,19 @@ struct ProblemFigureWriteTests {
         #expect(try store.problemArt()[stem].map { $0.model.figure == nil && $0.model.solutionFigure == nil } == true)
     }
 
+    // 지문의 글을 바꿔도 지문의 ID는 그대로라서, 그 지문에 다시 그린 그림이 남는다. 파일의 지문에는 ID가 없다.
+    @Test func savingAStemByItsNumberKeepsItsIdAndFigure() throws {
+        try run(ProblemFigureWrite(course: Self.course, set: set, number: "2", figure: Self.svg))
+        try run(
+            ProblemSave(
+                course: Self.course, set: set, problems: [],
+                groups: [ProblemGroup(number: "2", text: "The FSM is given below."), ProblemGroup(number: "3", text: "A new stem.")]))
+        let saved = try #require(try ActionContext(gist: gist, device: device).file(Self.course).problemSets.first)
+        #expect(saved.groups.map(\.number) == ["2", "3"] && saved.groups.first?.id == stem)
+        #expect(saved.groups.first?.text == "The FSM is given below." && saved.problems.count == 2)
+        #expect(try store.problemArt()[stem]?.model.figure != nil)
+    }
+
     @Test func aFigureThatFailsTheCheckOrAnUnknownNumberIsRefused() throws {
         let script = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>"#
         #expect(throws: ActionError.self) { try run(ProblemFigureWrite(course: Self.course, set: set, number: "1", figure: script)) }

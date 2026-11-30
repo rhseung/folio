@@ -8,7 +8,7 @@ import Foundation
 extension GeneratedCommands {
     struct ProblemSave: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "save", abstract: "JSON 파일의 문제를 묶음에 넣거나 같은 ID의 문제를 바꾸기", discussion: """
-            파일은 course.json의 problems와 같은 필드 이름을 쓰는 Problem 배열이다. id가 없는 문제는 새로 넣는다.
+            파일은 course.json의 problems와 같은 필드 이름을 쓰는 Problem 배열이다. id가 없는 문제는 새로 넣는다. --groups의 지문은 같은 번호의 지문을 바꾸고, 없는 번호는 넣는다.
 
             예시:
               folio problem save \"EC4207/Exercise 1\" --file problems.json
@@ -16,6 +16,7 @@ extension GeneratedCommands {
         @OptionGroup var g: GlobalOptions
         @Argument(help: ArgumentHelp("<과목>/<묶음>", valueName: "set"), completion: Complete.ref(.problemSet)) var set: String = ""
         @Option(name: .customLong("file"), help: ArgumentHelp("문제 JSON 파일. -이면 표준 입력", valueName: "file"), completion: .file(extensions: ["json"])) var problems: String
+        @Option(name: .customLong("groups"), help: ArgumentHelp("지문 JSON 파일(ProblemGroup 배열). 같은 번호의 지문을 바꾼다", valueName: "file"), completion: .file(extensions: ["json"])) var groups: String?
 
         func run() throws {
             let ctx = try CLI.context(g)
@@ -24,7 +25,8 @@ extension GeneratedCommands {
             let action = FolioActions.ProblemSave(
                 course: c.id,
                 set: try r.id(.problemSet, setName, in: c),
-                problems: try readJSONFile([Problem].self, problems)
+                problems: try readJSONFile([Problem].self, problems),
+                groups: try groups.map { try readJSONFile([ProblemGroup].self, $0) }
             )
             try perform(spec: action, g, ctx: ctx)
         }
