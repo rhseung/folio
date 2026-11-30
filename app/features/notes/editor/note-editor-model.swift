@@ -123,8 +123,6 @@ final class NoteEditorModel {
             unitId: unit, note: id, block: block, blockId: blockId, source: blockId.flatMap { NoteBlockCard.source(of: $0, in: body) })
     }
 
-    func append(_ text: String) { body += (body.hasSuffix("\n") ? "\n" : "\n\n") + text + "\n" }
-
     // MARK: Review
 
     var unfinishedReview: Session? {

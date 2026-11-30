@@ -14,6 +14,40 @@ struct ChatComposer: View {
 
     var body: some View {
         let enabled = model.hasKey, sending = model.sending
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            if model.editing != nil {
+                HStack(spacing: Theme.Space.s) {
+                    Caption(String(localized: .claudeEditing))
+                    Spacer(minLength: 0)
+                    Button {
+                        model.cancelEditing()
+                    } label: {
+                        Image(systemName: "xmark").font(Theme.Glyph.small.weight(.semibold))
+                    }
+                    .buttonStyle(.ghost)
+                    .help(Text(.claudeEditingCancel))
+                    .accessibilityLabel(Text(.claudeEditingCancel))
+                }
+            }
+            field(enabled: enabled, sending: sending)
+        }
+        .padding(.horizontal, Theme.Space.m)
+        .padding(.vertical, Theme.Space.l)
+        .floatingGlass()
+        .padding(Theme.Space.m)
+        // 터치 기기에서는 포커스를 주지 않는다. 패널을 열자마자 화면 키보드가 올라와 보던 내용을 가린다.
+        #if os(macOS)
+        .onAppear { focused = enabled }
+        #endif
+        .onChange(of: model.editing) { _, editing in if editing != nil { focused = true } }
+    }
+
+    // Esc는 고치는 중이면 고치기를 그만두고, 아니면 패널을 닫는다.
+    func escape() {
+        if model.editing != nil { model.cancelEditing() } else { close() }
+    }
+
+    func field(enabled: Bool, sending: Bool) -> some View {
         // 마지막 baseline에 맞추므로 긴 글은 위로 자라고 버튼은 마지막 줄 옆에 남는다. 버튼의 중심은 그 baseline보다
         // 4.5pt 위, 즉 13pt 한글 줄의 가운데에 있다. 이미지의 아래 끝에 맞추면 글이 2-3pt 아래로 처졌다.
         HStack(alignment: .lastTextBaseline, spacing: Theme.Space.s) {
@@ -24,10 +58,10 @@ struct ChatComposer: View {
                 .onSubmit(submit)
                 .disabled(!enabled)
                 #if os(macOS)
-            .onExitCommand(perform: close)
+            .onExitCommand(perform: escape)
                 #else
             .onKeyPress(.escape) {
-                close()
+                escape()
                 return .handled
             }
                 #endif
@@ -44,14 +78,6 @@ struct ChatComposer: View {
             .frame(height: 0)
             .alignmentGuide(.lastTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
         }
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.vertical, Theme.Space.l)
-        .floatingGlass()
-        .padding(Theme.Space.m)
-        // 터치 기기에서는 포커스를 주지 않는다. 패널을 열자마자 화면 키보드가 올라와 보던 내용을 가린다.
-        #if os(macOS)
-        .onAppear { focused = enabled }
-        #endif
     }
 
     func submit() {

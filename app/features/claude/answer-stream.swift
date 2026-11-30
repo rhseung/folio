@@ -18,7 +18,15 @@ final class AnswerStream: Sendable {
         var text: String?
         var tool: String?
         var toolInput = ""
+        var used: [Used] = []
     }
+
+    struct Used: Sendable, Equatable {
+        var name: String
+        var input = ""
+    }
+
+    var used: [Used] { state.withLock { $0.used } }
 
     private let state = Mutex(State())
 
@@ -29,8 +37,10 @@ final class AnswerStream: Sendable {
             switch event {
             case .turn: s.text = nil
             case .text(let piece): s.text = (s.text ?? "") + piece; s.tool = nil
-            case .tool(let name): s.tool = name; s.toolInput = ""
-            case .toolInput(let piece): s.toolInput += piece
+            case .tool(let name): s.tool = name; s.toolInput = ""; s.used.append(Used(name: name))
+            case .toolInput(let piece):
+                s.toolInput += piece
+                if !s.used.isEmpty { s.used[s.used.count - 1].input += piece }
             }
         }
     }

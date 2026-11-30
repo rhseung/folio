@@ -129,13 +129,30 @@ struct ClaudeModelTests {
             ClaudeFailure.message(for: ClaudeError.signedOut) == "Claude Code 로그인이 만료되었습니다. 터미널에서 claude auth login을 실행해 다시 로그인하세요.")
     }
 
-    @Test func anAnswerOffersCopyAndNothingElse() {
+    @Test func messagesOfferTheirActionsAsIcons() {
         var chat = Chat(device: UUID(), at: .now)
-        let answer = ChatMessage(role: .assistant, text: "답", at: .now)
-        chat.messages = [ChatMessage(role: .user, text: "질문", at: .now), answer]
+        let question = ChatMessage(role: .user, text: "질문", at: .now, context: ["과목 요약"])
+        let answer = ChatMessage(role: .assistant, text: "답", at: .now, reads: ["note show"])
+        chat.messages = [question, answer]
         let html = ClaudeModel.html(chat)
         #expect(html.contains(#"<a class="icon" href="folio://action/copy/\#(answer.id)" title="복사" aria-label="복사">"#))
-        #expect(html.components(separatedBy: "folio://action/").count == 2)
+        #expect(html.contains("folio://action/retry/\(answer.id)") && html.contains("folio://action/edit/\(question.id)"))
+        #expect(html.contains("folio://action/copy/\(question.id)"))
+        for gone in ["insert", "newnote", "card"] { #expect(!html.contains("folio://action/\(gone)/")) }
+
+        // 답을 기다리는 동안과 제안을 적용한 뒤에는 고치거나 다시 받을 수 없다.
+        let busy = ClaudeModel.html(chat, busy: true)
+        #expect(!busy.contains("folio://action/retry/") && !busy.contains("folio://action/edit/"))
+        var applied = chat
+        applied.messages[1].proposals = [ActionProposal(command: "note add", input: .object([:]), applied: true)]
+        #expect(ClaudeModel.lastExchange(applied) == nil)
+        #expect(!ClaudeModel.html(applied).contains("folio://action/retry/"))
+
+        // 보낸 맥락과 읽은 것은 아이콘을 눌러 펼쳤을 때만 보인다.
+        #expect(html.contains("folio://action/context/\(answer.id)") && !html.contains("note show"))
+        let shown = ClaudeModel.html(chat, shownContext: [answer.id])
+        #expect(shown.contains("과목 요약") && shown.contains("note show"))
+
         #expect(ClaudeModel.html(chat, partial: "쓰는 중").contains("쓰는 중"))
         #expect(!ClaudeModel.html(chat).contains("SQL("))
     }
@@ -438,6 +455,85 @@ struct ClaudeModelTests {
         workspace.run(UnitAdd(course: graphTheory, title: "매칭"))
         _ = model.page(chat)
         #expect(model.described == 2)
+    }
+
+    @Test func theLastAnswerCanBeAskedAgainAndTheLastQuestionEdited() async throws {
+        let workspace = try fixtureWorkspace()
+        let provider = NumberedProvider()
+        let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: provider) })
+        let course = try #require(workspace.course(graphTheory))
+        model.load(course)
+        model.send("질문", course: course)
+        try await until { !model.sending }
+        #expect(model.chat?.messages.map(\.text) == ["질문", "답 1"])
+        #expect(model.chat?.messages.last?.reads == ["note show"])
+
+        model.retry(course: course)
+        try await until { !model.sending }
+        #expect(model.chat?.messages.map(\.text) == ["질문", "답 2"])
+
+        let question = try #require(model.chat?.messages.first)
+        model.edit(question.id)
+        #expect(model.draft == "질문" && model.editing == question.id)
+        model.cancelEditing()
+        #expect(model.draft.isEmpty && model.editing == nil)
+
+        model.edit(question.id)
+        model.send("고친 질문", course: course)
+        try await until { !model.sending }
+        #expect(model.chat?.messages.map(\.text) == ["고친 질문", "답 3"] && model.editing == nil)
+        #expect(try course.store.chats().first?.model.messages.map(\.text) == ["고친 질문", "답 3"])
+
+        // 다시 받다가 실패하면 원래 질문과 답이 남는다.
+        provider.fails.withLock { $0 = true }
+        model.retry(course: course)
+        try await until { !model.sending }
+        #expect(model.chat?.messages.map(\.text) == ["고친 질문", "답 3"])
+        #expect(model.statusIsError && model.failed == nil)
+    }
+
+    @Test func aChatIsRenamedAndRemoved() throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace)
+        let course = try #require(workspace.course(graphTheory))
+        var chat = Chat(device: workspace.device, at: .now, title: "매칭")
+        chat.messages = [ChatMessage(role: .user, text: "질문", at: .now), ChatMessage(role: .assistant, text: "답", at: .now)]
+        try course.store.save(StoredDocument(new: chat))
+        model.load(course)
+        model.select(chat.id)
+
+        model.startRenaming()
+        #expect(model.renaming == "매칭")
+        model.renaming = "  Hall의 정리  "
+        model.rename(course: course)
+        #expect(model.renaming == nil && model.chat?.title == "Hall의 정리")
+        #expect(try course.store.chats().map(\.model.title) == ["Hall의 정리"])
+
+        model.draft = "쓰던 글"
+        model.removeChat(course: course)
+        #expect(model.chatID == nil && model.chats.isEmpty && model.draft.isEmpty)
+        #expect(try course.store.chats().isEmpty)
+    }
+}
+
+final class NumberedProvider: ClaudeProvider {
+    let count = Mutex(0)
+    let fails = Mutex(false)
+
+    func send(_ request: MessagesRequest) async throws -> MessagesResponse {
+        try await send(request) { _ in }
+    }
+
+    func send(_ request: MessagesRequest, onEvent: @escaping @Sendable (StreamEvent) -> Void) async throws -> MessagesResponse {
+        await Task.yield()
+        if fails.withLock({ $0 }) { throw ClaudeError.http(status: 500, body: "") }
+        let n = count.withLock {
+            $0 += 1; return $0
+        }
+        onEvent(.turn)
+        onEvent(.tool("mcp__folio__note_show"))
+        onEvent(.text("답 \(n)"))
+        return FakeProvider.reply("답 \(n)")
     }
 }
 

@@ -24,6 +24,13 @@ extension CourseStore {
         try chat.write(to: chatsURL.appending(path: "\(chat.model.id.uuidString).json"))
     }
 
+    // 지운 대화는 휴지통으로 간다.
+    public func remove(_ chat: StoredDocument<Chat>) throws {
+        let url = chatsURL.appending(path: "\(chat.model.id.uuidString).json")
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try CoordinatedFile.trash(url)
+    }
+
     static func isContextText(_ format: MaterialFormat) -> Bool { format == .markdown || format.isText }
 
     public static func canReadContext(_ path: String) -> Bool {

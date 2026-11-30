@@ -24,6 +24,7 @@ public enum ShortcutTable {
         Shortcut(.closeWindow, .window, .app, .fixed, keys: [.init(KeyCombo("w", [.command, .shift]))]),
         Shortcut(.toggleSidebar, .window, keys: [.init(KeyCombo("s", [.command, .control]))]),
         Shortcut(.toggleColumn, .window, keys: [.init(KeyCombo("s", [.command, .option]))]),
+        Shortcut(.toggleClaude, .window, keys: [.init(KeyCombo("j"))]),
 
         Shortcut(.search, .app, keys: [.init(KeyCombo("k"))]),
         Shortcut(.settings, .app, .app, .fixed, keys: [.init(KeyCombo(","))]),

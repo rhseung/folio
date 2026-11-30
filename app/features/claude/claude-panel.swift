@@ -14,6 +14,7 @@ struct ClaudePanel: View {
     @Environment(\.accent) private var accent
     @Environment(\.showSettings) private var showSettings
     @Environment(\.screenRequests) private var requests
+    @FocusState private var renaming: Bool
     let course: LoadedCourse
     let openNote: UUID?
     var alsoOpen: [UUID] = []
@@ -48,6 +49,12 @@ struct ClaudePanel: View {
             incoming = nil
         }
         .confirmationDialog(
+            String(localized: .claudeChatDeleteConfirm(model.chat?.title ?? "")),
+            isPresented: Binding(get: { model.removing }, set: { model.removing = $0 }), titleVisibility: .visible
+        ) {
+            Button(.commonDelete, role: .destructive) { model.removeChat(course: course) }
+        }
+        .confirmationDialog(
             model.confirming?.question ?? "",
             isPresented: Binding(get: { model.confirming != nil }, set: { if !$0 { model.confirming = nil } }),
             titleVisibility: .visible, presenting: model.confirming
@@ -58,17 +65,64 @@ struct ClaudePanel: View {
 
     var header: some View {
         HStack(spacing: Theme.Space.s) {
-            Combobox(selection: Binding(get: { model.chatID }, set: { model.select($0) }), options: model.chatOptions)
-            Spacer()
-            Button {
-                model.select(nil)
-            } label: {
-                Image(systemName: "square.and.pencil")
-            }
-            .buttonStyle(.ghost)
-            .help(Text(.claudeNewChat))
+            if model.renaming != nil { renameField } else { chatPicker }
         }
         .padding(Theme.Space.m)
+    }
+
+    @ViewBuilder var chatPicker: some View {
+        Combobox(selection: Binding(get: { model.chatID }, set: { model.select($0) }), options: model.chatOptions)
+        Spacer()
+        if model.chat != nil {
+            Menu {
+                Button(.claudeChatRename, systemImage: "pencil") { model.startRenaming() }
+                Button(.commonDelete, systemImage: "trash", role: .destructive) { model.removing = true }
+            } label: {
+                Image(systemName: "ellipsis").foregroundStyle(Theme.Palette.textSecondary)
+                    .frame(width: Theme.Size.smallIcon, height: Theme.Size.smallIcon).contentShape(.rect)
+                    .accessibilityLabel(Text(.claudeChatMenu))
+            }
+            .menuButton(indicator: .hidden)
+            .disabled(model.sending)
+            .help(Text(.claudeChatMenu))
+        }
+        Button {
+            model.select(nil)
+        } label: {
+            Image(systemName: "square.and.pencil").accessibilityLabel(Text(.claudeNewChat))
+        }
+        .buttonStyle(.ghost)
+        .help(Text(.claudeNewChat))
+    }
+
+    // 이름은 머리 줄의 그 자리에서 고친다. Return이나 체크로 저장하고, Esc나 ×로 그만둔다.
+    @ViewBuilder var renameField: some View {
+        InlineField(String(localized: .claudeChatRename), text: Binding(get: { model.renaming ?? "" }, set: { model.renaming = $0 }))
+            .focused($renaming)
+            .onSubmit { model.rename(course: course) }
+            #if os(macOS)
+        .onExitCommand { model.renaming = nil }
+            #endif
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(Theme.Inset.control)
+            .surface(Theme.Palette.fill, in: .capsule)
+            .onAppear { renaming = true }
+        Button {
+            model.rename(course: course)
+        } label: {
+            Image(systemName: "checkmark")
+        }
+        .buttonStyle(.ghost)
+        .help(Text(.commonSave))
+        .accessibilityLabel(Text(.commonSave))
+        Button {
+            model.renaming = nil
+        } label: {
+            Image(systemName: "xmark")
+        }
+        .buttonStyle(.ghost)
+        .help(Text(.commonCancel))
+        .accessibilityLabel(Text(.commonCancel))
     }
 
     func contextList(_ built: BuiltContext) -> some View {

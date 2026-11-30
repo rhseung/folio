@@ -53,7 +53,8 @@ struct PaneRow: View {
         .onChange(of: dragging) { _, now in if !now { dropped() } }
         .overlay(alignment: .bottomTrailing) {
             WindowClaude(
-                workspace: workspace, panes: panes, folded: folded, shown: $claude, incoming: $claudeAsk, openLink: openLink)
+                workspace: workspace, panes: panes, folded: folded, front: front, shown: $claude, incoming: $claudeAsk,
+                openLink: openLink)
         }
         .onChange(of: requests.contains(.claude), initial: true) { old, new in if old || new { claude = new } }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in

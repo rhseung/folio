@@ -6,6 +6,8 @@ struct WindowClaude: View {
     let workspace: Workspace
     let panes: TabPanes
     let folded: Set<Int>
+    // 창의 앞 탭만 여닫는 단축키에 답한다.
+    let front: Bool
     @Binding var shown: Bool
     @Binding var incoming: ContextItem?
     let openLink: (Navigator) -> OpenLinkAction
@@ -51,6 +53,7 @@ struct WindowClaude: View {
                         .contentShape(.circle)
                 }
                 .buttonStyle(.pointing(.plain))
+                .shortcut(front ? .toggleClaude : nil)
                 .help(String(localized: shown ? .courseClaudeClose : .courseClaudeAsk))
                 .accessibilityLabel(shown ? String(localized: .courseClaudeClose) : "Claude")
             }

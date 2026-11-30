@@ -25036,6 +25036,116 @@
           }
         }
       }
+    },
+    "claude.answer.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 받기"
+          }
+        }
+      }
+    },
+    "claude.answer.context": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보낸 맥락 보기"
+          }
+        }
+      }
+    },
+    "claude.question.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고치기"
+          }
+        }
+      }
+    },
+    "claude.context.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보낸 맥락"
+          }
+        }
+      }
+    },
+    "claude.context.read": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽은 것"
+          }
+        }
+      }
+    },
+    "claude.editing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "질문 고치는 중"
+          }
+        }
+      }
+    },
+    "claude.editing.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고치기 취소"
+          }
+        }
+      }
+    },
+    "claude.chat.menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 관리"
+          }
+        }
+      }
+    },
+    "claude.chat.rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 이름 바꾸기"
+          }
+        }
+      }
+    },
+    "claude.chat.delete.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 '%@'을(를) 휴지통으로 옮길까요?"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

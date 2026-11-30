@@ -3378,6 +3378,17 @@
         }
       }
     },
+    "shortcut.toggle-claude": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude 패널 여닫기"
+          }
+        }
+      }
+    },
     "shortcut.note-view-toggle": {
       "extractionState": "manual",
       "localizations": {

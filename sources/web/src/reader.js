@@ -16,11 +16,51 @@ export function typeset(root) {
   highlightBlocks(root);
 }
 
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => typeset(document.body));
-else typeset(document.body);
+// Claude 패널의 대화는 말풍선마다 `data-id`를 가진다. 답을 쓰는 동안 0.5초마다 같은 대화가 다시 오므로, 통째로 바꾸지 않고
+// 바뀐 말풍선만 갈아끼운다. 통째로 바꾸면 스크롤 상자가 새로 만들어져 위로 올린 스크롤이 맨 아래로 끌려가고, 펼친
+// `<details>`와 고른 글이 풀린다. 조판하면 말풍선의 HTML이 달라지므로, 바뀌었는지는 넣을 때 적어 둔 원래 HTML로 견준다.
+const sources = new WeakMap();
+function remember() {
+  for (const el of document.querySelectorAll("body > .chat > [data-id]")) sources.set(el, el.outerHTML);
+}
+function patchChat(html) {
+  const old = document.querySelector("body > .chat");
+  if (!old) return false;
+  const next = document.createElement("template");
+  next.innerHTML = html;
+  const chat = next.content.querySelector(".chat");
+  // 스타일이 바뀌었으면 통째로 바꾼다.
+  if (!chat || next.content.querySelector("style")?.textContent !== document.querySelector("body > style")?.textContent) return false;
+  const kept = new Map([...old.children].map((el) => [el.dataset.id, el]));
+  let before = old.firstElementChild;
+  for (const el of [...chat.children]) {
+    const source = el.outerHTML;
+    const same = kept.get(el.dataset.id);
+    kept.delete(el.dataset.id);
+    if (same && sources.get(same) === source) {
+      if (same === before) before = before.nextElementSibling;
+      else old.insertBefore(same, before);
+      continue;
+    }
+    if (same === before) before = before.nextElementSibling;
+    sources.set(el, source);
+    old.insertBefore(el, before);
+    same?.remove();
+    typeset(el);
+  }
+  for (const gone of kept.values()) gone.remove();
+  return true;
+}
+
+function first() {
+  remember();
+  typeset(document.body);
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", first);
+else first();
 
 // Claude 패널의 대화는 문서가 아니라 자기 `.chat` 상자 안에서 스크롤되므로, 문서의 스크롤만 보면 움직임을 알 수 없다.
-// scroll 이벤트는 버블링되지 않으므로 capture로 받는다. 상자는 업데이트마다 새로 만들어지므로 상자에 리스너를 달지 않는다.
+// scroll 이벤트는 버블링되지 않으므로 capture로 받는다. 상자는 통째로 바꿀 때 새로 만들어지므로 상자에 리스너를 달지 않는다.
 function markEdges(el) {
   const max = el.scrollHeight - el.clientHeight;
   // `column-reverse`는 끝에서 시작하고, scrollTop은 맨 위의 -max에서 맨 아래의 0까지 움직인다.
@@ -56,8 +96,10 @@ const layoutNow = () => void document.body.offsetHeight;
 
 window.folioReader = {
   update(html) {
-    document.body.innerHTML = html;
-    typeset(document.body);
+    if (!patchChat(html)) {
+      document.body.innerHTML = html;
+      first();
+    }
     watch();
     layoutNow();
   },
