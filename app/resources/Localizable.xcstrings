@@ -25311,6 +25311,160 @@
           }
         }
       }
+    },
+    "root.nav.plan": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계획"
+          }
+        }
+      }
+    },
+    "plan.periods": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기간"
+          }
+        }
+      }
+    },
+    "plan.periods-edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고치기"
+          }
+        }
+      }
+    },
+    "plan.summary.exams": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시험 %lld"
+          }
+        }
+      }
+    },
+    "plan.summary.today-notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오늘 노트 %lld"
+          }
+        }
+      }
+    },
+    "plan.timeline.month": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld월"
+          }
+        }
+      }
+    },
+    "plan.lane.notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노트 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "plan.lane.spoken": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, 공부 기간 %3$@부터 %4$@까지"
+          }
+        }
+      }
+    },
+    "plan.cell.mock": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모의"
+          }
+        }
+      }
+    },
+    "plan.cell.exam": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시험"
+          }
+        }
+      }
+    },
+    "plan.key.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 만큼"
+          }
+        }
+      }
+    },
+    "plan.key.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "남은 양"
+          }
+        }
+      }
+    },
+    "plan.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계획할 시험 없음"
+          }
+        }
+      }
+    },
+    "plan.empty-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시험에 범위를 정하면 그 시험의 정리 노트가 공부 기간에 놓이고, 여기에서 모든 과목의 기간을 함께 봐요."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

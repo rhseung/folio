@@ -7,9 +7,11 @@ import Observation
 
 @MainActor @Observable
 final class PlanModel {
-    // 오늘 화면은 이번 학기 과목의 오늘 줄을, 과목의 공부 탭은 그 과목의 계획을, 시험 화면은 시험 하나의 계획을 보인다.
+    // 오늘 화면은 이번 학기 과목의 오늘 줄을, 계획 화면은 이번 학기 과목의 계획 전체를, 과목의 공부 탭은 그 과목의 계획을, 시험 화면은
+    // 시험 하나의 계획을 보인다.
     enum Scope: Equatable {
         case today
+        case term
         case course(UUID)
         case exam(course: UUID, exam: UUID)
     }
@@ -18,16 +20,29 @@ final class PlanModel {
         var courseId: UUID
         var exam: Exam
         var title: String
+        // 계획 화면에서는 과목 이름이 제목이고 시험이 둘째 줄이다.
+        var detail: String?
         var period: ExamPlanPeriod
         var start: Date
         var end: Date
         var id: UUID { exam.id }
     }
 
+    // 타임라인 머리의 한 칸이다. 달은 첫 칸과 1일에만 적는다.
+    struct DayLabel: Identifiable {
+        var day: LocalDate
+        var number: String
+        var weekday: String
+        var month: String?
+        var isToday: Bool
+        var id: LocalDate { day }
+    }
+
     let workspace: Workspace
     let scope: Scope
     var pending: PendingAction?
     var showsAll = false
+    var editsPeriods = false
     var newTitle = ""
     var newDay = Date.now
     // 모의고사의 문제 순서를 정하는 씨앗이다. 다시 그려도 같은 순서로 연다.
@@ -45,7 +60,7 @@ final class PlanModel {
 
     var board: PlanBoard {
         switch scope {
-        case .today: return workspace.planBoard(workspace.currentCourses)
+        case .today, .term: return workspace.planBoard(workspace.currentCourses)
         case .course(let id): return workspace.course(id).map { workspace.planBoard([$0]) } ?? PlanBoard()
         case .exam(let course, let id):
             guard let study = workspace.study(of: course), let exam = study.file.exams.first(where: { $0.id == id }) else {
@@ -58,11 +73,17 @@ final class PlanModel {
         }
     }
 
-    var showsCourse: Bool { scope == .today }
+    var showsCourse: Bool { scope == .today || scope == .term }
     var showsNext: Bool { scope != .today }
+    var showsTimeline: Bool { scope == .term }
     var addsTasks: Bool { if case .exam = scope { true } else { false } }
-    // 과목의 공부 탭에서는 블록들이 페이지의 블록 간격으로 선다. 시험 카드 아래와 오늘 화면에서는 한 묶음으로 붙는다.
-    var fillsPage: Bool { if case .course = scope { true } else { false } }
+    // 계획 화면과 과목의 공부 탭에서는 블록들이 페이지의 블록 간격으로 선다. 시험 카드 아래와 오늘 화면에서는 한 묶음으로 붙는다.
+    var fillsPage: Bool {
+        switch scope {
+        case .term, .course: true
+        case .today, .exam: false
+        }
+    }
 
     func shows(_ board: PlanBoard, _ periods: [Period]) -> Bool {
         addsTasks || !periods.isEmpty || !board.today.isEmpty || (showsNext && !board.next.isEmpty)
@@ -115,9 +136,17 @@ final class PlanModel {
         if case .wrong(let progress) = row.kind, progress.isStarted {
             parts.append(String(localized: .planWrongFixed(progress.total, progress.done)))
         }
-        if case .course(let id) = scope, plannedExams(in: id).count > 1, let exam = exam(of: row) { parts.append(exam.title) }
+        if namesExam(row), let exam = exam(of: row) { parts.append(exam.title) }
         if let from = row.lateFrom { parts.append(String(localized: .planFrom(dayLabel(from)))) }
         return parts.joined(separator: " · ")
+    }
+
+    // 계획이 있는 시험이 둘 이상인 과목의 줄은 어느 시험의 것인지 적는다.
+    private func namesExam(_ row: PlanRow) -> Bool {
+        switch scope {
+        case .term, .course: plannedExams(in: row.courseId).count > 1
+        case .today, .exam: false
+        }
     }
 
     func badge(_ row: PlanRow) -> (text: String, tone: Tone)? {
@@ -224,22 +253,31 @@ final class PlanModel {
         let courses: [UUID]
         switch scope {
         case .today: return []
+        case .term: courses = workspace.currentCourses.map(\.id)
         case .course(let id): courses = [id]
         case .exam(let course, _): courses = [course]
         }
-        return courses.flatMap { course in
+        let periods = courses.flatMap { course in
             plannedExams(in: course).compactMap { exam -> Period? in
                 if case .exam(_, let only) = scope, only != exam.id { return nil }
                 guard let period = exam.planPeriod, let start = period.start.date(in: workspace.calendar),
                     let end = period.end.date(in: workspace.calendar)
                 else { return nil }
-                let day = exam.start.map { CourseFile.day($0, calendar: workspace.calendar) } ?? ""
+                let name = String(localized: .planPeriodExam(exam.title, examDay(exam)))
+                let title = showsCourse ? workspace.course(course)?.title ?? name : name
                 return Period(
-                    courseId: course, exam: exam, title: String(localized: .planPeriodExam(exam.title, day)), period: period, start: start,
-                    end: end)
+                    courseId: course, exam: exam, title: title, detail: showsCourse ? name : nil, period: period, start: start, end: end)
             }
         }
+        guard scope == .term else { return periods }
+        // 타임라인의 줄과 같은 차례다. 가까운 시험이 위에 온다.
+        return periods.enumerated().sorted { a, b in
+            (a.element.exam.start ?? .distantFuture, a.offset) < (b.element.exam.start ?? .distantFuture, b.offset)
+        }
+        .map(\.element)
     }
+
+    private func examDay(_ exam: Exam) -> String { exam.start.map { CourseFile.day($0, calendar: workspace.calendar) } ?? "" }
 
     func periodNote(_ periods: [Period]) -> String {
         guard let first = periods.map(\.period.start).min(), let last = periods.map(\.period.end).max() else { return "" }
@@ -260,6 +298,57 @@ final class PlanModel {
 
     var afterOptions: [(ExamPlanPeriod.After, String)] {
         [(.empty, String(localized: .planAfterEmpty)), (.mock, String(localized: .planAfterMock))]
+    }
+
+    // MARK: The timeline
+
+    var timeline: PlanTimeline { showsTimeline ? workspace.planTimeline(workspace.currentCourses) : PlanTimeline() }
+
+    // 계획 화면의 머리 아래 한 줄이다. "시험 4 · 오늘 노트 3 · 밀림 1"
+    func summary(_ board: PlanBoard, _ timeline: PlanTimeline) -> String? {
+        guard !timeline.isEmpty else { return nil }
+        var parts = [String(localized: .planSummaryExams(timeline.lanes.count))]
+        if board.notes > 0 { parts.append(String(localized: .planSummaryTodayNotes(board.notes))) }
+        if board.wrong > 0 { parts.append(String(localized: .planNoteWrong(board.wrong))) }
+        if board.late > 0 { parts.append(String(localized: .planNoteLate(board.late))) }
+        return parts.joined(separator: " · ")
+    }
+
+    func timelineNote(_ timeline: PlanTimeline) -> String {
+        guard let first = timeline.days.first, let last = timeline.days.last else { return "" }
+        return dayLabel(first) + " – " + dayLabel(last)
+    }
+
+    func dayLabels(_ timeline: PlanTimeline) -> [DayLabel] {
+        timeline.days.enumerated().map { i, day in
+            let weekday = day.date(in: workspace.calendar).map { WeekdayLetters.letter(workspace.calendar.isoWeekday(of: $0)) } ?? ""
+            return DayLabel(
+                day: day, number: "\(day.day)", weekday: weekday,
+                month: i == 0 || day.day == 1 ? String(localized: .planTimelineMonth(day.month)) : nil, isToday: day == today)
+        }
+    }
+
+    // 타임라인을 처음 열 때 맨 왼쪽에 두는 날이다. 어제 한 만큼이 함께 보이도록 오늘의 하루 앞이다.
+    func timelineStart(_ timeline: PlanTimeline) -> LocalDate? {
+        guard let first = timeline.days.first, let last = timeline.days.last else { return nil }
+        return min(max(today.adding(days: -1), first), last)
+    }
+
+    func laneTitle(_ lane: PlanTimeline.Lane) -> String { workspace.course(lane.courseId)?.title ?? lane.examTitle }
+
+    // "기말고사 12/14(월) · 노트 3/6"
+    func laneDetail(_ lane: PlanTimeline.Lane) -> String {
+        var parts = [String(localized: .planPeriodExam(lane.examTitle, dayLabel(lane.examDay)))]
+        if lane.notes.total > 0 { parts.append(String(localized: .planLaneNotes(lane.notes.done, lane.notes.total))) }
+        return parts.joined(separator: " · ")
+    }
+
+    func laneAccent(_ lane: PlanTimeline.Lane) -> CourseAccent { workspace.accent(lane.courseId) }
+
+    // 화면 낭독이 줄 하나를 한 문장으로 읽는다. 칸마다 읽으면 하루가 스무 번 넘게 멈춘다.
+    func laneSpoken(_ lane: PlanTimeline.Lane) -> String {
+        String(
+            localized: .planLaneSpoken(laneTitle(lane), laneDetail(lane), dayLabel(lane.period.start), dayLabel(lane.period.end)))
     }
 
     // MARK: Written tasks

@@ -47,7 +47,7 @@ extension Workspace {
             return [loaded.title, item].compactMap { $0 }.joined(separator: " · ")
         }
         switch link.kind {
-        case .today, .grades, .requirements, .people, .codes, .whatsNew: return link.kind.place?.title ?? ""
+        case .today, .plan, .grades, .requirements, .people, .codes, .whatsNew: return link.kind.place?.title ?? ""
         case .settings: return [link.kind.place?.title, link.settingsPage?.label].compactMap { $0 }.joined(separator: " · ")
         case .lms: return [link.kind.place?.title, link.lmsPage.flatMap(lmsPageTitle)].compactMap { $0 }.joined(separator: " · ")
         case .semester: return transcript.semesters.first { $0.id == link.id }?.title ?? ""

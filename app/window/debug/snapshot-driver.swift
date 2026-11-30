@@ -76,11 +76,12 @@ final class SnapshotDriver {
 
         let spring = workspace.transcript.semesters.first { $0.year == 2026 && $0.term == .spring }
         for (name, kind) in [
-            ("today", AppLink.Kind.today), ("grades", .grades), ("requirements", .requirements), ("people", .people),
-            ("codes", .codes), ("whats-new", .whatsNew),
+            ("today", AppLink.Kind.today), ("plan", .plan), ("grades", .grades), ("requirements", .requirements),
+            ("people", .people), ("codes", .codes), ("whats-new", .whatsNew),
         ] {
             await step(name, .place(kind), asks: kind == .grades ? spring.map { [.expand($0.id)] } ?? [] : [])
         }
+        await step("plan-periods", .place(.plan), asks: [.planPeriods])
         if let semester = workspace.currentSemester { await step("semester", AppLink(.semester, semester.id)) }
         if let course = workspace.currentCourses.first?.id {
             let note = workspace.course(course)?.file.notes.first.map { AppLink(.note, $0.id) }

@@ -3,7 +3,7 @@ import Foundation
 
 public struct AppLink: Hashable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case today, grades, requirements, people, codes, settings
+        case today, plan, grades, requirements, people, codes, settings
         case whatsNew = "whats-new"
         case lms
         case semester, course, session, unit, note, material, assignment, exam, card
@@ -26,7 +26,7 @@ public struct AppLink: Hashable, Sendable {
         // 있는지를 정할 때까지 컴파일되지 않고, 이 값들(또는 종류)을 가르는 모든 switch가 새 종류를 다루게 된다.
         public var home: Home {
             switch self {
-            case .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: .app
+            case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: .app
             case .semester: .transcript
             case .person: .catalog
             case .course, .session, .unit, .note, .noteCards, .booklet, .material, .assignment, .exam, .problemSet, .recording:
@@ -51,8 +51,8 @@ public struct AppLink: Hashable, Sendable {
             case .material: [.page]
             case .note: [.block, .heading]
             case .recording: [.time]
-            case .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .person, .course, .session,
-                .unit, .noteCards, .booklet, .assignment, .exam, .problemSet, .card:
+            case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .person, .course,
+                .session, .unit, .noteCards, .booklet, .assignment, .exam, .problemSet, .card:
                 []
             }
         }
@@ -60,8 +60,8 @@ public struct AppLink: Hashable, Sendable {
         public var hasPages: Bool {
             switch self {
             case .course, .settings: true
-            case .today, .grades, .requirements, .people, .codes, .whatsNew, .lms, .semester, .person, .session, .unit, .note,
-                .noteCards, .booklet, .material, .assignment, .exam, .problemSet, .card, .recording:
+            case .today, .plan, .grades, .requirements, .people, .codes, .whatsNew, .lms, .semester, .person, .session, .unit,
+                .note, .noteCards, .booklet, .material, .assignment, .exam, .problemSet, .card, .recording:
                 false
             }
         }
@@ -390,7 +390,8 @@ extension AppLink {
         case .problemSet: holds = { $0.problemSets.contains { $0.id == id } }
         case .note, .noteCards, .booklet: holds = { $0.notes.contains { $0.id == id } }
         case .recording: holds = { $0.recordings.contains { $0.id == id } }
-        case .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .person, .card: return nil
+        case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .person, .card:
+            return nil
         }
         return files.first(where: holds)?.course.id
     }

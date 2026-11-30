@@ -6,6 +6,7 @@ extension AppLink.Kind {
     var place: (title: String, symbol: String)? {
         switch self {
         case .today: (String(localized: .rootNavToday), "house")
+        case .plan: (String(localized: .rootNavPlan), "checklist")
         case .lms: (String(localized: .rootNavLms), "tray")
         case .grades: (String(localized: .rootNavGrades), "chart.line.uptrend.xyaxis")
         case .requirements: (String(localized: .rootNavRequirements), "flag")
@@ -30,7 +31,7 @@ extension AppLink.Kind {
         case .exam: .exams
         case .card, .noteCards: .cards
         case .problemSet, .booklet: .problems
-        case .course, .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .person: nil
+        case .course, .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .person: nil
         }
     }
 
@@ -38,14 +39,14 @@ extension AppLink.Kind {
     var focusesRow: Bool {
         switch self {
         case .session, .assignment, .exam, .card, .problemSet: true
-        case .note, .noteCards, .booklet, .material, .unit, .recording, .course, .today, .grades, .requirements, .people, .codes,
-            .settings, .whatsNew, .lms, .semester, .person:
+        case .note, .noteCards, .booklet, .material, .unit, .recording, .course, .today, .plan, .grades, .requirements, .people,
+            .codes, .settings, .whatsNew, .lms, .semester, .person:
             false
         }
     }
 
     // 사이드바 위쪽 목록의 차례다.
-    static let sidebarPlaces: [AppLink.Kind] = [.today, .lms, .grades, .requirements, .people, .codes, .settings]
+    static let sidebarPlaces: [AppLink.Kind] = [.today, .plan, .lms, .grades, .requirements, .people, .codes, .settings]
 }
 
 extension AppLink {

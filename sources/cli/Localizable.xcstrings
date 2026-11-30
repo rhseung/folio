@@ -5078,7 +5078,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "가리킬 종류. today, grades, requirements, people, codes, settings, whats-new, semester, course, session, unit, note, material, assignment, exam, card, problem-set, person, recording"
+            "value": "가리킬 종류. today, plan, grades, requirements, people, codes, settings, whats-new, semester, course, session, unit, note, material, assignment, exam, card, problem-set, person, recording"
           }
         }
       }

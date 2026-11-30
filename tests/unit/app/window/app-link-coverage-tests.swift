@@ -75,6 +75,7 @@ struct AppLinkCoverageTests {
             let place: Screen? =
                 switch kind {
                 case .today: .today
+                case .plan: .plan
                 case .grades: .grades
                 case .requirements: .requirements
                 case .people: .people
@@ -104,7 +105,7 @@ struct AppLinkCoverageTests {
                 case .problemSet: fixture.problemSet
                 case .person: fixture.person
                 case .recording: fixture.recording
-                case .today, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: preconditionFailure()
+                case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: preconditionFailure()
                 }
             let screen: Screen =
                 switch kind.home {

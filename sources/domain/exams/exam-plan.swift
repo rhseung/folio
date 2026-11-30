@@ -2,13 +2,21 @@ import FolioCore
 import Foundation
 
 public enum ExamPlan {
-    // 이벤트는 여러 기기의 로그에서 순서 없이 들어온다.
-    public static func done(_ events: [(at: Date, event: PlanCheckEvent)]) -> Set<UUID> {
-        var latest: [UUID: (at: Date, done: Bool)] = [:]
-        for (at, e) in events where latest[e.itemId].map({ at >= $0.at }) ?? true {
-            latest[e.itemId] = (at, e.done)
+    public static func done(_ events: [(at: Date, event: PlanCheckEvent)]) -> Set<UUID> { Set(checkedAt(events).keys) }
+
+    // 지금 체크되어 있는 항목과 그 체크를 한 때다. 이벤트는 여러 기기의 로그에서 순서 없이 들어오고, 같은 시각이면 뒤에 받은 것이 이긴다.
+    // 체크를 거듭 적은 항목(손 체크 뒤의 자동 체크)은 처음 체크한 때를 지킨다. 그날 한 양을 처음 끝낸 날에 세기 위해서다.
+    public static func checkedAt(_ events: [(at: Date, event: PlanCheckEvent)]) -> [UUID: Date] {
+        var since: [UUID: Date] = [:]
+        for (_, entry) in events.enumerated().sorted(by: { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }) {
+            let (at, e) = entry
+            if !e.done {
+                since[e.itemId] = nil
+            } else if since[e.itemId] == nil {
+                since[e.itemId] = at
+            }
         }
-        return Set(latest.filter(\.value.done).keys)
+        return since
     }
 
     // 계획을 놓은 결과다. 액션이 시험에 그대로 쓴다.
@@ -66,20 +74,38 @@ extension CourseStudy {
     // 가운데 채점받은 문제를 센다. 둘 다 시험의 공부 기간이 시작한 뒤의 것만 센다. 카드가 없는 노트의 정독, 문제집을 만들지 않은
     // 단계, 그 밖의 항목은 체크뿐이라, 체크한 항목은 전체를 끝낸 것이고 아니면 한 것이 없다.
     public func progress(of item: ExamPlanItem) -> PlanProgress {
-        let checked = manualChecks.contains(item.id)
-        guard let counted = counted(item), counted.total > 0 else { return PlanProgress(done: checked ? 1 : 0, total: 1) }
-        return checked ? PlanProgress(done: counted.total, total: counted.total) : counted
+        let daily = daily(of: item)
+        return PlanProgress(done: daily.days.values.reduce(0, +), total: daily.total)
     }
 
-    // 저절로 세는 진행이다. 셀 것이 없는 항목은 nil이다.
-    private func counted(_ item: ExamPlanItem) -> PlanProgress? {
+    // 항목을 공부일마다 한 양이다. 모두 더하면 그 항목의 진행이라, 진행과 날짜 칸이 같은 기록을 센다. 카드는 처음 넘긴 날에, 문제는
+    // 처음 채점받은 날에 센다. 손으로 체크한 항목은 그날 나머지를 모두 끝낸 것이고, 체크한 뒤에 넘긴 카드와 받은 채점은 이미 끝낸
+    // 양이라 다시 세지 않는다.
+    public func daily(of item: ExamPlanItem) -> (days: [LocalDate: Int], total: Int) {
+        let counted = counted(item).flatMap { $0.total > 0 ? $0 : nil }
+        let total = counted?.total ?? 1
+        var days: [LocalDate: Int] = [:]
+        for day in counted?.days ?? [] { days[day, default: 0] += 1 }
+        guard let checked = checkDays[item.id] else { return (days, total) }
+        days = days.filter { $0.key <= checked }
+        let rest = total - days.values.reduce(0, +)
+        if rest > 0 { days[checked, default: 0] += rest }
+        return (days, total)
+    }
+
+    // 저절로 세는 항목의 낱개(카드, 문제)를 한 공부일과 낱개의 수다. 셀 것이 없는 항목은 nil이다.
+    private func counted(_ item: ExamPlanItem) -> (days: [LocalDate], total: Int)? {
         guard item.target.kind == .note, let note = item.target.id, let stage = item.target.stage else { return nil }
         let since = file.exams.first { $0.plan.contains { $0.id == item.id } }?.readStart
+        func counts(_ day: LocalDate) -> Bool { since.map { day >= $0 } ?? true }
         guard let kind = ProblemKind(stage: stage) else {
             let cards = cards(ofNote: note)
-            return PlanProgress(done: cards.count { $0.isRead(since: since) }, total: cards.count)
+            return (cards.compactMap { card in card.flips.first { counts($0.day) }?.day }, cards.count)
         }
-        return file.booklet(note: note, kind: kind).map { progress(of: $0, since: since) }
+        guard let booklet = file.booklet(note: note, kind: kind) else { return nil }
+        // 묶음에서 지워진 문제는 세지 않는다(`progress(of:since:)`).
+        let listed = booklet.problems.compactMap { problems[$0] }
+        return (listed.compactMap { record in record.attempts.first { $0.runId == booklet.id && counts($0.day) }?.day }, listed.count)
     }
 
     // 어제까지 틀려 오늘 다시 풀 문제다. 틀린 문제는 다음 공부일에 해설 없이 다시 푼다. 오늘 틀린 문제는 오늘 다시 맞혀도 오답에서

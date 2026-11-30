@@ -219,6 +219,7 @@ extension Workspace {
         case .whatsNew: crumb(.whatsNew)
         case .lms: crumb(.lms)
         case .today: crumb(.today)
+        case .plan: crumb(.plan)
         case .missing: Crumb(title: entry.link.string, symbol: "questionmark.folder")
         }
     }
