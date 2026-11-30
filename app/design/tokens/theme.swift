@@ -368,6 +368,8 @@ enum Theme {
         static let toolbarSize: CGFloat = 15  // design: one-off. A type size, which the grid leaves out.
         static let line = Font.system(size: lineSize)
         static let lineSize: CGFloat = 16
+        // 글 칸 안에 놓이는 단추의 아이콘이다. 13pt 글 옆에서 `line`은 커 보인다.
+        static let field = Font.system(size: 14)
         static let lineTitle = Font.system(size: 20)
         static let fab = Font.system(size: 18, weight: .semibold)
         static let large = Font.system(size: 22)
