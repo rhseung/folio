@@ -115,19 +115,26 @@ struct ClaudeModelTests {
         model.send("하던 대화", course: course)
         try await until { !model.sending }
         let before = try #require(model.chatID)
-        model.take(ContextAsk(items: [card], question: "이 카드가 맞는지 확인해 주세요."), course: course)
+        model.take(ContextAsk(items: [card], question: "이 카드가 맞는지 확인해 줘."), course: course)
         #expect(model.sending && model.chatID != before)
         try await until { !model.sending }
-        #expect(model.chat?.messages.map(\.text) == ["이 카드가 맞는지 확인해 주세요.", "답 2"])
-        #expect(model.chat?.messages.first?.context.contains(card.title) == true)
+        #expect(model.chat?.messages.map(\.text) == ["이 카드가 맞는지 확인해 줘.", "답 2"])
         #expect(try course.store.chats().count == 2 && model.chats.count == 2)
+        // 새 대화는 이 요청의 항목만 싣는다. 앞서 더해 둔 항목이나 앞의 요청이 실은 카드가 따라가면 무엇을 묻는지 흐려진다.
+        let sent = try #require(model.chat?.messages.first?.context)
+        #expect(sent.contains(card.title) && !sent.contains(page.title) && model.added == [card])
+        let other = ContextBuilder.material(path: "Lectures/c.pdf", text: "c")
+        model.take(ContextAsk(items: [other], question: "이 카드가 맞는지 확인해 줘."), course: course)
+        try await until { !model.sending }
+        let next = try #require(model.chat?.messages.first?.context)
+        #expect(next.contains(other.title) && !next.contains(card.title) && model.added == [other])
 
         // 키가 없으면 보내지 못하므로 새 대화의 입력 칸에 둔다.
         let keyless = ClaudeModel(workspace: workspace)
         keyless.load(course)
         keyless.select(before)
-        keyless.take(ContextAsk(items: [card], question: "이 카드가 맞는지 확인해 주세요."), course: course)
-        #expect(!keyless.sending && keyless.chatID == nil && keyless.draft == "이 카드가 맞는지 확인해 주세요." && keyless.added == [card])
+        keyless.take(ContextAsk(items: [card], question: "이 카드가 맞는지 확인해 줘."), course: course)
+        #expect(!keyless.sending && keyless.chatID == nil && keyless.draft == "이 카드가 맞는지 확인해 줘." && keyless.added == [card])
     }
 
     @Test func toolCallsSayWhetherTheyReadOrPropose() {
