@@ -33,6 +33,10 @@ enum CLI {
         {
             return GISTStore(url: url)
         }
+        // 앱을 한 번도 열지 않은 Mac에서도 iCloud가 내려 준 컨테이너를 찾는다.
+        if let container = CloudContainer.documents(), CloudContainer.holdsGIST(container) {
+            return GISTStore(url: container)
+        }
         throw CLIError(
             exit: .usage, message: String(localized: .gistUnknown),
             hints: [String(localized: .gistUnknownHintOption), String(localized: .gistUnknownHintEnv)])

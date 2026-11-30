@@ -120,7 +120,7 @@ private struct GeneralSettings: View {
                         systemImages: Appearance.allCases.map(\.symbol))
                 }
                 FormRow(label: String(localized: .settingsGistFolder), detail: model.folderPath, device: true) {
-                    Button(.settingsPickFolder) { pickingFolder = true }
+                    if model.canPickFolder { Button(.settingsPickFolder) { pickingFolder = true } }
                 }
                 FormRow(label: String(localized: .settingsFirstRun), last: true) {
                     Button(.settingsFirstRunShow) { model.workspace.showsFirstRun = true }

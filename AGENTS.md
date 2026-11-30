@@ -276,7 +276,8 @@ Me/GIST/
 - 옵시디언 볼트: `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Brain`. Folio는 이 볼트를 읽거나 쓰지 않고 `obsidian://` 링크로만 참조한다.
 - 개발과 테스트 중에는 실제 GIST 폴더에 쓰지 않는다. 테스트는 `FolioFixtures`의 가짜 폴더를 임시 디렉터리에 써서 쓴다. 앱이나 CLI를 가짜 폴더로 돌릴 때는 `mise run fixture -- <폴더>`로 만든다.
 - 실제 폴더를 대상으로 처음 실행하기 전에 사용자에게 알리고, 백업이 있는지 확인한다.
-- 앱이 여는 폴더는 기기마다 기억한다(`Workspace.bookmarkKey`). 기억한 폴더가 없으면 첫 실행 화면이 뜨고, 기억한 폴더가 없어졌거나 iCloud에서 아직 내려받지 않았으면 그 폴더를 열지 않고 다시 연결하게 한다(`FolderProbe.availability`). 테스트, 미리보기, `FOLIO_GIST` 실행은 기억한 폴더를 바꾸지 않는다(`Workspace.remembersFolders`). 테스트 호스트가 앱 자신이라 `UserDefaults.standard`가 실제 앱의 것이기 때문이다.
+- 앱은 iCloud 컨테이너(`iCloud.com.rhseung.folio`)의 `Documents`에 GIST 폴더가 있으면 그것을 열고 기억한 폴더를 잊는다(`Workspace.openAtLaunch`, `CloudContainer`). 기기마다 다른 폴더를 열면 같은 과목이 두 곳에서 따로 고쳐지기 때문이다. 컨테이너는 있는데 파일 목록이 아직 내려오지 않은 새 기기는 빈 컨테이너를 열지 않고 기다린다.
+- 컨테이너에 GIST 폴더가 없으면 기기마다 기억한 폴더를 연다(`Workspace.bookmarkKey`). 기억한 폴더가 없으면 첫 실행 화면이 뜨고, 기억한 폴더가 없어졌거나 iCloud에서 아직 내려받지 않았으면 그 폴더를 열지 않고 다시 연결하게 한다(`FolderProbe.availability`). 테스트, 미리보기, `FOLIO_GIST` 실행은 기억한 폴더를 바꾸지 않는다(`Workspace.remembersFolders`). 테스트 호스트가 앱 자신이라 `UserDefaults.standard`가 실제 앱의 것이기 때문이다.
 
 ## 테스트 기준
 
@@ -306,8 +307,9 @@ Me/GIST/
 - `test-a11y`는 화면과 키보드를 가져가고 앱의 UserDefaults를 설치한 Folio와 함께 쓰므로 사용 중인 Mac에서 돌리지 않는다(`docs/ci.md`).
 - `render`는 창 없이 그리고 실제 GIST 폴더와 시계를 쓰지 않는다. 폭과 높이는 `FOLIO_RENDER_SIZES=1180,720,1440x900`(높이를 빼면 페이지 끝까지), 고르기는 `FOLIO_RENDER_SCREENS=today,course-`(이름 앞부분)와 `FOLIO_RENDER_SCENARIOS=busyDay`다. 리퀴드 글라스, 노트 보기와 `WKWebView`, 뷰 안에서 여는 시트, 창 틀은 그리지 못하니 창 스냅숏으로 본다. 화면 확인 방법은 `docs/design/screen-check.md`에 있다.
 - `fixture`는 이미 있는 폴더에 쓰지 않는다. 상황(`busyDay` 등)은 회차와 마감이 채워진 폴더다. 다른 `.pdf`는 열리지 않는 자리표시자지만, `busyDay`와 `manyExams`의 그래프 이론 렉처(`05_Matchings.pdf`)는 단원으로 나눈 24쪽 PDF(`SampleLecture`)다.
-- 앱을 설치할 때는 `install-release`로 커밋된 코드를 깨끗한 임시 워크트리에서 빌드한다(`docs/release.md`).
-- 모든 CLI 쓰기 명령은 `--dry-run`으로 먼저 본다. GIST 폴더는 `--gist <경로>`, `FOLIO_GIST`, 앱이 연 폴더 순으로 정한다.
+- 앱을 설치할 때는 `install-release`로 커밋된 코드를 깨끗한 임시 워크트리에서 빌드한다(`docs/release.md`). iPad와 iPhone에는 `install-release --devices`나 `install-device`로 넣는다.
+- 서명은 팀 ID(`FOLIO_TEAM`)가 있을 때만 팀으로 하고 iCloud 권한을 넣는다. 없으면 Sign to Run Locally라 CI와 새 체크아웃이 설정 없이 빌드된다. 그렇게 빌드한 Mac 앱과 CLI는 시스템에 컨테이너를 묻지 못하므로, 팀으로 서명한 앱이 만들어 둔 컨테이너 폴더를 경로로 연다.
+- 모든 CLI 쓰기 명령은 `--dry-run`으로 먼저 본다. GIST 폴더는 `--gist <경로>`, `FOLIO_GIST`, 앱이 연 폴더, iCloud 컨테이너의 폴더 순으로 정한다.
 - 에이전트 스킬의 원본은 `sources/cli/commands/skill.swift`다. 고친 뒤 `mise run cli -- skill > .claude/skills/folio/SKILL.md`로 사본을 맞춘다(테스트가 확인한다).
 - `import notion`, `import notes`, `import exams`, `import units`, `import requirements`, `import handbook`이 읽는 파일은 실제 학업 데이터라 저장소에 넣지 않는다.
 - 이름을 바꾸거나 옮기는 일회성 도구(`cleanup apply`, `note retitle`, `recording retitle`, `transcript move`)는 실제 GIST 폴더에 사용자 승인 뒤에만 돌린다. 출처가 불확실한 파일은 `cleanup`이 검토 표시로 두고 `--include-flagged` 없이는 옮기지 않는다.

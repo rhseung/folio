@@ -447,6 +447,15 @@ struct FirstRunView: View {
                         .padding(.leading, Theme.Size.tile + Theme.Space.m)
                     }
                 }
+            case .arriving:
+                header(.firstRunStepFolder, .firstRunArrivingSubtitle)
+                NoticeCard(title: String(localized: .firstRunArrivingBanner), systemImage: "icloud.and.arrow.down", tone: .info) {
+                    ProgressView().controlSize(.small)
+                } rows: {
+                    CardRow(last: true) {
+                        icon("folder"); placeText(String(localized: .settingsCloudFolder))
+                    }
+                }
             }
             Block(String(localized: .firstRunOtherFolder)) {
                 VStack(spacing: Theme.Space.m) {

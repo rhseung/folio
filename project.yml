@@ -29,7 +29,7 @@ targets:
       testTargets: [FolioTests]
     sources:
       - path: app
-        excludes: ["resources/AppIcon.icon", "resources/info.plist"]
+        excludes: ["resources/AppIcon.icon", "resources/info.plist", "resources/folio.entitlements"]
       # XcodeGen은 Icon Composer 문서의 형식을 모르므로, 여기서 따로 지정하지 않으면 보통 폴더로 들어간다.
       - path: app/resources/AppIcon.icon
         type: file
@@ -64,9 +64,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rhseung.folio
         PRODUCT_NAME: Folio
-        # Sign to Run Locally(팀 없음)로 서명한다. 프로젝트 수준에 두면 XcodeGen의 타깃 preset이 "iPhone Developer"로
-        # 덮어쓰므로 여기에 둔다. 실제 iPad에서 실행하려면 팀이 필요하다.
-        CODE_SIGN_IDENTITY: "-"
+        # 서명은 `mise run generate`가 `.build/version.xcconfig`에 쓴 값을 따른다. `FOLIO_TEAM`이 없으면 Sign to Run
+        # Locally(`-`, 팀 없음)이고 권한 파일을 넣지 않는다. iCloud 권한은 프로비저닝 프로파일이 있어야 하므로, 팀 없이 넣으면
+        # macOS가 앱을 띄우자마자 끈다. 값을 xcconfig에만 두면 XcodeGen의 타깃 preset("iPhone Developer")이 덮어쓰므로
+        # 타깃 설정이 그 변수를 가리킨다.
+        CODE_SIGN_IDENTITY: $(FOLIO_SIGN_IDENTITY)
+        DEVELOPMENT_TEAM: $(FOLIO_SIGN_TEAM)
+        CODE_SIGN_ENTITLEMENTS: $(FOLIO_SIGN_ENTITLEMENTS)
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         # 빌드 설정으로 쓸 수 없는 키(folio:// scheme)는 이 파일에 두고, 생성한 Info.plist에 합친다.
@@ -96,10 +100,15 @@ targets:
     dependencies:
       # FolioFixtures는 호스트 앱을 거쳐 들어오므로, 여기서도 링크하면 두 번째 사본이 로드된다.
       - target: Folio
+    # 호스트 앱과 다른 서명으로 만든 테스트 번들은 팀으로 서명한 앱에 실리지 않을 수 있어, 앱과 같은 값을 쓴다.
+    configFiles:
+      Debug: .build/version.xcconfig
+      Release: .build/version.xcconfig
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_IDENTITY: $(FOLIO_SIGN_IDENTITY)
+        DEVELOPMENT_TEAM: $(FOLIO_SIGN_TEAM)
         TARGETED_DEVICE_FAMILY: "2"
         # XcodeGen은 멀티플랫폼 앱의 호스트를 iOS 배치로 가리키는데, Mac 앱은 실행 파일을 Contents/MacOS에 둔다.
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Folio.app/Folio
@@ -118,10 +127,14 @@ targets:
         product: FolioStorage
       - package: Folio
         product: FolioDomain
+    configFiles:
+      Debug: .build/version.xcconfig
+      Release: .build/version.xcconfig
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_IDENTITY: $(FOLIO_SIGN_IDENTITY)
+        DEVELOPMENT_TEAM: $(FOLIO_SIGN_TEAM)
         TEST_TARGET_NAME: Folio
 schemes:
   # UI 테스트는 화면과 키보드를 가져가므로, 사용 중인 Mac에서 ⌘U나 mise run test-app이 시작하지 않도록 Folio와 다른 scheme에 둔다.

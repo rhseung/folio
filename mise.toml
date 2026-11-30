@@ -121,12 +121,14 @@ run = "swift run folio"
 [tasks.build-mac]
 description = "Build the app for macOS"
 depends = ["generate"]
-run = "xcodebuild -scheme Folio -destination 'platform=macOS' build -quiet -derivedDataPath \"$FOLIO_DERIVED_DATA\" -skipMacroValidation"
+# 팀으로 서명할 때(`FOLIO_TEAM`)는 iCloud 권한 때문에 이 Mac을 넣은 프로비저닝 프로파일이 있어야 하고, 이 플래그가 있어야
+# xcodebuild가 프로파일을 만들거나 고친다. 테스트 작업은 여기서 만든 프로파일을 그대로 쓴다.
+run = "xcodebuild -scheme Folio -destination 'platform=macOS' build -quiet -derivedDataPath \"$FOLIO_DERIVED_DATA\" -skipMacroValidation ${FOLIO_TEAM:+-allowProvisioningUpdates -allowProvisioningDeviceRegistration}"
 
 [tasks.build-release]
 description = "Build the Release app for macOS into .build/DerivedData/Build/Products/Release"
 depends = ["generate"]
-run = "xcodebuild -scheme Folio -configuration Release -destination 'platform=macOS' build -quiet -derivedDataPath \"$FOLIO_DERIVED_DATA\" -skipMacroValidation"
+run = "xcodebuild -scheme Folio -configuration Release -destination 'platform=macOS' build -quiet -derivedDataPath \"$FOLIO_DERIVED_DATA\" -skipMacroValidation ${FOLIO_TEAM:+-allowProvisioningUpdates -allowProvisioningDeviceRegistration}"
 
 [tasks.build-ipad]
 description = "Build the app for the iPad simulator (FOLIO_CONFIGURATION=Release for a Release build)"

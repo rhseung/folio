@@ -4951,6 +4951,28 @@
         }
       }
     },
+    "first-run.arriving-banner": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud에서 Folio 폴더를 받는 중"
+          }
+        }
+      }
+    },
+    "first-run.arriving-subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기에서 쓰던 폴더가 내려오면 바로 열어요."
+          }
+        }
+      }
+    },
     "first-run.back": {
       "extractionState": "manual",
       "localizations": {
@@ -15155,6 +15177,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "claude를 찾지 못했습니다. Claude Code를 설치하고 로그인하세요"
+          }
+        }
+      }
+    },
+    "settings.cloud-folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud Drive의 Folio 폴더"
           }
         }
       }

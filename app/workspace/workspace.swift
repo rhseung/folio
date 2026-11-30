@@ -73,10 +73,8 @@ final class Workspace {
         if env[Self.environmentKey] == nil { diagnostics.start() }
         if let path = env[Self.environmentKey] {
             open(URL(filePath: path, directoryHint: .isDirectory), remember: false)
-        } else if UserDefaults.standard.data(forKey: Self.bookmarkKey) != nil {
-            openRemembered()
         } else {
-            showsFirstRun = true
+            openAtLaunch()
         }
         #if DEBUG
         if FirstRunDebug.requested { showsFirstRun = true }
