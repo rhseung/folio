@@ -492,6 +492,35 @@ struct ClaudeModelTests {
         #expect(model.statusIsError && model.failed == nil)
     }
 
+    @Test func aSelectionAndDroppedFilesJoinTheContext() throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace)
+        let course = try #require(workspace.course(graphTheory))
+        model.load(course)
+        func hasSelection() -> Bool { model.built(course).included.contains { $0.id == ContextBuilder.selectionID } }
+
+        let picked = ContextBuilder.selection("첫 줄\n둘째 줄", in: "09-08(화) 매칭")
+        #expect(picked.title == "선택: 09-08(화) 매칭 2줄")
+        model.pick(picked)
+        #expect(hasSelection())
+        model.remove(picked)
+        #expect(!hasSelection())
+        // 뺀 뒤에 다른 글을 고르면 다시 싣는다.
+        model.pick(ContextBuilder.selection("다른 글", in: "09-08(화) 매칭"))
+        #expect(hasSelection())
+        model.pick(nil)
+        #expect(!hasSelection())
+
+        let note = try #require(model.notes.first)
+        #expect(model.attach(note.url, course: course))
+        #expect(model.added.last?.title.contains(note.title) == true)
+        let outside = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).txt")
+        try "밖에서 온 글".write(to: outside, atomically: true, encoding: .utf8)
+        #expect(model.attach(outside, course: course))
+        #expect(model.added.last?.text == "밖에서 온 글")
+        #expect(!model.attach(outside.appendingPathExtension("missing"), course: course))
+    }
+
     @Test func aChatIsRenamedAndRemoved() throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)

@@ -5,6 +5,8 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var askClaude: (@MainActor (ContextItem) -> Void)?
+    // 화면이 지금 고른 글을 알린다. 고른 것이 없어지면 nil을 보낸다. 어느 칸의 무엇인지는 칸 줄이 붙인다.
+    @Entry var selectClaude: (@MainActor (String?) -> Void)?
 }
 
 struct ClaudePanel: View {
@@ -19,6 +21,7 @@ struct ClaudePanel: View {
     let openNote: UUID?
     var alsoOpen: [UUID] = []
     var panes: ContextItem?
+    var selection: ContextItem?
     @Binding var incoming: ContextItem?
     let showNote: (UUID) -> Void
     let close: () -> Void
@@ -43,6 +46,8 @@ struct ClaudePanel: View {
         }
         .task(id: [openNote] + alsoOpen.map(Optional.some)) { model.loadOpenNote(openNote, alsoOpen: alsoOpen, course: course) }
         .onChange(of: panes, initial: true) { _, panes in model.panes = panes }
+        .onChange(of: selection, initial: true) { _, selection in model.pick(selection) }
+        .dropDestination(for: URL.self) { urls, _ in model.attach(urls, course: course) }
         .onChange(of: incoming, initial: true) { _, item in
             guard let item else { return }
             model.add(item)
@@ -184,9 +189,14 @@ struct ClaudePanel: View {
     var addMenu: some View {
         CommandList(
             options: model.addOptions(course), onSelect: { model.addContext($0, course: course) },
-            prompt: String(localized: .claudeAddPrompt)
+            prompt: String(localized: .claudeAddPrompt), isPresented: Binding(get: { model.adding }, set: { model.adding = $0 })
         ) {
-            Image(systemName: "plus").foregroundStyle(Theme.Palette.textSecondary)
+            Button {
+                model.adding = true
+            } label: {
+                Image(systemName: "plus").foregroundStyle(Theme.Palette.textSecondary).accessibilityLabel(Text(.claudeAddHelp))
+            }
+            .buttonStyle(.ghost)
         }
         .help(Text(.claudeAddHelp))
     }

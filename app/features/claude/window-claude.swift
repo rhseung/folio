@@ -10,6 +10,7 @@ struct WindowClaude: View {
     let front: Bool
     @Binding var shown: Bool
     @Binding var incoming: ContextItem?
+    var selection: ContextItem?
     let openLink: (Navigator) -> OpenLinkAction
     @State private var models = ClaudeModels()
     @State private var width = Theme.Size.claudePanel
@@ -25,7 +26,7 @@ struct WindowClaude: View {
                     ClaudePanel(
                         model: models.model(for: target.course, workspace: workspace), course: course, openNote: target.note,
                         alsoOpen: target.alsoOpen, panes: Self.context(panes: panes, folded: folded, workspace: workspace),
-                        incoming: $incoming,
+                        selection: selection, incoming: $incoming,
                         showNote: { id in openLink(panes.focused)(AppLink(.note, id), course: target.course) },
                         close: { shown = false }
                     )

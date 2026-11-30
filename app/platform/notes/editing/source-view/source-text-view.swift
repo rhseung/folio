@@ -5,6 +5,7 @@ import SwiftUI
 #if os(macOS)
 final class SourceTextView: NoteTextView, NSTextViewDelegate {
     var onChange: () -> Void = {}
+    var onSelect: @MainActor (String?) -> Void = { _ in }
     var openGuide: @MainActor () -> Void = {}
     private var hint: HintLabel?
     var onScroll: @MainActor (Int, Double) -> Void = { _, _ in }
@@ -226,6 +227,8 @@ final class SourceTextView: NoteTextView, NSTextViewDelegate {
             matchTyping()
             refreshCompletion(opening: false)
         }
+        let picked = selectedRange()
+        onSelect(picked.length > 0 ? (string as NSString).substring(with: picked) : nil)
         updateBubble()
         updateHint()
     }
@@ -856,6 +859,7 @@ final class SourceTextView: NoteTextView, NSTextViewDelegate {
 // 지원하지 않는다. iPad로 노트를 쓰게 되면 더한다.
 final class SourceTextView: NoteTextView, UITextViewDelegate {
     var onChange: () -> Void = {}
+    var onSelect: @MainActor (String?) -> Void = { _ in }
     var openGuide: @MainActor () -> Void = {}
     var onScroll: @MainActor (Int, Double) -> Void = { _, _ in }
     var saveFile: (String, Data) -> String? = { _, _ in nil }
@@ -1006,6 +1010,7 @@ final class SourceTextView: NoteTextView, UITextViewDelegate {
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {
+        onSelect(selectedRange.length > 0 ? (text as NSString).substring(with: selectedRange) : nil)
         guard markedTextRange == nil, NoteLines.afterLastBreak(selectedRange.location, in: textStorage) else { return }
         typingAttributes = NoteLines.bodyLine
     }

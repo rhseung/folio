@@ -9,6 +9,9 @@ struct ChatComposer: View {
     let course: LoadedCourse
     let close: () -> Void
     @FocusState private var focused: Bool
+    #if os(macOS)
+    @State private var pasteMonitor: Any?
+    #endif
 
     var question: String { model.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -40,7 +43,32 @@ struct ChatComposer: View {
         .onAppear { focused = enabled }
         #endif
         .onChange(of: model.editing) { _, editing in if editing != nil { focused = true } }
+        // 낱말 처음에 `@`를 치면 맥락에 더할 것을 고르는 목록을 연다. 그 `@`는 글에 남기지 않는다.
+        .onChange(of: model.draft) { old, new in
+            guard new.count == old.count + 1, new.hasSuffix("@"), new.hasPrefix(old), old.last.map(\.isWhitespace) ?? true else { return }
+            model.draft = old
+            model.adding = true
+        }
+        // iPad와 iPhone은 그림을 끌어다 놓아 더한다. 글 칸의 붙여넣기를 가로챌 길이 없다.
+        #if os(macOS)
+        .onChange(of: focused, initial: true) { _, focused in watchPaste(focused) }
+        .onDisappear { watchPaste(false) }
+        #endif
     }
+
+    #if os(macOS)
+    // 글 칸은 그림 붙여넣기를 받지 않고 버린다. 키가 글 칸에 닿기 전에 클립보드에 그림만 있는지 보고 맥락에 더한다.
+    func watchPaste(_ on: Bool) {
+        if let pasteMonitor { NSEvent.removeMonitor(pasteMonitor) }
+        pasteMonitor = nil
+        guard on else { return }
+        pasteMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [model] event in
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.charactersIgnoringModifiers == "v"
+            else { return event }
+            return MainActor.assumeIsolated { model.pasteImage() } ? nil : event
+        }
+    }
+    #endif
 
     // Esc는 고치는 중이면 고치기를 그만두고, 아니면 패널을 닫는다.
     func escape() {

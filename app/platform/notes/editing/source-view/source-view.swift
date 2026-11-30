@@ -15,6 +15,7 @@ extension MarkdownEditor: NSViewRepresentable {
         let view = SourceTextView()
         view.delegate = view
         view.onChange = { [weak coordinator = context.coordinator] in coordinator?.changed() }
+        if let select = context.environment.selectClaude { view.onSelect = select }
         context.coordinator.view = view
         let scroll = NoteScrollView(document: view)
         view.load(text)
@@ -36,6 +37,7 @@ extension MarkdownEditor: UIViewRepresentable {
     func makeUIView(context: Context) -> SourceTextView {
         let view = SourceTextView()
         view.onChange = { [weak coordinator = context.coordinator] in coordinator?.changed() }
+        if let select = context.environment.selectClaude { view.onSelect = select }
         context.coordinator.view = view
         view.load(text)
         update(

@@ -18,6 +18,21 @@ extension ContextBuilder {
             text: "경로: \(path)\nID: \(id.uuidString)\n\n\(body)", images: images)
     }
 
+    // 화면에서 고른 글이다. 어디서 골랐는지 함께 실어 Claude가 그 자리를 찾을 수 있게 한다.
+    public static func selection(_ text: String, in source: String) -> ContextItem {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).count
+        return ContextItem(id: selectionID, title: "선택: \(source) \(lines)줄", tier: .focus, text: "고른 곳: \(source)\n\n\(text)")
+    }
+
+    public static let selectionID = "selection"
+
+    // 끌어다 놓거나 붙여 넣은 과목 밖의 파일이다. 글이나 그림 하나를 싣는다.
+    public static func attachment(name: String, text: String?, image: Data?) -> ContextItem {
+        ContextItem(
+            id: "attachment:\(name)", title: "붙인 것: \(name)", tier: .focus, text: text ?? "",
+            images: image.map { [ContextItem.Image(name: name, data: $0)] } ?? [])
+    }
+
     public static func material(path: String, text: String) -> ContextItem {
         ContextItem(id: "material:\(path)", title: "자료: \(path)", tier: .related, text: text)
     }

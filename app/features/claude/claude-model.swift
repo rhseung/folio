@@ -24,6 +24,8 @@ final class ClaudeModel {
     var alsoOpenItems: [ContextItem] = []
     var panes: ContextItem?
     var added: [ContextItem] = []
+    // 화면에서 지금 고른 글이다. 고른 것이 바뀌면 따라 바뀌고, 풀면 사라진다.
+    private(set) var selection: ContextItem?
     var removed: Set<String> = []
     var sending = false
     var status: String?
@@ -54,6 +56,9 @@ final class ClaudeModel {
     // 대화 이름을 바꾸는 중이면 쓰고 있는 이름이다.
     var renaming: String?
     var removing = false
+    // 맥락에 더할 것을 고르는 목록이 열려 있는지다. 입력 칸에 `@`를 치면 연다.
+    var adding = false
+    private var pasted = 0
 
     struct PendingProposal: Identifiable {
         var message: UUID
@@ -86,7 +91,7 @@ final class ClaudeModel {
     func built(_ course: LoadedCourse) -> BuiltContext {
         let items = ContextBuilder.chatItems(
             course: course.file, rules: workspace.settings.noteRules, panes: panes, openNote: openNoteItem,
-            alsoOpen: alsoOpenItems, added: added, removed: removed, now: .now)
+            alsoOpen: alsoOpenItems, added: (selection.map { [$0] } ?? []) + added, removed: removed, now: .now)
         return ContextBuilder.build(items, budgetTokens: ContextBuilder.chatBudgetTokens)
     }
 
@@ -195,6 +200,56 @@ final class ClaudeModel {
     }
 
     func remove(_ item: ContextItem) { removed.insert(item.id) }
+
+    // 끌어다 놓은 파일을 맥락에 더한다. 이 과목의 노트나 자료면 그 항목으로 싣고, 바깥 파일이면 글이나 그림으로 싣는다.
+    @discardableResult
+    func attach(_ url: URL, course: LoadedCourse) -> Bool {
+        let path = url.standardizedFileURL.path
+        if let note = notes.first(where: { $0.url.standardizedFileURL.path == path }), let id = note.meta.id {
+            add(noteContext(id, course: course, open: false))
+            return true
+        }
+        if let material = materials(course).first(where: { course.store.fileURL($0.path).standardizedFileURL.path == path }) {
+            add(materialContext(material, course: course))
+            return true
+        }
+        guard let read = try? CourseStore.attachment(at: url), read.text?.isEmpty == false || read.image != nil else {
+            workspace.error = String(localized: .claudeMaterialUnreadable)
+            return false
+        }
+        let name = read.image == nil ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent + ".jpg"
+        add(ContextBuilder.attachment(name: name, text: read.text, image: read.image))
+        return true
+    }
+
+    func attach(_ urls: [URL], course: LoadedCourse) -> Bool {
+        var added = false
+        for url in urls where attach(url, course: course) { added = true }
+        return added
+    }
+
+    // 클립보드에 그림만 있으면 맥락에 더한다. 글이 있으면 false를 돌려주어 붙여넣기가 평소대로 글을 넣게 한다.
+    func pasteImage() -> Bool {
+        #if os(macOS)
+        let board = NSPasteboard.general
+        guard board.string(forType: .string) == nil, let data = board.data(forType: .png) ?? board.data(forType: .tiff) else {
+            return false
+        }
+        #else
+        guard !UIPasteboard.general.hasStrings, let data = UIPasteboard.general.image?.pngData() else { return false }
+        #endif
+        guard let image = CourseStore.attachmentImage(data) else { return false }
+        pasted += 1
+        add(ContextBuilder.attachment(name: String(localized: .claudePastedImage(pasted)) + ".jpg", text: nil, image: image))
+        return true
+    }
+
+    // 뺀 선택도 새로 고르면 다시 싣는다. 빼기는 그때 고른 글에 한 것이다.
+    func pick(_ item: ContextItem?) {
+        guard item != selection else { return }
+        selection = item
+        removed.remove(ContextBuilder.selectionID)
+    }
 
     // MARK: Sending
 

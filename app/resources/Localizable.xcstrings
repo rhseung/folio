@@ -25146,6 +25146,17 @@
           }
         }
       }
+    },
+    "claude.pasted-image": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "붙인 그림 %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

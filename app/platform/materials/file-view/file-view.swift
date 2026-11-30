@@ -9,6 +9,7 @@ struct FileView: View {
     @State private var thumbnails = true
     @State private var query = ""
     @Environment(\.askClaude) private var askClaude
+    @Environment(\.selectClaude) private var selectClaude
     @Environment(\.screenRequests) private var requests
 
     init(
@@ -67,6 +68,7 @@ struct FileView: View {
         .onDisappear { model.closed(at: pdf?.page) }
         .onChange(of: pdf == nil, initial: true) { _, _ in model.takeSplitAsk(pdf) }
         .onChange(of: model.splitAsk) { _, _ in model.takeSplitAsk(pdf) }
+        .onChange(of: pdf?.selection) { _, text in selectClaude?(text) }
         .onChange(of: requests.contains(.askPage)) { _, ask in
             if ask, let c = pdf, let item = model.pageContext(c.page, in: c) { askClaude?(item) }
         }
