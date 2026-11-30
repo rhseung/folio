@@ -17,7 +17,8 @@ struct ClaudePanel: View {
     @Environment(\.showSettings) private var showSettings
     @Environment(\.screenRequests) private var requests
     @FocusState private var renaming: Bool
-    let course: LoadedCourse
+    // 과목이 없으면 과목 밖 대화다(오늘, 성적 같은 화면에서 연 패널).
+    let course: LoadedCourse?
     let openNote: UUID?
     var alsoOpen: [UUID] = []
     var panes: ContextItem?
@@ -40,7 +41,7 @@ struct ClaudePanel: View {
         }
         .font(Theme.Typeface.body)
         .foregroundStyle(Theme.Palette.text)
-        .task(id: course.id) {
+        .task(id: course?.id) {
             model.load(course)
             if requests.contains(.latestChat), model.chatID == nil { model.select(model.chats.first?.model.id) }
         }
@@ -137,7 +138,7 @@ struct ClaudePanel: View {
                 Spacer()
                 Text(model.tokens(built))
                     .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).monospacedDigit()
-                addMenu
+                if course != nil { addMenu }
             }
             .padding(.horizontal, Theme.Space.xs)
             .padding(.bottom, Theme.Space.xxs)
@@ -212,7 +213,8 @@ struct ClaudePanel: View {
                 Image(systemName: model.hasKey ? "sparkle" : "key")
                     .font(Theme.Glyph.large.weight(.semibold))
                     .foregroundStyle(model.hasKey ? accent.ink : Theme.Palette.textTertiary)
-                Text(model.hasKey ? .claudeEmptyTitle : .claudeSetupTitle).font(Theme.Typeface.bodyStrong)
+                Text(model.hasKey ? (course == nil ? .claudeEmptyTitleGeneral : .claudeEmptyTitle) : .claudeSetupTitle)
+                    .font(Theme.Typeface.bodyStrong)
                 Text(model.hasKey ? .claudeEmptyDetail : .claudeSetupDetail)
                     .font(Theme.Typeface.caption)
                     .foregroundStyle(Theme.Palette.textSecondary)

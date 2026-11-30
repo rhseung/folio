@@ -177,8 +177,10 @@ extension Workspace {
     }
 
     // 자막은 한 언어만 받으므로, Whisper가 스스로 언어를 들은 과목의 마지막 받아쓰기를 따른다.
-    private func captionLocale(of course: LoadedCourse) -> Locale {
-        let latest = course.file.recordings.sorted { $0.createdAt > $1.createdAt }.lazy.compactMap { course.store.transcript(of: $0) }.first
+    func captionLocale(of course: LoadedCourse?) -> Locale {
+        let latest = course.flatMap { course in
+            course.file.recordings.sorted { $0.createdAt > $1.createdAt }.lazy.compactMap { course.store.transcript(of: $0) }.first
+        }
         return Locale(identifier: latest?.locale ?? "ko-KR")
     }
 

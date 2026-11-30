@@ -25157,6 +25157,61 @@
           }
         }
       }
+    },
+    "claude.voice.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음성 입력"
+          }
+        }
+      }
+    },
+    "claude.voice.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음성 입력 끝내기"
+          }
+        }
+      }
+    },
+    "claude.voice.recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "강의를 녹음하는 중에는 음성 입력을 쓸 수 없습니다."
+          }
+        }
+      }
+    },
+    "claude.voice.downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "받아쓰기 모델을 내려받는 중입니다. 잠시 뒤에 다시 눌러 주세요."
+          }
+        }
+      }
+    },
+    "claude.empty.title.general": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 학기에 대해 물어보세요"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -6,7 +6,7 @@ import SwiftUI
 // 글은 패널이 아니라 여기서만 읽는다. 패널이 읽으면 입력할 때마다 대화가 다시 그려진다.
 struct ChatComposer: View {
     @Bindable var model: ClaudeModel
-    let course: LoadedCourse
+    let course: LoadedCourse?
     let close: () -> Void
     @FocusState private var focused: Bool
     #if os(macOS)
@@ -43,6 +43,8 @@ struct ChatComposer: View {
         .onAppear { focused = enabled }
         #endif
         .onChange(of: model.editing) { _, editing in if editing != nil { focused = true } }
+        .onChange(of: model.voice.text) { _, _ in model.heard() }
+        .onDisappear { Task { await model.voice.stop() } }
         // 낱말 처음에 `@`를 치면 맥락에 더할 것을 고르는 목록을 연다. 그 `@`는 글에 남기지 않는다.
         .onChange(of: model.draft) { old, new in
             guard new.count == old.count + 1, new.hasSuffix("@"), new.hasPrefix(old), old.last.map(\.isWhitespace) ?? true else { return }
@@ -93,6 +95,18 @@ struct ChatComposer: View {
                 return .handled
             }
                 #endif
+            Button {
+                Task { await model.toggleVoice(course: course) }
+            } label: {
+                Image(systemName: model.voice.state == .listening ? "mic.fill" : "mic").font(Theme.Glyph.line)
+                    .symbolEffect(.pulse, isActive: model.voice.state != .idle)
+            }
+            .buttonStyle(.ghost)
+            .disabled(!enabled || model.voice.state == .preparing)
+            .help(Text(model.voice.state == .listening ? .claudeVoiceStop : .claudeVoiceStart))
+            .accessibilityLabel(Text(model.voice.state == .listening ? .claudeVoiceStop : .claudeVoiceStart))
+            .frame(height: 0)
+            .alignmentGuide(.lastTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
             Button {
                 if sending { model.stop() } else { submit() }
             } label: {

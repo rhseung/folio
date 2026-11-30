@@ -521,6 +521,26 @@ struct ClaudeModelTests {
         #expect(!model.attach(outside.appendingPathExtension("missing"), course: course))
     }
 
+    @Test func aChatOutsideACourseLivesInTheGistFolder() async throws {
+        let workspace = try fixtureWorkspace()
+        let provider = NumberedProvider()
+        let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: provider) })
+        model.load(nil)
+        let semester = try #require(model.built(nil).included.first)
+        #expect(semester.title == "이번 학기 과목")
+        for course in workspace.currentCourses { #expect(semester.text.contains(course.file.course.title)) }
+        #expect(model.addOptions(nil).isEmpty)
+
+        model.send("이번 주에 뭐부터 하지?", course: nil)
+        try await until { !model.sending }
+        #expect(model.chat?.messages.map(\.text) == ["이번 주에 뭐부터 하지?", "답 1"])
+        #expect(try #require(workspace.gist).chatFolder.chats().count == 1)
+        for course in workspace.courses { #expect(try course.store.chats().isEmpty) }
+
+        model.removeChat(course: nil)
+        #expect(try #require(workspace.gist).chatFolder.chats().isEmpty)
+    }
+
     @Test func aChatIsRenamedAndRemoved() throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)

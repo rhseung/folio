@@ -12,24 +12,13 @@ extension Chat: StoredModel {
 extension CourseStore {
     var chatsURL: URL { metadataURL.appending(path: StandardLayout.chatsFolder) }
 
-    public func chats() throws -> [StoredDocument<Chat>] {
-        guard FileManager.default.fileExists(atPath: chatsURL.path) else { return [] }
-        return try FileManager.default.contentsOfDirectory(at: chatsURL, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "json" }
-            .map { try StoredDocument<Chat>.read(from: $0) }
-            .sorted { $0.model.updatedAt > $1.model.updatedAt }
-    }
+    public var chatFolder: ChatFolder { ChatFolder(url: chatsURL) }
 
-    public func save(_ chat: StoredDocument<Chat>) throws {
-        try chat.write(to: chatsURL.appending(path: "\(chat.model.id.uuidString).json"))
-    }
+    public func chats() throws -> [StoredDocument<Chat>] { try chatFolder.chats() }
 
-    // 지운 대화는 휴지통으로 간다.
-    public func remove(_ chat: StoredDocument<Chat>) throws {
-        let url = chatsURL.appending(path: "\(chat.model.id.uuidString).json")
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        try CoordinatedFile.trash(url)
-    }
+    public func save(_ chat: StoredDocument<Chat>) throws { try chatFolder.save(chat) }
+
+    public func remove(_ chat: StoredDocument<Chat>) throws { try chatFolder.remove(chat) }
 
     static func isContextText(_ format: MaterialFormat) -> Bool { format == .markdown || format.isText }
 

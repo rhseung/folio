@@ -26,19 +26,21 @@ extension Workspace {
         return !(APIKeyStore.read() ?? "").isEmpty
     }
 
-    func claude(for course: LoadedCourse, folioTools: Bool = false) -> ClaudeClient {
+    // 과목이 없으면 과목 밖 대화다. GIST 폴더에서 돌고, 과목마다의 사용량 기록에는 남기지 않는다.
+    func claude(for course: LoadedCourse?, folioTools: Bool = false) -> ClaudeClient {
         #if os(macOS)
         if usesSubscription, let executable = CLIProvider.find() {
             let tools =
                 folioTools
                 ? CLIProvider.findFolio().flatMap { folio in gist.map { CLIProvider.FolioTools(executable: folio, gist: $0.url) } } : nil
             // 구독으로 처리하는 호출이므로 API 사용량과 비용 기록에 넣지 않는다.
-            return ClaudeClient(provider: CLIProvider(executable: executable, workingDirectory: course.store.url, folio: tools))
+            let folder = course?.store.url ?? gist?.url ?? FileManager.default.temporaryDirectory
+            return ClaudeClient(provider: CLIProvider(executable: executable, workingDirectory: folder, folio: tools))
         }
         #endif
-        let log = course.store.log, device = device
+        let log = course?.store.log, device = device
         return ClaudeClient(provider: APIProvider(apiKey: { APIKeyStore.read() })) { event in
-            try? log.append(event, device: device, at: .now)
+            try? log?.append(event, device: device, at: .now)
         }
     }
 

@@ -26,6 +26,36 @@ extension ContextBuilder {
 
     public static let selectionID = "selection"
 
+    // 과목 밖 대화의 맥락이다. 과목마다의 요약을 통째로 싣지 않고 이번 학기 과목 목록과 오늘 할 일만 싣는다. 나머지는 Claude가
+    // 도구로 읽는다. 과목 목록은 캐시되는 앞부분이라 정렬하고 날짜를 넣지 않는다. 오늘 할 일은 날마다 바뀌므로 뒤쪽 층에 둔다.
+    public static func generalItems(
+        courses: [CourseFile], settings: Settings, panes: ContextItem? = nil, added: [ContextItem], removed: Set<String>, now: Date,
+        calendar: Calendar = .current
+    ) -> [ContextItem] {
+        let sorted = courses.sorted { $0.course.title < $1.course.title }
+        let list = ["이번 학기 과목:"] + sorted.map { "- \($0.course.title) (ID: \($0.course.id.uuidString))" }
+        var items = [
+            ContextItem(id: "semester", title: "이번 학기 과목", tier: .courseSummary, text: list.joined(separator: "\n")),
+            rules(settings.noteRules),
+        ]
+        if let panes { items.append(panes) }
+
+        let today = TodaySummary.build(courses: courses, now: now, settings: settings, calendar: calendar)
+        let name = Dictionary(courses.map { ($0.course.id, $0.course.title) }, uniquingKeysWith: { first, _ in first })
+        func day(_ date: Date?) -> String { date.map { " " + $0.formatted(.iso8601.year().month().day()) } ?? "" }
+        var lines: [String] = []
+        lines += today.classesToday.map { "- 수업: \(name[$0.courseId] ?? "")" }
+        lines += (today.overdue + today.deadlines).map {
+            "- 마감: \(name[$0.courseId] ?? "") \($0.assignment.title)\(day($0.assignment.due))"
+        }
+        lines += today.exams.map { "- 시험: \(name[$0.courseId] ?? "") \($0.exam.title) D-\($0.dDay)" }
+        if !lines.isEmpty {
+            items.append(ContextItem(id: "today", title: "오늘 할 일", tier: .focus, text: (["오늘 할 일:"] + lines).joined(separator: "\n")))
+        }
+        for item in added where !items.contains(where: { $0.id == item.id }) { items.append(item) }
+        return items.filter { !removed.contains($0.id) }
+    }
+
     // 끌어다 놓거나 붙여 넣은 과목 밖의 파일이다. 글이나 그림 하나를 싣는다.
     public static func attachment(name: String, text: String?, image: Data?) -> ContextItem {
         ContextItem(

@@ -38,7 +38,7 @@ final class ClaudeModel {
     var answering: UUID?
     var openNote: UUID?
     private var answer: Task<Void, Never>?
-    private let client: ((LoadedCourse) -> ClaudeClient)?
+    private let client: ((LoadedCourse?) -> ClaudeClient)?
     var confirming: PendingProposal?
     // 쓰던 글은 대화마다 따로 둔다. 새 대화의 글은 `nil` 아래에 있다.
     private var drafts: [UUID?: String] = [:]
@@ -59,6 +59,9 @@ final class ClaudeModel {
     // 맥락에 더할 것을 고르는 목록이 열려 있는지다. 입력 칸에 `@`를 치면 연다.
     var adding = false
     private var pasted = 0
+    let voice = VoiceInput()
+    // 음성 입력을 시작할 때 입력 칸에 있던 글이다. 받아쓴 글은 그 뒤에 이어 붙인다.
+    private var spokenAfter: String?
 
     struct PendingProposal: Identifiable {
         var message: UUID
@@ -67,7 +70,7 @@ final class ClaudeModel {
         var id: String { "\(message)/\(index.map(String.init) ?? "all")" }
     }
 
-    init(workspace: Workspace, client: ((LoadedCourse) -> ClaudeClient)? = nil) {
+    init(workspace: Workspace, client: ((LoadedCourse?) -> ClaudeClient)? = nil) {
         self.workspace = workspace
         self.client = client
     }
@@ -88,12 +91,24 @@ final class ClaudeModel {
         return doc
     }
 
-    func built(_ course: LoadedCourse) -> BuiltContext {
-        let items = ContextBuilder.chatItems(
-            course: course.file, rules: workspace.settings.noteRules, panes: panes, openNote: openNoteItem,
-            alsoOpen: alsoOpenItems, added: (selection.map { [$0] } ?? []) + added, removed: removed, now: .now)
+    // 과목이 없으면 과목 밖 대화다. 과목 요약 대신 이번 학기 과목 목록과 오늘 할 일을 싣는다.
+    func built(_ course: LoadedCourse?) -> BuiltContext {
+        let picked = (selection.map { [$0] } ?? []) + added
+        let items =
+            if let course {
+                ContextBuilder.chatItems(
+                    course: course.file, rules: workspace.settings.noteRules, panes: panes, openNote: openNoteItem,
+                    alsoOpen: alsoOpenItems, added: picked, removed: removed, now: .now)
+            } else {
+                ContextBuilder.generalItems(
+                    courses: workspace.currentCourses.map(\.file), settings: workspace.settings, panes: panes, added: picked,
+                    removed: removed, now: .now)
+            }
         return ContextBuilder.build(items, budgetTokens: ContextBuilder.chatBudgetTokens)
     }
+
+    // 과목 대화는 그 과목 폴더에, 과목 밖 대화는 GIST 폴더의 `.folio/chats`에 있다.
+    private func folder(_ course: LoadedCourse?) -> ChatFolder? { course?.store.chatFolder ?? workspace.gist?.chatFolder }
 
     func tokens(_ built: BuiltContext) -> String {
         String(localized: .claudeContextTokens(built.included.map(ContextBuilder.estimate).reduce(0, +).formatted()))
@@ -113,7 +128,8 @@ final class ClaudeModel {
         stopped = false
     }
 
-    func materials(_ course: LoadedCourse) -> [Material] {
+    func materials(_ course: LoadedCourse?) -> [Material] {
+        guard let course else { return [] }
         let readable = course.file.materials.filter {
             !$0.isFolder && [.classified, .unclassified].contains($0.status) && CourseStore.canReadContext($0.path)
         }
@@ -121,7 +137,7 @@ final class ClaudeModel {
             + readable.filter { $0.status != .classified || $0.role == nil }
     }
 
-    func addOptions(_ course: LoadedCourse) -> [SelectOption<UUID>] {
+    func addOptions(_ course: LoadedCourse?) -> [SelectOption<UUID>] {
         notes.compactMap { n in n.meta.id.map { SelectOption(id: $0, label: n.title, section: String(localized: .claudeAddNotes)) } }
             + materials(course).map { m in
                 SelectOption(
@@ -135,11 +151,11 @@ final class ClaudeModel {
     // MARK: Loading
 
     // 패널을 열 때마다 불린다. 고른 대화는 그대로 두므로 처음 열면 새 대화이고, 닫았다 열면 하던 대화다.
-    func load(_ course: LoadedCourse) {
-        notes = Self.notes(course)
+    func load(_ course: LoadedCourse?) {
+        notes = course.map(Self.notes) ?? []
         // 답을 기다리는 질문은 메모리에만 있다. 그동안 디스크에서 다시 읽으면 그 질문이 대화에서 빠진다.
         guard !sending else { return }
-        chats = (try? course.store.chats()) ?? []
+        chats = (try? folder(course)?.chats()) ?? []
         if !chats.contains(where: { $0.model.id == chatID }) { chatID = nil }
     }
 
@@ -147,7 +163,7 @@ final class ClaudeModel {
         chats.prefix(3).map { SelectOption(id: $0.model.id, label: $0.model.title) }
     }
 
-    func loadOpenNote(_ id: UUID?, alsoOpen: [UUID] = [], course: LoadedCourse) {
+    func loadOpenNote(_ id: UUID?, alsoOpen: [UUID] = [], course: LoadedCourse?) {
         openNote = id
         openNoteItem = id.flatMap { noteContext($0, course: course, open: true) }
         alsoOpenItems = alsoOpen.filter { $0 != id }.compactMap { noteContext($0, course: course, open: true) }
@@ -157,19 +173,20 @@ final class ClaudeModel {
         ((try? course.store.notes()) ?? []).filter { $0.meta.id != nil }
     }
 
-    func noteId(titled title: String, course: LoadedCourse) -> UUID? {
-        ((try? course.store.notes()) ?? []).linked(title)?.meta.id
+    func noteId(titled title: String, course: LoadedCourse?) -> UUID? {
+        ((try? course?.store.notes()) ?? []).linked(title)?.meta.id
     }
 
-    func noteContext(_ id: UUID, course: LoadedCourse, open: Bool) -> ContextItem? {
-        guard let note = try? course.store.note(id: id), let text = try? course.store.read(note) else { return nil }
+    func noteContext(_ id: UUID, course: LoadedCourse?, open: Bool) -> ContextItem? {
+        guard let course, let note = try? course.store.note(id: id), let text = try? course.store.read(note) else { return nil }
         let body = Frontmatter.split(text).body
         let images = course.store.contextImages(of: note, body: body).map { ContextItem.Image(name: $0.name, data: $0.data) }
         return ContextBuilder.note(
             id: id, title: note.title, path: course.store.notePath(of: note.url), body: body, images: images, open: open)
     }
 
-    func materialContext(_ material: Material, course: LoadedCourse) -> ContextItem? {
+    func materialContext(_ material: Material, course: LoadedCourse?) -> ContextItem? {
+        guard let course else { return nil }
         do {
             guard let text = try course.store.contextText(ofMaterial: material.path), !text.isEmpty else {
                 workspace.error = String(localized: .claudeMaterialUnreadable)
@@ -184,7 +201,7 @@ final class ClaudeModel {
 
     // MARK: Context
 
-    func addContext(_ id: UUID, course: LoadedCourse) {
+    func addContext(_ id: UUID, course: LoadedCourse?) {
         if let m = materials(course).first(where: { $0.id == id }) {
             add(materialContext(m, course: course))
         } else {
@@ -203,13 +220,13 @@ final class ClaudeModel {
 
     // 끌어다 놓은 파일을 맥락에 더한다. 이 과목의 노트나 자료면 그 항목으로 싣고, 바깥 파일이면 글이나 그림으로 싣는다.
     @discardableResult
-    func attach(_ url: URL, course: LoadedCourse) -> Bool {
+    func attach(_ url: URL, course: LoadedCourse?) -> Bool {
         let path = url.standardizedFileURL.path
         if let note = notes.first(where: { $0.url.standardizedFileURL.path == path }), let id = note.meta.id {
             add(noteContext(id, course: course, open: false))
             return true
         }
-        if let material = materials(course).first(where: { course.store.fileURL($0.path).standardizedFileURL.path == path }) {
+        if let course, let material = materials(course).first(where: { course.store.fileURL($0.path).standardizedFileURL.path == path }) {
             add(materialContext(material, course: course))
             return true
         }
@@ -222,7 +239,35 @@ final class ClaudeModel {
         return true
     }
 
-    func attach(_ urls: [URL], course: LoadedCourse) -> Bool {
+    // 마이크 단추다. 듣는 중이면 끝내고, 아니면 시작한다. 강의를 녹음하는 중에는 시작하지 않는다. 녹음이 마이크를 쓰고 있고,
+    // 질문하는 목소리가 강의 받아쓰기에 섞이면 안 된다.
+    func toggleVoice(course: LoadedCourse?) async {
+        if voice.state != .idle {
+            await voice.stop()
+            heard()
+            spokenAfter = nil
+            return
+        }
+        guard !workspace.recorder.isActive else {
+            status = String(localized: .claudeVoiceRecording)
+            return
+        }
+        spokenAfter = draft
+        await voice.start(locale: workspace.captionLocale(of: course))
+        if let failure = voice.failure {
+            status = failure
+            spokenAfter = nil
+        }
+    }
+
+    // 받아쓴 글을 입력 칸에 채운다. 전송은 사용자가 한다.
+    func heard() {
+        guard let before = spokenAfter else { return }
+        let spoken = voice.text
+        draft = spoken.isEmpty ? before : before + (before.isEmpty || before.last?.isWhitespace == true ? "" : " ") + spoken
+    }
+
+    func attach(_ urls: [URL], course: LoadedCourse?) -> Bool {
         var added = false
         for url in urls where attach(url, course: course) { added = true }
         return added
@@ -253,7 +298,7 @@ final class ClaudeModel {
 
     // MARK: Sending
 
-    func send(_ question: String, course: LoadedCourse) {
+    func send(_ question: String, course: LoadedCourse?) {
         guard hasKey, !sending else { return }
         // "다시 보내기"는 입력 칸의 글이 아니라 실패한 질문을 보낸다. 그사이 새로 쓴 글은 지우지 않는다.
         if draft.trimmingCharacters(in: .whitespacesAndNewlines) == question { draft = "" }
@@ -280,7 +325,7 @@ final class ClaudeModel {
         return (question, answer)
     }
 
-    func retry(course: LoadedCourse) {
+    func retry(course: LoadedCourse?) {
         guard hasKey, !sending, let chat, let last = Self.lastExchange(chat), let open = chats.first(where: { $0.model.id == chatID })
         else { return }
         var base = open
@@ -304,7 +349,7 @@ final class ClaudeModel {
     // `original`은 고치거나 다시 받기 전의 대화다. 요청이 실패하면 그 대화로 되돌린다.
     private func ask(
         _ question: String, in base: StoredDocument<Chat>?, instead original: StoredDocument<Chat>? = nil, edited: UUID? = nil,
-        course: LoadedCourse
+        course: LoadedCourse?
     ) {
         // 노트는 열 때 읽었고 그 뒤에 고쳤을 가능성이 크므로 디스크에서 다시 읽는다.
         loadOpenNote(openNote, course: course)
@@ -350,7 +395,7 @@ final class ClaudeModel {
                 doc.model.touch(by: workspace.device, at: .now)
                 let saved = doc
                 // folio:not-an-action chat history is not an action
-                workspace.perform { try course.store.save(saved) }
+                workspace.perform { try self.folder(course)?.save(saved) }
             } catch {
                 // API 프로바이더는 취소된 요청을 `CancellationError`가 아니라 URL 오류로 알린다.
                 stopped = Task.isCancelled
@@ -390,7 +435,7 @@ final class ClaudeModel {
 
     func startRenaming() { renaming = chat?.title }
 
-    func rename(course: LoadedCourse) {
+    func rename(course: LoadedCourse?) {
         let title = renaming?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         renaming = nil
         guard !sending, !title.isEmpty, var doc = chats.first(where: { $0.model.id == chatID }), doc.model.title != title else { return }
@@ -398,10 +443,10 @@ final class ClaudeModel {
         save(doc, course: course)
     }
 
-    func removeChat(course: LoadedCourse) {
+    func removeChat(course: LoadedCourse?) {
         guard !sending, let doc = chats.first(where: { $0.model.id == chatID }) else { return }
         // folio:not-an-action chat history is not an action
-        workspace.perform { try course.store.remove(doc) }
+        workspace.perform { try self.folder(course)?.remove(doc) }
         chats.removeAll { $0.model.id == doc.model.id }
         drafts[doc.model.id] = nil
         select(nil)
@@ -412,7 +457,7 @@ final class ClaudeModel {
         chats.insert(doc, at: 0)
     }
 
-    func handle(_ url: URL, course: LoadedCourse) {
+    func handle(_ url: URL, course: LoadedCourse?) {
         let parts = url.pathComponents
         guard parts.count >= 3, let id = UUID(uuidString: parts[2]),
             let message = chat?.messages.first(where: { $0.id == id })
@@ -536,7 +581,7 @@ final class ClaudeModel {
         }
     }
 
-    func confirm(_ pending: PendingProposal, course: LoadedCourse) {
+    func confirm(_ pending: PendingProposal, course: LoadedCourse?) {
         if let index = pending.index {
             apply(message: pending.message, index: index, course: course, confirmed: true)
         } else {
@@ -544,7 +589,7 @@ final class ClaudeModel {
         }
     }
 
-    func apply(message: UUID, index: Int, course: LoadedCourse, confirmed: Bool) {
+    func apply(message: UUID, index: Int, course: LoadedCourse?, confirmed: Bool) {
         guard var doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message }),
             let proposals = doc.model.messages[m].proposals, proposals.indices.contains(index),
@@ -565,7 +610,7 @@ final class ClaudeModel {
         save(doc, course: course)
     }
 
-    func applyAll(message: UUID, course: LoadedCourse, confirmed: Bool) {
+    func applyAll(message: UUID, course: LoadedCourse?, confirmed: Bool) {
         guard var doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message })
         else { return }
@@ -622,12 +667,12 @@ final class ClaudeModel {
         }
     }
 
-    private func save(_ doc: StoredDocument<Chat>, course: LoadedCourse) {
+    private func save(_ doc: StoredDocument<Chat>, course: LoadedCourse?) {
         var doc = doc
         doc.model.touch(by: workspace.device, at: .now)
         let saved = doc
         // folio:not-an-action chat history is not an action
-        workspace.perform { try course.store.save(saved) }
+        workspace.perform { try self.folder(course)?.save(saved) }
         replace(doc)
     }
 

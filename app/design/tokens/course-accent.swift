@@ -34,6 +34,10 @@ struct CourseAccent: Hashable {
         ),
     ]
 
+    // 과목의 것이 아닌 자리에 쓰는 무채색이다. `gray`와 달리 tint까지 무채색으로 정한다(`courseAccent`는 `gray`의 tint를
+    // 시스템 색에 맡긴다).
+    static let graphite = presets.first { $0.name == "graphite" }?.accent ?? gray
+
     static func resolve(token stored: String, position: Int) -> CourseAccent {
         let token = CourseColor.token(stored, position: position)
         return presets.first { $0.name == token }?.accent ?? presets[0].accent
