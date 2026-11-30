@@ -341,6 +341,10 @@ enum Theme {
         static let pop = Animation.spring(duration: 0.32, bounce: 0.35)
         static let pulse = Animation.easeInOut(duration: 0.5)
         static let fade = Animation.easeOut(duration: 0.8)
+        // 카드가 반 바퀴 뒤집힌다. 돌던 판이 끝에서 되튀면 글이 흔들려 보이므로 튕기지 않는 곡선이다.
+        static let flip = Animation.smooth(duration: 0.4)
+        // 틀린 답의 단추가 좌우로 흔들린다. 흔들림의 모양은 `AnswerFeedback`이 정하므로 시간만 고르게 흐르게 한다.
+        static let shake = Animation.linear(duration: 0.32)
     }
 
     enum Typeface {
@@ -359,7 +363,7 @@ enum Theme {
         static let bodyStrong = Font.system(size: 13, weight: .semibold)
         static let sidebar = Font.system(size: (bodySize * Size.chromeScale).rounded())
         static let caption = Font.system(size: 12)
-        // 문제, 보기, 풀이, 카드 면의 글이다. Computer Modern은 같은 점 크기에서 SF보다 작아 보여 한 단계 키운다.
+        // 문제, 보기, 풀이의 글이다. Computer Modern은 같은 점 크기에서 SF보다 작아 보여 한 단계 키운다.
         static let study = StudyFont.font(size: studySize)
         static let studySize = CGFloat(15)
         static let mono = Font.system(size: 12, design: .monospaced)

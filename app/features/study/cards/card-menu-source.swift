@@ -1,3 +1,4 @@
+import FolioAI
 import FolioActions
 import FolioDomain
 import SwiftUI
@@ -8,6 +9,8 @@ struct CardMenuSource: ItemMenuSource {
     let courseId: UUID
     let card: StudyCard
     let sheets: ItemSheetsAction
+    // Claude 패널을 여는 길이다. 패널이 없는 자리(시트)의 메뉴에서는 이의 제기가 꺼진다.
+    var ask: (@MainActor (ContextAsk) -> Void)?
 
     var commands: [CardMenuCommand] { CardMenuCommand.all }
 
@@ -18,6 +21,10 @@ struct CardMenuSource: ItemMenuSource {
                 command, .unitsFlip, "rectangle.on.rectangle", .action { sheets.present(.flipCards(course: courseId, unit: card.unitId)) })
         case .edit:
             .edit(command) { sheets.present(.card(course: courseId, draft: CardDraft(card))) }
+        case .dispute:
+            MenuRow(
+                command, .cardsDispute, "exclamationmark.bubble", disabled: ask == nil,
+                .action { if let request = CardDispute(workspace: workspace, courseId: courseId, card: card).ask { ask?(request) } })
         case .share:
             .share(command, AppLink(.card, card.id), course: courseId)
         case .remove:

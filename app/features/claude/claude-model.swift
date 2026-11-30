@@ -227,6 +227,17 @@ final class ClaudeModel {
 
     func remove(_ item: ContextItem) { removed.insert(item.id) }
 
+    // 화면이 맥락과 함께 넘긴 요청이다(`\.askClaude`). 글이 있으면 새 대화로 바로 보낸다. 하던 대화에 이어 보내면 그 대화의 주제와
+    // 섞인다. 키가 없거나 다른 답을 받는 중이면 보낼 수 없으므로 새 대화의 입력 칸에 둔다.
+    func take(_ ask: ContextAsk, course: LoadedCourse?) {
+        ask.items.forEach { add($0) }
+        guard let question = ask.question else { return }
+        // 패널이 이 요청으로 처음 열리면 대화 목록을 아직 읽지 않았고, 보내는 동안에는 읽지 않는다.
+        load(course)
+        select(nil)
+        if hasKey, !sending { send(question, course: course) } else { draft = question }
+    }
+
     // 끌어다 놓은 파일을 맥락에 더한다. 이 과목의 노트나 자료면 그 항목으로 싣고, 바깥 파일이면 글이나 그림으로 싣는다.
     @discardableResult
     func attach(_ url: URL, course: LoadedCourse?) -> Bool {

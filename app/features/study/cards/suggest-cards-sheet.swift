@@ -85,12 +85,10 @@ struct SuggestCardsSheet: View {
                             LineIcon(symbol: on ? "checkmark.circle" : "circle", filled: on)
                                 .foregroundStyle(on ? accent.color : Theme.Palette.textTertiary).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                                StudyText(text: card.front).lineLimit(4)
-                                StudyText(text: card.backLine).lineLimit(3)
-                                    .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                                StudyText(text: card.front, look: .prose).lineLimit(4)
+                                CardBackLine(card: card, lineLimit: 3)
                             }
                             Spacer(minLength: 0)
-                            if card.kind == .trueFalse { Badge(card.kind.label) }
                         }
                         .contentShape(.rect)
                     }

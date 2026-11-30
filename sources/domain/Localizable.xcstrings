@@ -3780,7 +3780,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모름"
+            "value": "카드 틀림"
           }
         }
       }
@@ -3791,7 +3791,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앎"
+            "value": "카드 맞음"
           }
         }
       }

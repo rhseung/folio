@@ -26,8 +26,9 @@ final class CardsModel {
 
     var subtitle: String {
         let cards = study?.allCards ?? []
-        return [String(localized: .cardsCount(cards.count)), String(localized: .cardsUnknownCount(cards.filter(\.status.needsWork).count))]
-            .joined(separator: " · ")
+        let wrong = cards.filter(\.status.needsWork).count
+        return ([String(localized: .cardsCount(cards.count))] + (wrong > 0 ? [String(localized: .cardsUnknownCount(wrong))] : []))
+            .joined(separator: ", ")
     }
 
     var isEmpty: Bool { study?.allCards.isEmpty ?? true }
@@ -42,12 +43,13 @@ final class CardsModel {
             let cards = onlyUnknown ? all.filter(\.status.needsWork) : all
             if onlyUnknown, cards.isEmpty { return nil }
             let unknown = all.filter(\.status.needsWork).count
-            let note = unknown > 0 ? "\(all.count) · " + String(localized: .cardsUnknownCount(unknown)) : "\(all.count)"
+            let note = ([String(localized: .cardsCount(all.count))] + (unknown > 0 ? [String(localized: .cardsUnknownCount(unknown))] : []))
+                .joined(separator: ", ")
             return Group(unit: row.unit, depth: row.depth, cards: cards, note: note)
         }
     }
 
-    func chip(_ r: CourseStudy.CardRecord) -> (text: String, tone: Tone)? { r.status.cardChip }
+    func mark(_ r: CourseStudy.CardRecord) -> (text: String, tone: Tone)? { r.status.cardMark }
 
     var changeKey: [Int] { [workspace.notesRevision, workspace.studyRevision] }
 

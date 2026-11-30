@@ -45,16 +45,18 @@ struct CardsView: View {
                                 } label: {
                                     CardRow(last: i == group.cards.count - 1) {
                                         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                                            StudyText(text: r.card.front).lineLimit(2)
-                                            StudyText(text: r.card.backLine).lineLimit(1)
-                                                .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                                            StudyText(text: r.card.front, look: .prose).lineLimit(2)
+                                            CardBackLine(card: r.card)
                                         }
                                         Spacer(minLength: Theme.Space.m)
-                                        if r.card.kind == .trueFalse { Badge(r.card.kind.label) }
                                         if model.changed.contains(r.card.id) {
                                             Badge(String(localized: .cardsSourceChanged), tone: .warning)
                                         }
-                                        if let chip = model.chip(r) { Badge(chip.text, tone: chip.tone) }
+                                        // 다시 볼 카드만 색 글자로 알린다. 행마다 칩을 달면 목록이 칩으로 덮인다.
+                                        if let mark = model.mark(r) {
+                                            Text(mark.text).font(Theme.Typeface.caption.weight(.semibold))
+                                                .foregroundStyle(mark.tone.foreground).lineLimit(1)
+                                        }
                                     }
                                     .contentShape(.rect)
                                 }

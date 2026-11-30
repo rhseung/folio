@@ -13,7 +13,7 @@ struct PaneRow: View {
     @State private var drag = PaneDrag()
     @GestureState private var dragging = false
     @State private var claude = false
-    @State private var claudeAsk: ContextItem?
+    @State private var claudeAsk: ContextAsk?
     @State private var claudeSelection: PaneSelection?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.screenRequests) private var requests
@@ -21,10 +21,10 @@ struct PaneRow: View {
     static let gap = Theme.Size.panelInset
     static let space = "panes"
 
-    var askClaude: (@MainActor (ContextItem) -> Void)? {
+    var askClaude: (@MainActor (ContextAsk) -> Void)? {
         guard panes.navigators.contains(where: { $0.current.course != nil }) else { return nil }
-        return { item in
-            claudeAsk = item
+        return { ask in
+            claudeAsk = ask
             claude = true
         }
     }

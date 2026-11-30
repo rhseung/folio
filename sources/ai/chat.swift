@@ -75,6 +75,36 @@ extension ContextBuilder {
             text: "경로: \(path)\nID: \(id.uuidString)\n쪽: \(page)\n\n\(text)", images: image.map { [$0] } ?? [])
     }
 
+    // 노트의 한 절이다. 카드를 이은 절처럼 근거가 노트의 한 부분일 때, 노트 전체 대신 그 절만 싣는다.
+    public static func noteSection(id: UUID, title: String, path: String, section: String, body: String) -> ContextItem {
+        ContextItem(
+            id: "note:\(id)#\(section)", title: "노트: \(title) › \(section)", tier: .focus,
+            text: "경로: \(path)\nID: \(id.uuidString)\n절: \(section)\n\n\(body)")
+    }
+
+    // 사용자가 맞는지 물은 카드다. 고친 카드를 같은 ID로 제안할 수 있도록 `card add`가 받는 JSON을 그대로 싣는다. 손으로 옮겨 적은
+    // 카드에서는 이은 노트, 절, 출처 같은 칸이 빠진다.
+    public static func card(_ card: StudyCard, unit: String?, note: String?, source: String?) -> ContextItem {
+        var lines = ["ID: \(card.id.uuidString)", "형식: \(card.kind == .trueFalse ? "참거짓" : "앞뒤")"]
+        if let unit { lines.append("단원: \(unit)") }
+        switch card.kind {
+        case .flip: lines += ["앞: \(card.front)", "뒤: \(card.back)"]
+        case .trueFalse: lines += ["문장: \(card.front)", "답: \(card.answer == true ? "참" : "거짓")", "이유: \(card.back)"]
+        }
+        if let note { lines.append("이은 노트: \(note)" + (card.noteSection.map { ", 절: \($0)" } ?? "")) }
+        if let source { lines.append("출처: \(source)" + (card.page.map { " \($0)쪽" } ?? "")) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(card), let json = String(bytes: data, encoding: .utf8) {
+            lines += ["", "card add에 넣는 JSON이다. 같은 id로 넣으면 이 카드를 바꾼다.", json]
+        }
+        let front = card.front.count > cardTitle ? card.front.prefix(cardTitle) + "…" : card.front
+        return ContextItem(id: "card:\(card.id)", title: "카드: \(front)", tier: .focus, text: lines.joined(separator: "\n"))
+    }
+
+    static let cardTitle = 24
+
     public struct Pane: Sendable, Equatable {
         public var address: String
         public var shows: String?

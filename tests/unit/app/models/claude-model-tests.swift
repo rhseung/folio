@@ -99,6 +99,37 @@ struct ClaudeModelTests {
         #expect(try course.store.chats().first?.model.messages.count == 2)
     }
 
+    // 화면이 맥락과 함께 넘긴 요청(카드의 이의 제기)이다. 글이 있으면 하던 대화가 아니라 새 대화로 바로 보낸다.
+    @Test func aRequestFromAScreenIsSentInANewChatOrWaitsInTheDraft() async throws {
+        let workspace = try fixtureWorkspace()
+        let provider = NumberedProvider()
+        let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: provider) })
+        let course = try #require(workspace.course(graphTheory))
+        let page = ContextBuilder.material(path: "Lectures/a.pdf", text: "a"),
+            card = ContextBuilder.material(path: "Lectures/b.pdf", text: "b")
+
+        // 글이 없는 요청은 맥락만 싣고 질문은 사용자가 쓴다.
+        model.take(ContextAsk(items: [page]), course: course)
+        #expect(model.added == [page] && !model.sending && model.chats.isEmpty)
+
+        model.send("하던 대화", course: course)
+        try await until { !model.sending }
+        let before = try #require(model.chatID)
+        model.take(ContextAsk(items: [card], question: "이 카드가 맞는지 확인해 주세요."), course: course)
+        #expect(model.sending && model.chatID != before)
+        try await until { !model.sending }
+        #expect(model.chat?.messages.map(\.text) == ["이 카드가 맞는지 확인해 주세요.", "답 2"])
+        #expect(model.chat?.messages.first?.context.contains(card.title) == true)
+        #expect(try course.store.chats().count == 2 && model.chats.count == 2)
+
+        // 키가 없으면 보내지 못하므로 새 대화의 입력 칸에 둔다.
+        let keyless = ClaudeModel(workspace: workspace)
+        keyless.load(course)
+        keyless.select(before)
+        keyless.take(ContextAsk(items: [card], question: "이 카드가 맞는지 확인해 주세요."), course: course)
+        #expect(!keyless.sending && keyless.chatID == nil && keyless.draft == "이 카드가 맞는지 확인해 주세요." && keyless.added == [card])
+    }
+
     @Test func toolCallsSayWhetherTheyReadOrPropose() {
         #expect(ClaudeModel.toolLabel("mcp__folio__note_show") == "읽는 중: note show")
         #expect(ClaudeModel.toolLabel("mcp__folio__note_add") == "제안 만드는 중: note add")

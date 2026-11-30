@@ -37,6 +37,13 @@ extension CourseStore {
         return String(decoding: try CoordinatedFile.read(url), as: UTF8.self)
     }
 
+    // PDF 자료의 한 쪽을 맥락으로 읽는다. `page`는 1부터 센다. 슬라이드는 글만으로는 그림과 수식이 빠지므로 쪽 그림도 함께 준다.
+    public func contextPage(ofMaterial path: String, page: Int) -> (text: String, image: Data?)? {
+        guard MaterialFormat(path: path) == .pdf, let pdf = PDFPages.open(url.appending(path: path)), let found = pdf.page(at: page - 1)
+        else { return nil }
+        return (PDFPages.text(of: found, number: page).text, PDFPages.jpeg(found))
+    }
+
     // 과목 밖의 파일(끌어다 놓은 것)을 맥락으로 읽는다. 글과 PDF는 글로, 그림은 줄인 JPEG로 돌려준다.
     public static func attachment(at url: URL) throws -> (text: String?, image: Data?) {
         let data = try CoordinatedFile.read(url)
