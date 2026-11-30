@@ -97,7 +97,7 @@ struct ChatComposer: View {
                 Button {
                     model.compact = false
                 } label: {
-                    Image(systemName: "chevron.up").font(Theme.Glyph.line).accessibilityLabel(Text(.claudeExpand))
+                    Image(systemName: "chevron.up").font(Theme.Typeface.body).accessibilityLabel(Text(.claudeExpand))
                 }
                 .buttonStyle(.ghost)
                 .help(Text(.claudeExpand))
@@ -121,7 +121,7 @@ struct ChatComposer: View {
             Button {
                 Task { await model.toggleVoice(course: course) }
             } label: {
-                Image(systemName: model.voice.state == .listening ? "mic.fill" : "mic").font(Theme.Glyph.line)
+                Image(systemName: model.voice.state == .listening ? "mic.fill" : "mic").font(Theme.Typeface.body)
                     .symbolEffect(.pulse, isActive: model.voice.state != .idle)
             }
             .buttonStyle(.ghost)
