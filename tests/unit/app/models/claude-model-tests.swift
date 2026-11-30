@@ -377,6 +377,33 @@ struct ClaudeModelTests {
         #expect(!page.contains("folio://action/applyall/"))
     }
 
+    @Test func aProposalRejectedAndThenSupersededCanStillBeRestored() throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace)
+        let course = try #require(workspace.course(graphTheory))
+        model.load(course)
+        let path = course.store.notePath(of: try #require(model.notes.first).url)
+        func write(_ text: String) throws -> ActionProposal {
+            ActionProposal(command: NoteWrite.command, input: try JSONValue(NoteWrite(course: graphTheory, note: path, text: text)))
+        }
+        let older = ChatMessage(role: .assistant, text: "1", at: .now, proposals: [try write("첫 안")])
+        model.replace(StoredDocument(new: Chat(device: workspace.device, at: .now, messages: [older])))
+        model.select(model.chats.first?.model.id)
+        model.dismiss(message: older.id, only: 0, to: true, course: course)
+
+        var doc = try #require(model.chats.first)
+        doc.model.messages.append(ChatMessage(role: .assistant, text: "2", at: .now, proposals: [try write("둘째 안")]))
+        model.replace(doc)
+        #expect(model.superseded(try #require(model.chat)) == [ProposalRef(message: older.id, index: 0)])
+        #expect(try #require(model.chat).messages[0].proposals?[0].dismissed == true)
+
+        model.dismiss(message: older.id, only: 0, to: false, course: course)
+        #expect(try #require(model.chat).messages[0].proposals?[0].dismissed != true)
+        let page = ClaudeModel.html(
+            try #require(model.chat), superseded: model.superseded(try #require(model.chat)), describe: model.describe)
+        #expect(page.contains("대체됨") && !page.contains("folio://action/restore/"))
+    }
+
     @Test func aProposalOnAnEarlierOneWaitsForIt() throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)

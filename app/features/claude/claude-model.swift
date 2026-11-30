@@ -678,7 +678,9 @@ final class ClaudeModel {
         else { return }
         let replaced = superseded(doc.model)
         for i in proposals.indices where index == nil || i == index {
-            guard proposals[i].applied != true, !replaced.contains(ProposalRef(message: message, index: i)) else { continue }
+            // 대체된 제안은 거절할 것이 없어 건너뛴다. 되돌릴 때는 보지 않는다. 거절한 뒤에 대체된 제안은 "되돌리기"를 보이므로,
+            // 여기서 건너뛰면 단추를 눌러도 아무 일이 없다.
+            guard proposals[i].applied != true, !dismissed || !replaced.contains(ProposalRef(message: message, index: i)) else { continue }
             doc.model.messages[m].proposals?[i].dismissed = dismissed ? true : nil
         }
         guard doc.model.messages[m].proposals != proposals else { return }
