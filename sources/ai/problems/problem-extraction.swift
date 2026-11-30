@@ -47,9 +47,12 @@ extension ClaudeClient {
                 region and figures, and "parent" set to the enclosing stem's number when stems nest (W -> W1 -> W1a). List \
                 only the actual questions in "problems", in sheet order, and do not repeat a stem or its figures in its \
                 children. Pick "format": true_false, choice (copy the options), short (a single value, expression or word) \
-                or written (a derivation, proof or explanation). Pick "size" by how much writing a full answer takes, not by \
-                format: half when the answer fits in half an A4 page, including short proofs, and full for long proofs, \
-                case analyses or big computations. Set "kind" to proof when the problem asks to prove, show, derive or justify \
+                or written (a derivation, proof or explanation). Pick "size" by how much room the answer needs on paper, \
+                because the booklet prints each box only as tall as that and packs as many on a page as fit: fit when \
+                nothing is written (a true_false problem, or a choice problem answered by recall or reading), quarter for \
+                a single value with a line or two of work (including a choice problem that needs a short calculation), \
+                third for a short derivation or a few lines of explanation, half when the answer fits in half an A4 page, \
+                including short proofs, and full for long proofs, case analyses or big computations. Set "kind" to proof when the problem asks to prove, show, derive or justify \
                 a statement, and to solve when it asks to compute, find, construct or decide something; a true_false, choice \
                 or short problem is always solve. When a solution document is given, set "answer" for \
                 true_false (참 or 거짓), choice (the exact option text) and short problems, write the worked solution into \

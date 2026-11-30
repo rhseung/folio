@@ -79,7 +79,7 @@ public struct ProblemDrafts: StructuredResult, Equatable {
         // 문제지를 뽑을 때만 채운다. Claude가 쓴 문제지에는 그림이 없다.
         public var region: RegionRef?
         public var figures: [RegionRef]?
-        // 문제집 PDF의 칸 크기(half, full)다. 문제지를 뽑을 때만 채운다.
+        // 문제집 PDF의 칸 크기(`ProblemSize`)다. 문제지를 뽑을 때만 채운다.
         public var size: String?
         // 증명 문제집과 문제풀이 문제집 가운데 어디에 들어갈지(proof, solve)다. 문제지를 뽑을 때만 채운다.
         public var kind: String?

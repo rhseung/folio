@@ -1,15 +1,24 @@
 import Foundation
 
 // 문제집과 풀이집의 머리말과 매크로다. 사용자의 `exam-problem-collection` 형식(§7.1, §7.2)을 그대로 따르고, 거기에 없는 것만 더했다.
-// 더한 것은 일곱이다.
+// 더한 것은 여덟이다.
 // - kotex: 사용자가 지은 묶음 이름(과제, 족보)은 한글일 수 있고, 영어로 옮겨 쓰기 전에 뽑은 문제도 한국어다. Tectonic은 XeTeX라서
 //   kotex가 xetexko를 쓴다.
-// - `\stem`: 지문을 소문제 앞에 한 번 둔다. 지문이 쓴 높이(`\stemroom`)를 다음 문제 칸에서 빼고, 반 쪽 문제 아래에서는 새 쪽을
-//   연다. 그러지 않으면 지문 뒤의 half 두 개가 한 쪽에 들어가지 않아 다음 쪽으로 밀리고 쪽 나눔이 모두 어긋난다. 지문이 길어
-//   남는 칸이 `\minprobheight`(반 쪽 칸의 절반)보다 작으면 그 문제는 남은 쪽을 다 쓰고, 남은 쪽도 그보다 작으면 다음 쪽에서
-//   시작한다. 지문 높이를 그대로 빼면 칸 높이가 음수가 되어 다음 문제가 같은 자리에 겹쳐 찍힌다.
-// - `\prob`의 칸은 높이가 정해진 minipage라서, 문제 글이 칸보다 길면 넘친 글 위에 다음 문제가 찍힌다. 글을 먼저 조판해
-//   높이(`\probneed`)를 재고, 반 쪽 칸보다 길면 한 쪽을 주고, 그보다도 길면 칸을 글의 높이로 늘린다.
+// - `\prob`의 칸은 높이가 정해진 minipage다. 크기는 문제마다 다르다. 쪽 높이의 비율(0.23 같은 수, 또는 quarter, third,
+//   half)이거나 문제 글의 높이(fit)이거나 쪽의 남은 자리(full)다. 쪽에 쓴 높이(`\pageused`)를 직접 더해 가다가 다음 칸이
+//   들어가지 않으면 새 쪽을 연다. TeX은 칸이 쪽에 들어가는지만 판단하고, 남은 자리(`\pagetotal`)는 앞의 칸이 쪽에 넘어간
+//   뒤에야 맞아서 full과 지문 아래의 칸이 쓸 수 없다. 글을 먼저 조판해 높이(`\probneed`)를 재고, 칸이 그보다 작으면 글의
+//   높이로 늘린다. 늘리지 않으면 넘친 글 위에 다음 문제가 찍힌다. 비율로 정한 칸에서 글을 빼고 남는 자리가
+//   `\probreserve`(두세 줄)보다 작으면 자리를 더 준다. 수로 정한 칸은 그만큼 늘리고, 이름으로 정한 칸은 한 단계 큰 칸으로
+//   바꾼다. 쓸 자리가 없는 칸은 fit과 다를 것이 없다.
+// - 묶음의 제목(`\problemset`)과 지문(`\stem`)은 바로 찍지 않고 그 첫 문제가 올 때까지 들고 있다(`\titlebox`, `\stembox`).
+//   제목이나 지문만 쪽 끝에 남고 문제가 다음 쪽으로 넘어가는 것을 막으려면 셋의 높이를 더해 한 번에 판단해야 한다. 그래서
+//   묶음은 새 쪽에서 시작하지 않고, 앞 묶음의 쪽에 제목과 첫 문제가 들어가면 이어서 찍는다. 지문 바로 아래의 반 쪽 문제는
+//   칸에서 지문의 높이(`\stemroom`)를 뺀다. 빼지 않으면 지문 뒤의 half 두 개가 한 쪽에 들어가지 않는다. 빼고 남는 칸이
+//   `\minprobheight`나 글의 높이보다 작으면 그 문제는 쪽의 남은 자리를 다 쓴다. 지문 높이를 그대로 빼면 칸 높이가 음수가 되어
+//   다음 문제가 같은 자리에 겹쳐 찍힌다. 지문이 쪽을 거의 다 차지해 문제 글이 들어갈 자리도 없으면 지문만 찍고 문제는 다음
+//   쪽에 둔다. 제목이 있는 쪽에서는 비율로 정한 칸을 제목만큼 같은 비율로 줄여서, 제목이 없는 쪽과 같은 수의 칸이 든다.
+// - `\tfboxes`: 참·거짓 문제의 답 칸이다. 네모 둘 가운데 하나를 칠하면 되어서 쓸 자리를 두지 않는다.
 // - `\sheetfigure`: 그림을 다시 그리지 않고 문제지 PDF의 칸을 잘라 넣는다. 칸은 쪽 크기의 비율이라 TeX이 쪽을 한 번 읽어 크기를
 //   잰 뒤 trim으로 바꾼다. PDF를 그대로 넣으므로 그림은 벡터로 남는다.
 // - `\artfigure`: Claude가 노트 그림 스타일로 다시 그린 그림(`ProblemArt`)을 PDF로 넣는다. 그림의 글자는 14px이라 1px을 1pt로
@@ -32,6 +41,8 @@ enum ProblemCollectionTeX {
         default: answer
         }
     }
+
+    static let trueFalseBoxes = #"\tfboxes"#  // strings: data, LaTeX 명령
 
     static func solutionPage(_ page: Int) -> String {
         #"{\color{taggray}See page \#(page) of the solution document.}"#  // strings: data, 풀이집 PDF의 글
@@ -94,8 +105,9 @@ enum ProblemCollectionTeX {
     }
 
     private static let problemsHow = """
-        % 묶음 더하기: \\problemset{HW 4}{HW 4}{} 다음에 \\prob[half|full]{HW 4}{번호}{배점 같은 표시}{문제 글}.
-        % 지문: \\stem{HW 4}{지문 이름}{글}은 다음 문제 칸에서 그 높이를 뺀다.
+        % 묶음 더하기: \\problemset{HW 4}{HW 4}{} 다음에 \\prob[fit|quarter|third|half|full]{HW 4}{번호}{배점 같은 표시}{문제 글}.
+        % 크기 자리에 0.23 같은 수를 쓰면 칸이 쪽 높이의 그 비율이 된다.
+        % 지문: \\stem{HW 4}{지문 이름}{글}은 그 첫 문제와 같은 쪽에 둔다. 묶음은 앞 묶음의 쪽에 자리가 있으면 이어서 찍는다.
         """  // strings: data, LaTeX 머리 주석
 
     private static let solutionsHow = """
@@ -140,57 +152,106 @@ enum ProblemCollectionTeX {
 
     private static let problemsMacros = #"""
         \setlist{nosep,leftmargin=*}
-        \newif\iffirstonpage \newif\iftitleonpage \newlength{\probheight} \newlength{\stemroom}
+        \newif\iftitleonpage \newif\ifprobnamed \newif\ifprobstarted
+        \newlength{\probheight} \newlength{\stemroom} \newlength{\titleroom} \newlength{\pageused} \newlength{\pagelimit}
+        \newlength{\probgap}\setlength{\probgap}{2mm}
+        \newlength{\titlegap}\setlength{\titlegap}{6mm}
         \newlength{\minprobheight}\setlength{\minprobheight}{0.23\textheight}
-        \newsavebox{\probbox} \newlength{\probneed}
+        \newsavebox{\probbox} \newsavebox{\stembox} \newsavebox{\titlebox}
+        \newlength{\probneed} \newlength{\probfloor} \newlength{\probahead}
+        \newlength{\probreserve}\setlength{\probreserve}{0.06\textheight}
+        \newcommand{\newprobpage}{\clearpage\global\pageused=0pt\global\titleonpagefalse}
+        \newcommand{\setprobwant}[1]{%
+          \setlength{\probheight}{\dimexpr#1\textheight\iftitleonpage-#1\dimexpr4.1\baselineskip\relax\fi\relax}}
         \NewDocumentCommand{\problemset}{m m m}{%
-          \clearpage\markboth{#1}{#1}\addcontentsline{toc}{section}{#2}%
-          {\Large\bfseries #2\par}%
-          \if\relax\detokenize{#3}\relax\else\vspace{1mm}{\small\color{taggray}#3\par}\fi
-          \vspace{2mm}{\color{rulegray}\hrule height 0.8pt}\vspace{4mm}%
-          \global\firstonpagetrue\global\titleonpagetrue\global\stemroom=0pt}
+          \ifprobstarted\else\clearpage\global\probstartedtrue\global\pageused=0pt\fi
+          \gdef\titlemark{\markboth{#1}{#1}\addcontentsline{toc}{section}{#2}}%
+          \global\setbox\titlebox\vbox{\hsize\textwidth
+            {\Large\bfseries #2\par}%
+            \if\relax\detokenize{#3}\relax\else\vspace{1mm}{\small\color{taggray}#3\par}\fi
+            \vspace{2mm}{\color{rulegray}\hrule height 0.8pt}\vspace{4mm}}%
+          \global\titleroom=\dimexpr\ht\titlebox+\dp\titlebox\relax}
         \NewDocumentCommand{\stem}{m m +m}{%
-          \iffirstonpage\else\clearpage\global\firstonpagetrue\global\titleonpagefalse\fi
-          \setbox0\vbox{\hsize\textwidth
+          \global\setbox\stembox\vbox{\hsize\textwidth
+            \ifvoid\stembox\else\unvbox\stembox\fi
             {\color{rulegray}\hrule height 0.4pt}\vspace{1.2mm}%
             {\bfseries #1 \,--\, #2}\par\vspace{2mm}{\problemleading #3\par}\vspace{3mm}}%
-          \global\stemroom=\dimexpr\ht0+\dp0\relax
-          \par\noindent\box0\par}
+          \global\stemroom=\dimexpr\ht\stembox+\dp\stembox\relax}
         \NewDocumentCommand{\probbody}{m m +m}{%
           {\color{rulegray}\hrule height 0.4pt}\vspace{1.2mm}
           {\bfseries #1}%
           \if\relax\detokenize{#2}\relax\else\quad{\color{taggray}#2}\fi
           \hfill{\small\color{taggray}Attempt\;$\square$\,$\square$\,$\square$}\par\vspace{2mm}
           {\problemleading #3\par}\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}}
+        \newcommand{\tfboxes}{\par\vspace{1mm}{$\square$\;True\qquad$\square$\;False}\par}
+        \newcommand{\probaheadnow}{%
+          \setlength{\pagelimit}{\dimexpr\textheight-2\baselineskip\relax}%
+          \setlength{\probahead}{\dimexpr\titleroom+\stemroom\relax}%
+          \ifdim\titleroom>0pt \global\titleonpagetrue
+            \ifdim\pageused>0pt \addtolength{\probahead}{\titlegap}\fi\fi}
+        \newcommand{\probflushahead}{%
+          \ifdim\titleroom>0pt
+            \par\ifdim\pageused>0pt \vspace{\titlegap}\global\advance\pageused by \titlegap\fi
+            \titlemark\global\let\titlemark\relax\unvbox\titlebox
+            \global\advance\pageused by \titleroom \global\titleroom=0pt
+          \fi
+          \ifdim\stemroom>0pt
+            \par\noindent\box\stembox\par
+            \global\advance\pageused by \stemroom \global\stemroom=0pt
+          \fi}
+        \newcommand{\probwantfor}{%
+          \setlength{\probheight}{\probneed}\probnamedfalse
+          \ifx\tmpsize\tmpfit \probnamedtrue\fi
+          \ifx\tmpsize\tmpfull \probnamedtrue\fi
+          \ifx\tmpsize\tmpquarter \probnamedtrue\setprobwant{0.22}%
+            \ifdim\probheight<\dimexpr\probneed+\probreserve\relax \let\tmpsize\tmpthird\fi\fi
+          \ifx\tmpsize\tmpthird \probnamedtrue\setprobwant{0.30}%
+            \ifdim\probheight<\dimexpr\probneed+\probreserve\relax \let\tmpsize\tmphalf\fi\fi
+          \ifx\tmpsize\tmphalf \probnamedtrue\setprobwant{0.465}%
+            \ifdim\probheight<\dimexpr\probneed+\probreserve\relax \let\tmpsize\tmpfull\fi\fi
+          \ifprobnamed\else \setprobwant{\tmpsize}%
+            \ifdim\probheight<\dimexpr\probneed+\probreserve\relax
+              \setlength{\probheight}{\dimexpr\probneed+\probreserve\relax}\fi\fi
+          \ifdim\probheight<\probneed \setlength{\probheight}{\probneed}\fi}
+        \newcommand{\probcap}{%
+          \ifdim\probheight>\pagelimit \setlength{\probheight}{\pagelimit}%
+            \ifdim\probheight<\probneed \setlength{\probheight}{\probneed}\fi\fi}
+        \newcommand{\probrest}{%
+          \ifdim\dimexpr\pagelimit-\pageused-\probahead\relax<\probfloor
+            \probflushahead\newprobpage\probaheadnow\fi
+          \setlength{\probheight}{\dimexpr\pagelimit-\pageused-\probahead\relax}%
+          \ifdim\probheight<\probneed \setlength{\probheight}{\probneed}\fi}
+        \newcommand{\probplace}{%
+          \setlength{\probfloor}{\minprobheight}\ifdim\probneed>\probfloor \setlength{\probfloor}{\probneed}\fi
+          \probaheadnow\probwantfor
+          \ifdim\stemroom>0pt\ifx\tmpsize\tmphalf
+            \addtolength{\probheight}{-\stemroom}%
+            \ifdim\probheight<\probfloor \let\tmpsize\tmpfull\fi
+          \fi\fi
+          \ifx\tmpsize\tmpfull
+            \ifdim\pageused>0pt \newprobpage\probaheadnow\fi
+            \probrest
+          \else
+            \probcap
+            \ifdim\pageused>0pt
+              \ifdim\dimexpr\pageused+\probahead+\probheight\relax>\pagelimit
+                \newprobpage\probaheadnow\probwantfor\probcap\fi
+            \fi
+            \ifdim\dimexpr\pageused+\probahead+\probheight\relax>\pagelimit
+              \ifdim\dimexpr\pagelimit-\pageused-\probahead\relax<\probneed
+                \probflushahead\newprobpage\probaheadnow\probwantfor\probcap
+              \else \setlength{\probheight}{\dimexpr\pagelimit-\pageused-\probahead\relax}\fi
+            \fi
+          \fi}
         \NewDocumentCommand{\prob}{O{full} m m +m}{%
-          \def\tmpsize{#1}\def\tmphalf{half}%
+          \def\tmpsize{#1}\def\tmpfit{fit}\def\tmpquarter{quarter}\def\tmpthird{third}\def\tmphalf{half}\def\tmpfull{full}%
           \setbox\probbox\vbox{\hsize\textwidth\noindent\begin{minipage}[t]{\textwidth}\probbody{#2}{#3}{#4}\end{minipage}}%
           \setlength{\probneed}{\dimexpr\ht\probbox+\dp\probbox\relax}%
-          \ifdim\stemroom>0pt
-            \ifdim\dimexpr\textheight-2\baselineskip-\stemroom\iftitleonpage-3.6\baselineskip\fi\relax<\minprobheight
-              \clearpage\global\firstonpagetrue\global\titleonpagefalse\global\stemroom=0pt
-            \else\ifx\tmpsize\tmphalf
-              \ifdim\dimexpr0.465\textheight-\stemroom\iftitleonpage-1.9\baselineskip\fi\relax<\minprobheight
-                \def\tmpsize{full}\fi
-            \fi\fi
-          \fi
-          \ifx\tmpsize\tmphalf
-            \ifdim\dimexpr0.465\textheight-\stemroom\iftitleonpage-1.9\baselineskip\fi\relax<\probneed
-              \def\tmpsize{full}\fi
-          \fi
-          \ifx\tmpsize\tmphalf \setlength{\probheight}{0.465\textheight}%
-          \else \iffirstonpage\else\clearpage\fi
-            \setlength{\probheight}{\dimexpr\textheight-2\baselineskip\relax}\fi
-          \iftitleonpage \ifx\tmpsize\tmphalf \addtolength{\probheight}{-1.9\baselineskip}%
-            \else \addtolength{\probheight}{-3.6\baselineskip}\fi\fi
-          \addtolength{\probheight}{-\stemroom}\global\stemroom=0pt
-          \ifdim\probheight<\probneed \setlength{\probheight}{\probneed}\fi
+          \probplace\probflushahead
           \addcontentsline{toc}{subsection}{#2}%
           \par\noindent\begin{minipage}[t][\probheight][t]{\textwidth}\probbody{#2}{#3}{#4}\end{minipage}\par
-          \ifx\tmpsize\tmphalf
-            \iffirstonpage\global\firstonpagefalse\vspace{2mm}%
-            \else\clearpage\global\firstonpagetrue\global\titleonpagefalse\fi
-          \else\clearpage\global\firstonpagetrue\global\titleonpagefalse\fi}
+          \vspace{\probgap}%
+          \global\advance\pageused by \dimexpr\probheight+\probgap+1pt\relax}
 
         """#  // strings: data, LaTeX 매크로
 

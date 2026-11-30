@@ -3813,7 +3813,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "반 쪽 칸의 최대 풀이 길이"
+            "value": "반 쪽 칸을 주는 풀이 길이"
           }
         }
       }
