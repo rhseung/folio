@@ -23,6 +23,11 @@ public final class ActionContext {
     // 그 일을 빠뜨려 문제집이 그림 없이 만들어졌기 때문이다.
     public var drawsFigure: ((String) -> Data?)?
 
+    // 앱이 읽지 못한 공유 문서의 파일 이름이다. 화면은 그 문서의 실제 값을 보이지 못했으므로, 화면에서 온 값으로 쓰면 보지 못한
+    // 값을 덮어쓴다. 설정 화면은 설정 전체를 보내므로 읽지 못한 동안의 저장은 실제 파일을 기본값으로 바꾼다. 명령줄은 실행할
+    // 때 파일을 읽으므로 비워 둔다.
+    public var unread: Set<String> = []
+
     private var stores: [UUID: CourseStore]?
     private var courseDocs: [UUID: StoredDocument<CourseFile>] = [:]
     private var transcriptDoc: StoredDocument<Transcript>?
@@ -204,6 +209,7 @@ public final class ActionContext {
         let before = model
         do { try change(&model) } catch let e as ModelError { throw ActionError(e) }
         guard model != before else { return false }
+        try refuseUnread(StandardLayout.transcriptFile)
         let catalog = try catalog()
         try refuseNewViolation(before, model, World(catalog: catalog))
         try refuseBreakingCourses(World(catalog: catalog, transcript: before), World(catalog: catalog, transcript: model))
@@ -215,6 +221,7 @@ public final class ActionContext {
         let before = doc.model
         do { try change(&doc.model) } catch let e as ModelError { throw ActionError(e) }
         guard doc.model != before else { return }
+        try refuseUnread(StandardLayout.catalogFile)
         try refuseNewViolation(before, doc.model, World())
         let transcript = try transcript()
         if let v = Transcript.model.newViolation(transcript, in: World(catalog: before), transcript, in: World(catalog: doc.model)) {
@@ -232,11 +239,16 @@ public final class ActionContext {
         let before = doc.model
         try change(&doc.model)
         guard doc.model != before else { return }
+        try refuseUnread(StandardLayout.settingsFile)
         try refuseNewViolation(before, doc.model, World())
         settingsDoc = doc
         changes += diff(before, doc.model, path: relative(gist.settingsURL))
         needsReload = true
         if !dryRun { try gist.save(doc) }
+    }
+
+    private func refuseUnread(_ file: String) throws {
+        if unread.contains(file) { throw ActionError.rule(String(localized: .errorUnreadDocument(file))) }
     }
 
     // 저장은 새 위반을 더할 수 없다. 파일에 이미 있던 위반은 허용하므로, 깨진 파일을 여러 번에 나눠 고칠 수 있다.

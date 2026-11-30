@@ -1,5 +1,6 @@
 import FolioActions
 import FolioDomain
+import FolioFixtures
 import FolioStorage
 import Foundation
 import Testing
@@ -93,6 +94,38 @@ struct FolderRefresherTests {
         #expect(!workspace.show(gist.read()))
         #expect(workspace.courses.count == count)
         #expect(workspace.error != nil)
+    }
+
+    // 설정 화면, 사이드바 순서, 배치 저장은 설정 전체를 보낸다. 읽지 못한 설정 위에 저장하면 실제 파일이 화면의 값으로 바뀐다.
+    @Test func settingsThatWereNotReadAreNotSaved() throws {
+        var custom = workspace.settings
+        custom.classMinutes = 50
+        workspace.saveSettings(custom)
+        #expect(try gist.loadSettings().model.classMinutes == 50)
+
+        workspace.show(gist.read { $0 == gist.settingsURL })
+        var edited = workspace.settings
+        edited.classMinutes = 75
+        workspace.saveSettings(edited)
+        #expect(workspace.error != nil)
+        #expect(try gist.loadSettings().model.classMinutes == 50)
+
+        workspace.error = nil
+        workspace.show(gist.read())
+        workspace.saveSettings(edited)
+        #expect(workspace.error == nil)
+        #expect(try gist.loadSettings().model.classMinutes == 75)
+    }
+
+    // 읽지 못한 문서는 전에 보이던 값을 두는데, 그 값이 다른 폴더의 것이면 안 된다.
+    @Test func anotherFolderDoesNotShowWhatThePreviousOneDid() throws {
+        let other = try Fixture.standard.copyToTemp()
+        try Data("{".utf8).write(to: GISTStore(url: other).transcriptURL)
+        #expect(!workspace.transcript.semesters.isEmpty)
+        workspace.open(other, remember: false)
+        #expect(workspace.transcript == Transcript())
+        #expect(workspace.courses.allSatisfy { $0.store.url.path.hasPrefix(other.path) })
+        #expect(!workspace.can(TranscriptTarget(gpa: 3.5)))
     }
 
     // 이 앱의 쓰기도 file presenter로 돌아온다. 그것을 밖의 변경으로 읽으면 저장할 때마다 폴더를 다시 읽는다.

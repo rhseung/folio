@@ -10,8 +10,10 @@ final class Workspace {
     private(set) var gist: GISTStore?
     private(set) var transcript = Transcript()
     private(set) var catalog = Catalog()
-    // catalog.json을 읽지 못한 동안 목록을 저장하면 파일이 화면에 보이는 값으로 바뀐다.
-    private(set) var catalogLoaded = true
+    // 읽지 못한 공유 문서(`transcript.json`, `catalog.json`, `settings.json`)의 파일 이름이다. 그 문서는 전에 보이던 값이나 빈
+    // 값으로 보이므로, 액션이 그 문서를 쓰지 않게 컨텍스트에 넘긴다(`ActionContext.unread`).
+    private(set) var unread: Set<String> = []
+    var catalogLoaded: Bool { !unread.contains(StandardLayout.catalogFile) }
     private(set) var settings = Settings()
     private(set) var courses: [LoadedCourse] = []
     // 공부 기록(풀이, 카드, 본 쪽, 계획 체크)만 과목마다 들고 있다. 화면이 그릴 때마다 로그 전체를 읽지 않기 위해서다.
@@ -101,6 +103,11 @@ final class Workspace {
         folderTrouble = nil
         folderWait?.cancel()
         let store = GISTStore(url: url)
+        // 읽지 못한 문서는 전에 보이던 값을 둔다. 다른 폴더를 열 때 비우지 않으면 새 폴더에 이전 폴더의 성적표와 설정이 보인다.
+        if gist?.url != url {
+            (transcript, catalog, settings) = (Transcript(), Catalog(), Settings())
+            (courses, studyEvents, studyCache, unread) = ([], [:], [:], [])
+        }
         gist = store
         refresher.watch(store)
         reload()
@@ -126,8 +133,13 @@ final class Workspace {
         var changed = false
         if let read = reading.transcript, read != transcript { (transcript, changed) = (read, true) }
         if let read = reading.catalog, read != catalog { (catalog, changed) = (read, true) }
-        if catalogLoaded != (reading.catalog != nil) { catalogLoaded = reading.catalog != nil }
         if let read = reading.settings, read != settings { (settings, changed) = (read, true) }
+        let missing: [(Bool, String)] = [
+            (reading.transcript == nil, StandardLayout.transcriptFile), (reading.catalog == nil, StandardLayout.catalogFile),
+            (reading.settings == nil, StandardLayout.settingsFile),
+        ]
+        let unread = Set(missing.filter(\.0).map(\.1))
+        if unread != self.unread { self.unread = unread }
 
         if let read = reading.courses {
             var seen = Set<UUID>()
@@ -231,6 +243,7 @@ final class Workspace {
             gist: gist, device: device, now: now, calendar: calendar, dryRun: true,
             courses: Dictionary(courses.map { ($0.id, $0.store) }, uniquingKeysWith: { a, _ in a }))
         ctx.preload(courses: courses.map(\.document), transcript: transcript, catalog: catalog, settings: settings)
+        ctx.unread = unread
         ctx.drawsFigure = Self.drawsBeforeRunning
         return ctx
     }
@@ -334,6 +347,7 @@ final class Workspace {
             gist: gist, device: device, now: now, calendar: calendar,
             courses: Dictionary(courses.map { ($0.id, $0.store) }, uniquingKeysWith: { a, _ in a }))
         ctx.proposal = proposal
+        ctx.unread = unread
         try ctx.refuseAppliedProposal()
         defer { show(ctx) }
         try action.run(ctx)
