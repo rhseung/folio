@@ -16,8 +16,12 @@ public enum BookletDraft {
         let text = try store.read(file)
         let syntax: MathFence.Syntax = note.math == .asciimath ? .asciimath : .latex
         // 바꾸지 못한 AsciiMath 수식은 쓴 글자 그대로 둔다. 빼 버리면 문제의 뜻이 달라진다.
+        // 진술은 줄 끝을 지킨다. 노트는 `(a) …`, `(b) …`를 목록 표시 없이 줄만 바꿔 쓰고 화면도 줄마다 나눠 그리는데, 이으면
+        // 문제집에서 항목이 한 문단으로 붙는다.
         let tex = { (body: String) in
-            MarkdownTeX.body(body, syntax: syntax) { NoteFigureFinish.tex(asciimath: $0) ?? "\\text{\(MarkdownTeX.escaped($0))}" }
+            MarkdownTeX.body(body, syntax: syntax, keepsLineEnds: true) {
+                NoteFigureFinish.tex(asciimath: $0) ?? "\\text{\(MarkdownTeX.escaped($0))}"
+            }
         }
         // 증명의 그림은 풀이집에 찍으므로 자리를 남긴다(`NoteProofFigure`). 진술은 문제로 찍는 글이라 그림을 두지 않는다.
         let proof = { (body: String) in
