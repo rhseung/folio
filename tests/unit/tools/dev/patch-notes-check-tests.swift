@@ -2,8 +2,10 @@ import FolioDomain
 import Foundation
 import Testing
 
-// PR의 패치 노트 검사(.mise/tasks/patch-notes-check)는 Linux에서 돌아 PatchNotes를 부르지 못하고 같은 읽기를 셸로 옮겨 둔다.
-// 둘이 어긋나면 검사를 통과한 PR이 릴리스되지 않거나 그 반대가 되므로, 같은 본문에 같은 답을 내는지 본다.
+@testable import FolioDev
+
+// PR의 패치 노트 검사(.mise/tasks/patch-notes-check)는 Linux에서 돌아 PatchNotes와 ReleasePlan을 부르지 못하고 같은 읽기와
+// 판단을 셸로 옮겨 둔다. 둘이 어긋나면 검사를 통과한 PR이 릴리스되지 않거나 릴리스를 멈추므로, 같은 입력에 같은 답을 내는지 본다.
 struct PatchNotesCheckTests {
     static let script = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../.mise/tasks/patch-notes-check")
         .standardized
@@ -15,6 +17,7 @@ struct PatchNotesCheckTests {
         "##   패치 노트  \n- feat: 제목 뒤 공백",
         "## 패치 노트\n#415 관련 메모\n### fix\n- fix: 소제목 뒤의 항목",
         "## 패치 노트\n- fix: 수식 (folio://a) 링크 (folio://settings/recording)",
+        "## 패치 노트\n- fix: 하나\n- feat: 둘\n### change\n- change: 셋 (folio://today)",
         "",
         "CI만 고쳤습니다.",
         "## 패치 노트\n",
@@ -28,23 +31,53 @@ struct PatchNotesCheckTests {
         "## 패치 노트\n####### 일곱 개는 제목이 아님\n- change: 그 뒤",
     ]
 
-    static func check(_ body: String) throws -> Bool {
+    static let levelBodies = [
+        "## 패치 노트\n- feat: 새 화면",
+        "## 패치 노트\n- fix: 하나\n- feat: 둘",
+        "## 패치 노트\n- fix: 칸 닫기\n- change: 문구",
+        "## 패치 노트\n- feat: (folio://today)",
+        "## 확인\n- feat: 다른 절",
+        "CI만 고쳤습니다.",
+    ]
+
+    static let labelSets = [
+        [],
+        [ReleasePlan.minorLabel],
+        [ReleasePlan.patchLabel],
+        [ReleasePlan.minorLabel, ReleasePlan.patchLabel],
+        ["area/ops", "no-patch-notes"],
+        ["area/ops", ReleasePlan.patchLabel],
+        ["release/minor-later", "prerelease/patch"],
+    ]
+
+    static func run(_ option: String, body: String, labels: [String] = []) throws -> (passed: Bool, output: String) {
         let process = Process()
         process.executableURL = script
-        process.arguments = ["--body-only"]
-        process.environment = ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"]
+        process.arguments = [option]
+        process.environment = ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "PR_LABELS": labels.joined(separator: "\n")]
         let input = Pipe()
+        let output = Pipe()
         process.standardInput = input
-        process.standardOutput = FileHandle.nullDevice
+        process.standardOutput = output
         try process.run()
         try input.fileHandleForWriting.write(contentsOf: Data(body.utf8))
         try input.fileHandleForWriting.close()
+        let written = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        return process.terminationStatus == 0
+        return (process.terminationStatus == 0, String(bytes: written, encoding: .utf8) ?? "")
     }
 
     @Test(arguments: Self.bodies)
     func theCheckReadsABodyAsTheReleaseDoes(_ body: String) throws {
-        #expect(try Self.check(body) == !PatchNotes.items(in: body).isEmpty, "\(body.debugDescription)")
+        let kinds = PatchNotes.items(in: body).map(\.kind.rawValue)
+        let read = try Self.run("--body-only", body: body)
+        #expect(read.passed == !kinds.isEmpty, "\(body.debugDescription)")
+        #expect(read.output.split(separator: "\n").map(String.init) == kinds, "\(body.debugDescription)")
+    }
+
+    @Test(arguments: Self.levelBodies, Self.labelSets)
+    func theCheckDecidesTheLevelAsTheReleaseDoes(_ body: String, _ labels: [String]) throws {
+        let pr = ReleasePlan.PR(merged: PatchNotes.Merged(number: 1, title: "pr", body: body), labels: labels)
+        #expect(try Self.run("--level-only", body: body, labels: labels).passed == (pr.level != nil), "\(body.debugDescription) \(labels)")
     }
 }

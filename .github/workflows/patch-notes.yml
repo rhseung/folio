@@ -1,7 +1,8 @@
 name: patch notes
 
 # 패치 노트가 있는 PR만 릴리스되므로(docs/release.md), app/이나 sources/를 바꾸고 패치 노트도 no-patch-notes 라벨도 없는 PR을
-# 막는다. 본문과 라벨을 고치면 다시 돌아야 해서 ci.yml과 따로 두고, macOS 러너를 쓰지 않는다.
+# 막는다. feat 노트가 있는 PR이 release/minor와 release/patch 라벨 중 하나로 버전을 정했는지도 본다. 본문과 라벨을 고치면
+# 다시 돌아야 해서 ci.yml과 따로 두고, macOS 러너를 쓰지 않는다.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]

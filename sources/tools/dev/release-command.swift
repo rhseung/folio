@@ -5,7 +5,6 @@ import Foundation
 private struct MatrixRow: Encodable {
     var version: String
     var ref: String
-    var bundles: [String]
 }
 
 private struct Matrix: Encodable { var include: [MatrixRow] }
@@ -30,50 +29,49 @@ struct ReleaseCommand: ParsableCommand {
         @Option(help: "The commit to release.")
         var at = "HEAD"
 
-        @Option(help: "Append the planned versions and the bundles still open to this Markdown file (the step summary).")
+        @Option(help: "Append the planned versions and the PRs holding the plan to this Markdown file (the step summary).")
         var summary: String?
 
         func run() throws {
             let tags = try ReleaseTags.versions(at: at)
             let latest = tags.max()
             let prs = try MergedPullRequests.between(latest.map(ReleaseTags.name), and: at)
-            let bundles = try ReleaseBundles.all()
-            let released = try ReleaseTags.releasedBundles()
             let pending = ReleasePlan.pending(tags: tags, published: try ReleaseTags.published())
-            let steps = ReleasePlan.steps(after: latest, prs: prs, bundles: bundles, released: released)
+            let plan = ReleasePlan.plan(after: latest, prs: prs)
+            if let summary {
+                let text = ReleaseCommand.table(pending: pending, steps: plan.steps) + "\n" + ReleasePlan.hold(plan.undecided)
+                let handle = try FileHandle(forWritingTo: URL(filePath: summary))
+                defer { try? handle.close() }
+                try handle.seekToEnd()
+                try handle.write(contentsOf: Data(text.utf8))
+            }
+            // 정하지 않은 PR 앞의 버전만 내면 그 실행은 성공으로 끝나 멈춘 것이 보이지 않는다. 실패로 끝내 main의 고장으로 드러낸다.
+            guard plan.undecided.isEmpty else {
+                let numbers = plan.undecided.map { "#\($0)" }.joined(separator: ", ")
+                throw DevError(
+                    "\(numbers): a feat note needs exactly one of the \(ReleasePlan.minorLabel) and \(ReleasePlan.patchLabel) labels. "
+                        + "Label the PR, then run release.yml again.")
+            }
             // 이미 단 태그는 그 태그의 커밋을, 새 버전은 그 버전을 낸 PR의 머지 커밋을 빌드한다.
             let rows =
-                try pending.map { MatrixRow(version: $0.description, ref: ReleaseTags.name($0), bundles: try ReleaseTags.bundles(of: $0)) }
-                + steps.map { MatrixRow(version: $0.version.description, ref: $0.commit, bundles: $0.bundles) }
+                pending.map { MatrixRow(version: $0.description, ref: ReleaseTags.name($0)) }
+                + plan.steps.map { MatrixRow(version: $0.version.description, ref: $0.commit) }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             print(String(bytes: try encoder.encode(Matrix(include: rows)), encoding: .utf8) ?? "")
-            guard let summary else { return }
-            let text = ReleaseCommand.table(pending: pending, steps: steps) + "\n" + ReleasePlan.summary(bundles, released: released)
-            let handle = try FileHandle(forWritingTo: URL(filePath: summary))
-            defer { try? handle.close() }
-            try handle.seekToEnd()
-            try handle.write(contentsOf: Data(text.utf8))
         }
     }
 
     static func table(pending: [PatchNotes.Version], steps: [ReleasePlan.Step], title: String = "릴리스") -> String {
         guard !pending.isEmpty || !steps.isEmpty else { return "## \(title)\n낼 버전이 없습니다.\n" }
         let rows =
-            pending.map { "| \($0) | 게시되지 않은 태그 | | |" }
+            pending.map { "| \($0) | 게시되지 않은 태그 | |" }
             + steps.map { step in
                 let quiet = step.prs.dropLast().map { "#\($0)" }.joined(separator: " ")
-                return "| \(step.version) | " + (step.prs.last.map { "#\($0)" } ?? "") + " | \(quiet) | "
-                    + step.bundles.joined(separator: ", ") + " |"
+                return "| \(step.version) | " + (step.prs.last.map { "#\($0)" } ?? "") + " | \(quiet) |"
             }
         // 버전마다 그 버전을 낸(노트 있는) PR이 하나이고, 노트 없는 PR은 따로 적어 PR과 버전이 하나씩 맞는지 보이게 한다.
-        return "## \(title)\n| 버전 | 낸 PR | 함께 담긴 노트 없는 PR | 묶음 |\n| --- | --- | --- | --- |\n" + rows.joined(separator: "\n")
-            + "\n"
-    }
-
-    static func names(_ json: String) throws -> [String] {
-        guard !json.isEmpty else { return [] }
-        return try JSONDecoder().decode([String].self, from: Data(json.utf8))
+        return "## \(title)\n| 버전 | 낸 PR | 함께 담긴 노트 없는 PR |\n| --- | --- | --- |\n" + rows.joined(separator: "\n") + "\n"
     }
 
     struct Tag: ParsableCommand {
@@ -85,9 +83,6 @@ struct ReleaseCommand: ParsableCommand {
         @Option(help: "The commit to tag.")
         var at = "HEAD"
 
-        @Option(help: "The bundles this minor ends, as a JSON array of names, kept in the tag's message.")
-        var bundles = "[]"
-
         // 다시 돌린 실행이 앞 실행이 단 태그에서 멈추지 않도록, 같은 커밋의 같은 태그는 그대로 둔다.
         func run() throws {
             guard let v = PatchNotes.Version(version) else { throw DevError("\(version) is not X.Y.Z") }
@@ -97,7 +92,7 @@ struct ReleaseCommand: ParsableCommand {
                     throw DevError("\(ReleaseTags.name(v)) is already on another commit")
                 }
             } else {
-                try ReleaseTags.create(v, at: at, bundles: try ReleaseCommand.names(bundles), push: true)
+                try ReleaseTags.create(v, at: at, push: true)
             }
             print(ReleaseTags.name(v))
         }
@@ -206,11 +201,12 @@ struct ReleaseCommand: ParsableCommand {
                 since = mark.commit
             }
             let after = try MergedPullRequests.between(lastMark.commit, and: "origin/main")
-            let steps = ReleasePlan.steps(
-                after: lastMark.version, prs: after, bundles: try ReleaseBundles.all(), released: try ReleaseTags.releasedBundles())
-            report.append("\n" + ReleaseCommand.table(pending: [], steps: steps, title: "그 뒤 release.yml이 낼 버전"))
+            let plan = ReleasePlan.plan(after: lastMark.version, prs: after)
+            report.append("\n" + ReleaseCommand.table(pending: [], steps: plan.steps, title: "그 뒤 release.yml이 낼 버전"))
             report.append(
-                "\n\(lastMark.version) 뒤 PR \(after.count)개 중 노트 있는 PR \(after.filter(\.hasNotes).count)개가 버전 \(steps.count)개를 냅니다.")
+                "\n\(lastMark.version) 뒤 PR \(after.count)개 중 노트 있는 PR \(after.filter(\.hasNotes).count)개가 버전 \(plan.steps.count)개를 냅니다."
+            )
+            if !plan.undecided.isEmpty { report.append("\n" + ReleasePlan.hold(plan.undecided)) }
             print(report.joined(separator: "\n"))
             guard !dryRun else { return }
             // 도는 release.yml이 지울 범위에 새 태그를 달면 지운 뒤에도 남으므로, 실행이 없을 때만 돈다.

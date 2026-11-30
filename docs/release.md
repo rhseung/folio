@@ -7,10 +7,11 @@
 - 버전의 원본은 `main`의 `v<X.Y.Z>` 태그다. 어느 커밋의 버전은 그 커밋에 닿는 가장 높은 태그다(`folio-dev version get`). PR마다 상수를 올리면 동시에 열린 PR끼리 충돌하므로 버전을 파일에 두지 않는다.
 - 커밋한 `FolioVersion.marketing`은 개발 빌드의 자리표시값(`0.0.0`)이다. 릴리스 빌드(`release.yml`, `install-release`)만 빌드하기 전에 `folio-dev version stamp`로 태그의 버전을 써넣고, 그 변경은 커밋하지 않는다. 앱의 `MARKETING_VERSION`은 `mise run generate`가 이 상수에서 읽어 `.build/version.xcconfig`에 쓰고, CLI(`folio --version`)와 MCP는 이 상수를 그대로 쓴다.
 - 빌드 번호는 커밋 수(`git rev-list --count HEAD`)라 파일에 두지 않는다. `main`이 스쿼시 머지뿐이라 머지할 때마다 는다.
-- **PR 하나에 버전 하나다.** `## 패치 노트` 절에 항목이 있는 PR마다 그 머지 커밋에서 다음 patch를 릴리스한다. `feat`가 있어도 patch다. 패치 노트가 없는 PR(리팩터, CI, 문서)은 릴리스하지 않고, 다음 노트 있는 PR의 버전이 그 PR까지 담는다. 머지가 연달아 와서 대기 중인 실행이 취소되어도, 다음 실행이 지난 태그 뒤의 PR을 머지 순서대로 보고 PR마다 따로 낸다(`ReleasePlan.steps`).
-- **minor는 기능 묶음이 끝날 때 올린다.** 묶음은 Project의 상위 이슈 순서와 매니저의 작업 순서를 따른다(예: LMS 전부, 탭 끌기와 단축키, 공부 시스템 1단계). 매니저가 묶음을 시작할 때 그 이슈들에 `bundle/<이름>` 라벨(예: `bundle/LMS 연동`)을 붙여 제안하고, 사용자가 구성을 승인하면 그 묶음의 minor도 승인한 것이다. 묶음 이름은 릴리스 제목이나 새 기능 화면에 붙이지 않는다. 묶음을 끝낸 minor도 버전만 보인다.
-- 묶음의 이슈가 모두 닫히면, 그 이슈를 닫은 PR(`Closes #…`) 중 마지막 PR의 버전이 patch 대신 다음 minor(`0.5.4` 다음 `0.6.0`)가 된다. 그 PR에 패치 노트가 없으면 다음 노트 있는 PR이 minor가 된다. 그 PR이 이미 나간 뒤에 남은 이슈를 손으로 닫았으면(not planned 포함) 다음 노트 있는 PR이 minor가 된다. minor를 낸 묶음은 태그 메시지(`Bundle: <이름>`)에 남으므로, 끝난 묶음에 이슈를 더 넣고 닫아도 minor를 다시 내지 않는다. 라벨은 지우지 않고 그대로 둔다.
-- 묶음 밖에서 minor를 올릴 때는 PR에 `release/minor` 라벨을 붙이거나, 머지할 PR이 없으면 `mise run release-tag -- minor`로 바로 낸다(사용자 승인 뒤).
+- **PR 하나에 버전 하나다.** `## 패치 노트` 절에 항목이 있는 PR마다 그 머지 커밋에서 다음 버전을 릴리스한다. 패치 노트가 없는 PR(리팩터, CI, 문서)은 릴리스하지 않고, 다음 노트 있는 PR의 버전이 그 PR까지 담는다. 머지가 연달아 와서 대기 중인 실행이 취소되어도, 다음 실행이 지난 태그 뒤의 PR을 머지 순서대로 보고 PR마다 따로 낸다(`ReleasePlan.plan`).
+- **patch와 minor는 PR마다 Claude가 정한다.** 사용자의 승인을 기다리지 않는다. `feat` 노트가 있는 PR은 `release/minor`와 `release/patch` 라벨 중 하나가 있어야 한다. 기능 목록에 새 줄이 생기는 PR(새 화면, 새 시스템, 새 플랫폼)은 `release/minor`다(`0.5.4` 다음 `0.6.0`). 이미 있는 기능을 넓히거나 다듬는 PR은 `feat`여도 `release/patch`다. PR을 여는 세션이 고르고 매니저가 머지할 때 본다. `fix`와 `change`만 있는 PR은 라벨 없이 patch다.
+- minor는 그 기능의 첫 PR에 둔다. 기능 묶음의 끝에 두면 뒤에 올 PR을 알아야 정할 수 있지만, 첫 PR인지는 그 PR만 보고 정할 수 있다. '새 기능' 화면은 patch를 앞선 minor 아래에 접으므로, 그 기능을 다듬은 patch가 그 기능의 minor 아래에 모인다.
+- **정하지 않은 PR은 두 곳에서 멈춘다.** PR에서는 `patch notes` 검사가 실패하고, 머지된 뒤에는 `release.yml`의 `plan`이 실패해 그 PR부터 아무 버전도 내지 않는다. 두 라벨이 함께 있어도 정하지 않은 것이다. 머지된 PR에 라벨을 하나로 정하고 `release.yml`을 다시 돌리면(`workflow_dispatch`) 이어서 낸다. 라벨이 없을 때 patch로 넘기던 동안에는 정하는 일이 빠져도 아무것도 실패하지 않아, 0.5.1부터 0.5.56까지 minor가 한 번도 나오지 않았다.
+- `feat` 노트가 없는 PR을 minor로 낼 때도 `release/minor`를 붙인다. 노트 없는 PR에 붙이면 다음 노트 있는 PR이 minor가 된다. 머지할 PR이 없으면 `mise run release-tag -- minor`로 바로 낸다.
 - major는 사용자 데이터 형식과 기능 범위를 굳히는 1.0에만 올린다(`mise run release-tag -- major`, 사용자 승인 뒤).
 
 ## 릴리스 노트
@@ -24,15 +25,17 @@
 
 ## 릴리스
 
-- `release.yml`은 `main` push마다 두 작업으로 돈다. `plan`(`folio-dev release plan`)이 그 커밋에 닿는 태그 중 게시되지 않은 것과, 지난 태그 뒤에 패치 노트가 있는 PR마다 버전 하나를 고른다. 실행 요약에는 낼 버전과 담긴 PR, 열린 묶음마다 남은 이슈를 적는다. 끝나지 않을 이슈가 섞여 minor가 막힌 묶음은 여기서 본다.
-- `release`는 고른 버전을 낮은 것부터 하나씩 낸다. 버전마다 그 PR의 머지 커밋을 빌드해 `Folio-<버전>.zip`과 본문을 만들고, 게시 바로 앞에서 태그(그 커밋의 시각)를 달고 GitHub Release를 게시한다. 지난 커밋의 `folio-dev`에는 새 옵션(묶음)이 없으므로 `folio-dev`는 실행의 커밋(main)에서 빌드해 쓴다.
+- `release.yml`은 `main` push마다 두 작업으로 돈다. `plan`(`folio-dev release plan`)이 그 커밋에 닿는 태그 중 게시되지 않은 것과, 지난 태그 뒤에 패치 노트가 있는 PR마다 버전 하나를 고른다. 실행 요약에는 낼 버전과 담긴 PR, 버전을 정하지 않아 계획을 멈춘 PR을 적는다. 그런 PR이 있으면 `plan`이 실패하고 `release`는 돌지 않는다.
+- `release`는 고른 버전을 낮은 것부터 하나씩 낸다. 버전마다 그 PR의 머지 커밋을 빌드해 `Folio-<버전>.zip`과 본문을 만들고, 게시 바로 앞에서 태그(그 커밋의 시각)를 달고 GitHub Release를 게시한다. 지난 커밋의 `folio-dev`는 지금 워크플로가 부르는 명령과 옵션이 다를 수 있으므로 `folio-dev`는 실행의 커밋(main)에서 빌드해 쓴다.
 - 태그를 빌드 뒤에 달므로 빌드가 실패한 실행은 태그 없이 끝나고, 뒤의 버전도 멈춘다(`fail-fast`). 다시 돌리면 같은 PR부터 같은 번호로 다시 만든다. 태그를 단 뒤 게시하기 전에 멈춘 실행과, 사람이 푸시한 태그(`release-tag`)의 실행이 대기 중에 새 실행에 밀려 취소된 경우는 다음 실행의 `plan`이 게시되지 않은 태그로 찾아 먼저 게시한다. 실행은 하나씩 돈다. 수동 실행(`workflow_dispatch`)도 같은 일을 하므로 밀린 릴리스를 바로 게시할 때 쓴다. 어느 PR의 커밋이 빌드되지 않아 릴리스가 막히면, 사용자 승인 뒤 그 버전을 `release-past`로 노트만 있는 릴리스로 낸다.
 - Developer ID 서명, 공증, 자동 업데이트(#414)는 아직 없다.
 
 ## 패치 노트 검사
 
 - `patch-notes.yml`이 PR을 열고, 커밋을 올리고, 본문이나 라벨을 고칠 때마다 Linux에서 `.mise/tasks/patch-notes-check`를 돌린다. `app/`이나 `sources/`를 바꾼 PR에 `## 패치 노트` 항목이 없고 `no-patch-notes` 라벨도 없으면 실패한다. 보이는 변화가 없는 PR은 여는 세션이 라벨을 붙인다.
-- Linux에서는 패키지를 빌드할 수 없어 검사가 `PatchNotes.items`와 같은 읽기를 셸로 옮겨 둔다. 두 읽기가 같은 본문에 같은 답을 내는지 `FolioDevTests`가 본다. 줄의 읽기를 고치면 둘을 함께 고친다.
+- 같은 검사가 버전을 정했는지도 본다. `feat` 노트가 있는 PR에 `release/minor`와 `release/patch` 중 하나가 없거나, 어느 PR이든 두 라벨이 함께 있으면 실패한다. 릴리스가 바뀐 경로를 보지 않고 본문의 노트로 버전을 내므로, 이 판단은 `app/`이나 `sources/`를 바꾸지 않은 PR에도 한다.
+- `patch notes`는 룰셋의 필수 검사가 아니어서 실패한 PR도 머지될 수 있다. 버전을 정하지 않은 채 머지된 PR은 `release.yml`의 `plan`이 막는다("버전").
+- Linux에서는 패키지를 빌드할 수 없어 검사가 `PatchNotes.items`의 읽기와 `ReleasePlan.level`의 판단을 셸로 옮겨 둔다. 둘이 같은 본문과 라벨에 같은 답을 내는지 `FolioDevTests`가 본다. 줄의 읽기나 라벨의 판단을 고치면 둘을 함께 고친다.
 
 ## 지난 버전 나누기와 다시 매기기
 

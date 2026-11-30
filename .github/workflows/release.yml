@@ -15,10 +15,9 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-# 묶음 minor를 정하려고 PR이 닫은 이슈와 묶음 라벨의 이슈를 읽는다.
+# patch와 minor는 PR의 라벨로 정하므로 PR을 읽는다. 버전을 정하지 않은 PR이 있으면 `plan`이 실패하고 아무것도 내지 않는다.
 permissions:
   contents: write
-  issues: read
   pull-requests: read
 
 env:
@@ -74,10 +73,9 @@ jobs:
     env:
       VERSION: ${{ matrix.version }}
       REF: ${{ matrix.ref }}
-      BUNDLES: ${{ toJSON(matrix.bundles) }}
     steps:
       # 빌드 번호가 커밋 수이므로 전체 기록을 받는다. folio-dev는 이 실행의 커밋(main)에서 빌드하고, 앱은 그 버전의 커밋에서
-      # 빌드한다. 지난 PR의 커밋에는 묶음 같은 새 옵션이 없기 때문이다.
+      # 빌드한다. 지난 PR의 커밋에 든 folio-dev는 이 워크플로가 부르는 명령과 옵션이 다를 수 있기 때문이다.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -124,7 +122,7 @@ jobs:
         run: |
           tag="v$VERSION"
           zip=".build/release/Folio-$VERSION.zip"
-          folio-dev release tag "$VERSION" --at HEAD --bundles "$BUNDLES"
+          folio-dev release tag "$VERSION" --at HEAD
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$zip" --clobber
             gh release edit "$tag" --title "Folio $VERSION" --notes-file .build/release/body.md --draft=false

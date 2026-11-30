@@ -4,15 +4,12 @@ import Foundation
 // main은 스쿼시 머지만 받아 PR마다 커밋이 하나이므로, 머지 커밋이 since..until에 있는 PR만 센다. 검색은 결과를 줄이려고
 // <since>의 날짜로만 자르므로, 실제로 넣을 PR은 커밋으로 정한다. PR 번호는 머지 순서가 아니므로 커밋 순서로 늘어놓는다.
 enum MergedPullRequests {
-    struct Reference: Decodable { var number: Int }
-
     struct Row: Decodable {
         var number: Int
         var title: String
         var body: String
         var mergeCommit: [String: String]?
         var labels: [[String: String]]?
-        var closingIssuesReferences: [Reference]?
     }
 
     static func between(_ since: String?, and until: String) throws -> [ReleasePlan.PR] {
@@ -28,14 +25,13 @@ enum MergedPullRequests {
         }
         let json = try Shell.run(
             "gh", "pr", "list", "--state", "merged", "--search", search, "--limit", "1000",
-            "--json", "number,title,body,mergeCommit,labels,closingIssuesReferences")
+            "--json", "number,title,body,mergeCommit,labels")
         return try JSONDecoder().decode([Row].self, from: Data(json.utf8))
             .compactMap { row -> (Int, ReleasePlan.PR)? in
                 guard let commit = row.mergeCommit?["oid"], let position = order[commit] else { return nil }
                 let pr = ReleasePlan.PR(
                     merged: PatchNotes.Merged(number: row.number, title: row.title, body: row.body),
-                    labels: (row.labels ?? []).compactMap { $0["name"] }, commit: commit,
-                    closes: (row.closingIssuesReferences ?? []).map(\.number))
+                    labels: (row.labels ?? []).compactMap { $0["name"] }, commit: commit)
                 return (position, pr)
             }
             .sorted { $0.0 < $1.0 }
