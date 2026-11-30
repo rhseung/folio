@@ -58,7 +58,8 @@ struct NoteActionTests {
         let flips = try store().log.readAll().studyLog.flips.sorted { $0.at < $1.at }.map(\.event)
         #expect(flips.filter { $0.cardId == claim.id }.map(\.known).sorted { !$0 && $1 } == [false, true])
         #expect(Set(flips.filter { $0.cardId == claim.id }.map(\.answer)) == [true, false])
-        #expect(flips.first { $0.cardId == term.id } == CardFlipEvent(cardId: term.id, known: false))
+        let missed = try #require(flips.first { $0.cardId == term.id })
+        #expect(!missed.known && missed.answer == nil)
 
         // 형식과 맞지 않는 넘기기와 없는 노트는 아무것도 쓰지 않고 멈춘다.
         #expect(throws: ActionError.self) { try run(CardFlip(course: Self.graphTheory, unit: unit, card: claim.id)) }
@@ -68,6 +69,45 @@ struct NoteActionTests {
         broken.answer = nil
         #expect(throws: ActionError.self) { try run(CardSave(course: Self.graphTheory, cards: [broken])) }
         #expect(try store().log.readAll().studyLog.flips.count == 3)
+    }
+
+    // 무르기는 넘긴 줄을 지우지 않고 그 줄을 가리키는 줄을 더한다.
+    @Test func aMistakenAnswerIsTakenBackByAddingALine() throws {
+        let unit = UUID()
+        try run(UnitAdd(id: unit, course: Self.graphTheory, title: "매칭"))
+        let card = StudyCard(device: device, at: now, unitId: unit, front: "완전 매칭", back: "모든 꼭짓점을 덮는 매칭")
+        try run(CardSave(course: Self.graphTheory, cards: [card]))
+        let undo = CardUnflip(course: Self.graphTheory, unit: unit, card: card.id)
+        // 넘긴 적이 없는 카드에는 무를 답이 없다.
+        #expect(throws: ActionError.self) { try run(undo) }
+
+        try run(CardFlip(course: Self.graphTheory, unit: unit, card: card.id, known: false))
+        #expect(try study().cards[card.id]?.status.isOpen == true)
+        #expect(try run(undo).changes.map(\.touchesStudy) == [true])
+        let log = try store().log.readAll().studyLog
+        let flipped = try #require(log.flips.first?.event.id)
+        #expect(log.flips.count == 1 && log.unflips.map(\.event) == [CardUnflipEvent(cardId: card.id, flipId: flipped)])
+        #expect(try study().cards[card.id]?.status == .untried)
+
+        // 방금 무른 답은 다시 무르지 못하고, 다시 답한 것은 무를 수 있다. 같은 순간에 쓴 줄도 쓴 차례를 지킨다.
+        #expect(throws: ActionError.self) { try run(undo) }
+        try run(CardFlip(course: Self.graphTheory, unit: unit, card: card.id))
+        #expect(try study().cards[card.id]?.status == .neverWrong)
+        try run(undo)
+        let after = try store().log.readAll().studyLog
+        #expect(after.flips.count == 2 && after.unflips.count == 2)
+        #expect(try study().cards[card.id]?.flips.isEmpty == true)
+
+        // 하루 경계(새벽 4시)를 넘기면 어제의 답은 무르지 못한다.
+        try run(CardFlip(course: Self.graphTheory, unit: unit, card: card.id, known: false))
+        let nextDay = ActionContext(gist: gist, device: device, now: now.addingTimeInterval(24 * 3600))
+        #expect(throws: ActionError.self) { try undo.run(nextDay) }
+    }
+
+    func study() throws -> CourseStudy {
+        let log = try store().log.readAll().studyLog
+        let cards = try file().units.flatMap { try store().loadCards(unit: $0.id).model.cards }
+        return CourseStudy(file: try file(), cards: cards, log: log, settings: Settings(), calendar: .current, now: now)
     }
 
     @Test func aTexNoteIsAFileWithAnEntry() throws {

@@ -41,6 +41,7 @@ extension CardCommand {
         GeneratedCommands.CardList.self,
         GeneratedCommands.CardRemove.self,
         GeneratedCommands.CardSave.self,
+        GeneratedCommands.CardUnflip.self,
     ])
 }
 

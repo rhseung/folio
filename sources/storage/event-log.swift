@@ -7,11 +7,21 @@ extension Sequence<LoggedEvent> {
         compactMap { e in (try? e.decode(E.self)).flatMap { $0 }.map { (at: e.at, event: $0) } }
     }
 
+    // 넘긴 줄은 줄의 ID를 함께 든다. 무른 줄이 그 ID로 넘긴 줄을 가리킨다.
+    private var cardFlips: [(at: Date, event: CardFlipEvent)] {
+        compactMap { e in
+            guard var flip = (try? e.decode(CardFlipEvent.self)).flatMap({ $0 }) else { return nil }
+            flip.id = e.id
+            return (e.at, flip)
+        }
+    }
+
     public var studyLog: StudyLog {
         let study = filter { StudyLog.types.contains($0.type) }
         return StudyLog(
             solves: study.events(ProblemSolveEvent.self), changes: study.events(ProblemVerdictEvent.self),
-            flips: study.events(CardFlipEvent.self), views: study.events(PageViewEvent.self), checks: study.events(PlanCheckEvent.self))
+            flips: study.cardFlips, views: study.events(PageViewEvent.self), checks: study.events(PlanCheckEvent.self),
+            unflips: study.events(CardUnflipEvent.self))
     }
 }
 
@@ -48,13 +58,23 @@ public struct EventLog: Sendable {
             .filter { $0.pathExtension == StandardLayout.logExtension }
     }
 
+    // 시각이 같은 줄은 기기 순으로, 한 기기의 줄은 파일에 쓴 차례로 놓는다. 한 기기가 같은 순간에 쓴 줄(답을 무르고 곧바로 다시
+    // 넘긴 줄)의 앞뒤가 읽을 때마다 바뀌면 안 된다.
     public func readAll() throws -> [LoggedEvent] {
         try files().flatMap { file in
             try CoordinatedFile.read(file)
                 .split(separator: UInt8(ascii: "\n"))
                 .compactMap { try? JSONFormat.decoder.decode(Line<JSONValue>.self, from: Data($0)) }
-                .map { LoggedEvent(id: $0.id, at: $0.at, device: $0.device, type: $0.type, data: $0.data) }
+                .enumerated()
+                .map {
+                    (
+                        line: $0.offset,
+                        event: LoggedEvent(
+                            id: $0.element.id, at: $0.element.at, device: $0.element.device, type: $0.element.type, data: $0.element.data)
+                    )
+                }
         }
-        .sorted { ($0.at, $0.id.uuidString) < ($1.at, $1.id.uuidString) }
+        .sorted { ($0.event.at, $0.event.device.uuidString, $0.line) < ($1.event.at, $1.event.device.uuidString, $1.line) }
+        .map(\.event)
     }
 }

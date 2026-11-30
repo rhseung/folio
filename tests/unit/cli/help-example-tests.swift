@@ -79,6 +79,9 @@ struct HelpExampleTests {
             device: h.device, at: h.now, unitId: matching.id, kind: .trueFalse, front: "모든 정규 이분 그래프에는 완전 매칭이 있다",
             back: "Hall의 조건을 만족한다.", answer: true)
         try h.direct(CardSave(course: Harness.graphTheory, cards: [card, claim], movedFrom: nil), gist: gist)
+        // 답을 되돌리는 예시가 되돌릴, 오늘 넘긴 답이다.
+        try h.direct(CardFlip(course: Harness.graphTheory, unit: matching.id, card: card.id, known: false), gist: gist)
+        try h.direct(CardFlip(course: Harness.graphTheory, unit: matching.id, card: claim.id, answer: true), gist: gist)
 
         let ctx = ActionContext(gist: GISTStore(url: gist), device: h.device, now: h.now)
         let file = try ctx.file(Harness.graphTheory)

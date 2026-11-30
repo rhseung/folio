@@ -88,6 +88,8 @@ enum Skill {
         folio card list EC4207 --note "매칭 정리" --dry-run
         # 넘긴 결과를 남긴다. 참거짓 카드는 고른 답을 주면 카드의 답과 견주어 앎이나 모름으로 기록한다
         folio card flip EC4207/매칭 "모든 정규 이분 그래프에는 완전 매칭이 있다" --answer true --dry-run
+        # 잘못 남긴 답은 오늘 넘긴 가장 최근 것 하나만 되돌린다. 넘긴 기록은 지우지 않고 되돌린 줄을 더한다
+        folio card unflip EC4207/매칭 "모든 정규 이분 그래프에는 완전 매칭이 있다" --dry-run
         # 어느 단원이 준비됐고 어떤 오답이 남았는지는 공부 상태로 본다. 판정을 고칠 때는 --json의 attempts에서 ID를 찾는다
         folio study show EC4207 --dry-run
         # 시험 공부 계획은 시험 범위의 정리 노트(topic)를 공부 기간에 이름 순서로 놓는다. 항목은 "<노트> <단계>"(정독, 증명, 문제풀이)이고
