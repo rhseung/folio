@@ -84,7 +84,7 @@
   - 물러난 것: `ended`(끝난 수업, 지난 학기, 휴강한 회차), `faded`(포인터가 다른 막대에 있을 때의 막대, 꺼진 눈금, 진행 고리의 트랙), `projected`(막대의 예상 부분).
   - 과목색과 상태색 위: `onTint`(과목 `tint` 위의 과목색 캡슐), `toneEdge`(상태색 바탕을 두르거나 가로지르는 선), `liveEdge`(진행 중인 수업 카드의 테두리), `zoneAlt`·`zonePicked`(목차 막대의 이웃 구역과 고른 구역).
   - 그 밖: `innerFill`·`duotone`(아이콘 속채움), `hover`·`pressed`(틀 위 버튼의 원), `area`·`areaStrong`(차트 면의 위쪽 끝).
-- **`Theme.Shadow`.** 떠 있는 패널과 열은 `floating`, 포인터를 올린 애셋은 `lifted`, 막대 위에 뜨는 말풍선과 캡슐은 `raised`, 막대 위 손잡이는 `knob`이다. 색이 있는 그림자는 `color:`, 포인터를 올릴 때만 보이는 그림자는 `shown:`을 준다.
+- **`Theme.Shadow`.** 유리가 아닌 떠 있는 것은 `floating`(유리에는 그림자를 덧씌우지 않는다. [창 구조](design/window.md)의 "유리 위의 구성 요소"), 포인터를 올린 애셋은 `lifted`, 막대 위에 뜨는 말풍선과 캡슐은 `raised`, 막대 위 손잡이는 `knob`이다. 색이 있는 그림자는 `color:`, 포인터를 올릴 때만 보이는 그림자는 `shown:`을 준다.
 - **`Theme.Size`.** 화면의 `.frame`과 `.pill(width:)`에 쓰는 치수는 모두 여기 있다. CGSize 토큰은 `.frame(Theme.Size.assetTile)`로 쓴다.
 - **`Theme.Typeface`.** 수치는 `figure`(화면의 주인공 수치), `figureCompact`(타일), `figureMedium`(행 앞 날짜·성적 글자), `figureSmall`(표 안)에서 고른다.
 - **`Theme.Glyph`.** 홀로 쓰는 SF Symbol에만 쓴다. 글자 옆 아이콘은 글자의 글꼴을 따른다.

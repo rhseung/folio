@@ -99,8 +99,8 @@ struct SearchPalette: View {
         }
         .frame(maxWidth: Theme.Size.palette)
         .background(Theme.Palette.card, in: .rect(cornerRadius: Self.radius))
+        // `FloatingGlass`와 같은 이유로 그림자를 덧씌우지 않는다.
         .glassEffect(.regular, in: .rect(cornerRadius: Self.radius))
-        .shadow(Theme.Shadow.floating)
         .onChange(of: model.query) { model.refresh() }
         .onChange(of: model.kind) {
             model.refresh(); focused = true

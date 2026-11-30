@@ -59,6 +59,8 @@
 
 유리 위 영역(Claude 패널, 녹음 카드)에는 `.environment(\.onGlass, true)`를 준다. `Card`, `StatGroup`, `.chip()`, `SegmentedControl`, `floatingGlass()`가 이 값을 보고 불투명한 `card`·`fill` 대신 글자색 `wash`로 그린다. 새 구성 요소의 바탕은 `.surface(_:in:)`로 깔아 같은 규칙을 따른다. 유리 위의 불투명한 칸은 혼자 떠 보인다.
 
+유리(`floatingGlass()`, `glassEffect`)에는 `.shadow`를 덧씌우지 않는다. 그림자를 두른 유리는 창이 비활성일 때(다른 앱으로 가서 창이 스테이지 매니저의 옆 줄로 밀려났을 때) 어두운 회색으로 그려지고, 글자색은 그대로라 읽을 수 없다. 유리를 배경으로 따로 깔거나 색을 입혀도 그림자가 있으면 같다. 유리는 제 그림자를 가진다.
+
 ### 탭
 
 - 창의 탭은 macOS 창 탭이 아니라 창이 툴바 줄에 직접 그린다(`TabBar`, `WindowTabs`). 창 탭은 틀 위에 줄을 하나 더 차지한다.

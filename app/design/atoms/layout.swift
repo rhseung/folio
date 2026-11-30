@@ -81,6 +81,8 @@ private struct Surface<S: Shape>: ViewModifier {
     }
 }
 
+// 유리에는 `.shadow`를 덧씌우지 않는다. 그림자를 두른 유리는 창이 비활성일 때(다른 앱으로 가서 창이 스테이지 매니저의 옆 줄로
+// 밀려났을 때) 어두운 회색으로 그려지고, 글자색은 그대로라 내용을 읽을 수 없다. 유리는 제 그림자를 가진다.
 private struct FloatingGlass: ViewModifier {
     @Environment(\.onGlass) private var onGlass
 
