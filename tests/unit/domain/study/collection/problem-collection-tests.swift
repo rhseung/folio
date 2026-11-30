@@ -275,12 +275,18 @@ struct ProblemCollectionTests {
         #expect(Problem(number: "1", format: .written, size: .half).layoutSize() == .half)
     }
 
-    // 풀이는 한국어라 풀이집만 줄 간격을 넓힌다. 문제집과 풀이집의 회색 상자(영어 문제 글)는 원래 줄 간격이다.
+    // 풀이는 한국어라 풀이집의 줄 간격이 가장 넓다. 영어인 문제 글은 그보다 좁은 줄 간격 하나(`\problemleading`)로, 문제집의 지문과
+    // 문제, 풀이집의 회색 상자에 똑같이 찍는다.
     @Test func theSolutionsBookletHasWiderLeadingThanTheProblems() {
         let p = Problem(number: "1", text: "Prove it.", solution: "증명합니다.")
         let collection = ProblemCollection(course: "C", sections: [ProblemCollection.Section(title: "HW", items: [.problem(p)])])
-        #expect(collection.solutionsTeX.contains(#"\linespread{1.3}"#) && !collection.problemsTeX.contains(#"\linespread"#))
-        #expect(collection.solutionsTeX.contains(#"\linespread{1}\selectfont\setlength{\parskip}{1mm}{\bfseries #1}"#))
+        #expect(collection.solutionsTeX.contains(#"\linespread{1.3}"#) && !collection.problemsTeX.contains(#"\linespread{1.3}"#))
+        let leading = #"\newcommand{\problemleading}{\linespread{1.2}\selectfont\setlength{\parskip}{1mm}}"#
+        #expect(collection.problemsTeX.contains(leading) && collection.solutionsTeX.contains(leading))
+        #expect(collection.problemsTeX.contains(#"\par\vspace{2mm}{\problemleading #3\par}\vspace{3mm}}%"#))
+        #expect(collection.problemsTeX.contains(#"{\problemleading #3\par}\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}}"#))
+        #expect(collection.solutionsTeX.contains(#"\problemleading{\bfseries #1 \,--\, #2}\par #3}}\par}"#))
+        #expect(collection.solutionsTeX.contains(#"\problemleading{\bfseries #1}%"#))
         // 풀이용 그림이 다음 쪽으로 넘어가도 "Solution" 머리가 앞 쪽에 혼자 남지 않는다.
         #expect(collection.solutionsTeX.contains(#"\par\nobreak}"#))
     }
