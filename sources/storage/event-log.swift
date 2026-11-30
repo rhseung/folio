@@ -42,11 +42,14 @@ public struct EventLog: Sendable {
         try CoordinatedFile.append(JSONFormat.lineEncoder.encode(line) + Data("\n".utf8), to: fileURL(for: device))
     }
 
-    public func readAll() throws -> [LoggedEvent] {
+    public func files() throws -> [URL] {
         guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
-        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == StandardLayout.logExtension }
-        return try files.flatMap { file in
+    }
+
+    public func readAll() throws -> [LoggedEvent] {
+        try files().flatMap { file in
             try CoordinatedFile.read(file)
                 .split(separator: UInt8(ascii: "\n"))
                 .compactMap { try? JSONFormat.decoder.decode(Line<JSONValue>.self, from: Data($0)) }

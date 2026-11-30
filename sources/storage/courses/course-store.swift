@@ -69,6 +69,26 @@ public struct CourseStore: Sendable {
         return true
     }
 
+    public enum ConflictCopies: Sendable, Equatable {
+        case none
+        case here
+        // 아직 iCloud에 있는 사본이 있다. 그 사본을 읽으면 내려받을 때까지 부른 스레드가 멈춘다.
+        case away
+    }
+
+    public var conflictCopies: ConflictCopies {
+        let versions = CoordinatedFile.unresolvedConflicts(courseFileURL)
+        if versions.isEmpty { return .none }
+        return versions.allSatisfy(\.hasLocalContents) ? .here : .away
+    }
+
+    // 사본을 읽어서 내려받게 한다. 내려받을 때까지 기다리므로 main actor 밖에서 부른다.
+    public func fetchConflictCopies() {
+        for version in CoordinatedFile.unresolvedConflicts(courseFileURL) where !version.hasLocalContents {
+            _ = try? CoordinatedFile.read(version.url)
+        }
+    }
+
     public func refreshMaterials(in file: inout CourseFile, device: DeviceID, now: Date) throws {
         let scanned = ScannedEntry.materials(in: try FolderTree(contentsOf: url, depth: IndexRules.courseFolderDepth))
         file.materials = try MaterialTracking.reconcile(

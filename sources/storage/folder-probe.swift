@@ -58,6 +58,14 @@ public enum FolderProbe {
         return FileManager.default.fileExists(atPath: stub.path(percentEncoded: false)) ? stub : nil
     }
 
+    // 아직 iCloud에 있는 파일은 읽으면 내려받을 때까지 부른 스레드가 멈춘다. 부른 쪽이 읽지 않고 기다리도록 그런 파일을
+    // 알리고 내려받기를 청한다. 없는 파일은 기다릴 것이 없다.
+    public static func isAway(_ file: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)), !isDownloaded(file) else { return false }
+        try? FileManager.default.startDownloadingUbiquitousItem(at: file)
+        return true
+    }
+
     static func isDownloaded(_ file: URL) -> Bool {
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return false }
         guard let status = (try? file.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus

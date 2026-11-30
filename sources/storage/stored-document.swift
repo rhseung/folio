@@ -393,3 +393,5 @@ public struct StoredDocument<Model: StoredModel> {
         try CoordinatedFile.write(JSONFormat.encoder.encode(merged), to: url)
     }
 }
+
+extension StoredDocument: Sendable where Model: Sendable {}

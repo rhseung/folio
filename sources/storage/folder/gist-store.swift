@@ -96,6 +96,70 @@ public struct GISTStore: Sendable {
         try transcript.write(to: transcriptURL)
     }
 
+    // 파일을 쓰지 않으므로 main actor 밖에서 불러도 된다. `fetchingConflicts`는 아직 iCloud에 있는 충돌 사본을 내려받을 때까지
+    // 기다리므로 main actor에서는 켜지 않는다.
+    public func read(fetchingConflicts: Bool = false, isAway: (URL) -> Bool = FolderProbe.isAway) -> FolderReading {
+        var reading = FolderReading()
+        func attempt<T>(_ url: URL, named name: String? = nil, _ read: () throws -> T) -> T? {
+            guard !isAway(url) else {
+                reading.waiting.append(url)
+                return nil
+            }
+            do { return try read() } catch {
+                reading.failures.append(.init(file: name ?? url.lastPathComponent, reason: "\(error)"))
+                return nil
+            }
+        }
+        func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+
+        // 폴더 자체를 읽지 못하면 공유 파일이 없는 것을 새 폴더의 빈 값으로 읽지 않는다.
+        let stores: [CourseStore]
+        do { stores = try courseStores() } catch {
+            reading.failures.append(.init(file: nil, reason: "\(error)"))
+            return reading
+        }
+        reading.transcript = exists(transcriptURL) ? attempt(transcriptURL) { try loadTranscript().model } : Transcript()
+        reading.catalog = exists(catalogURL) ? attempt(catalogURL) { try loadCatalog().model } : Catalog()
+        reading.settings = exists(settingsURL) ? attempt(settingsURL) { try loadSettings().model } : Settings()
+        let courses = stores.compactMap { store -> FolderReading.Course? in
+            guard !isAway(store.courseFileURL) else {
+                reading.waiting.append(store.courseFileURL)
+                return FolderReading.Course(store: store, document: nil, studyEvents: nil, conflicts: .none)
+            }
+            if fetchingConflicts { store.fetchConflictCopies() }
+            guard let document = attempt(store.courseFileURL, named: store.url.lastPathComponent, { try store.load() }) else { return nil }
+            let logs = try? store.log.files()
+            let away = (logs ?? []).filter(isAway)
+            reading.waiting += away
+            let events = logs != nil && away.isEmpty ? try? store.log.readAll().filter { StudyLog.types.contains($0.type) } : nil
+            return FolderReading.Course(store: store, document: document, studyEvents: events, conflicts: store.conflictCopies)
+        }
+        reading.courses = courses
+        return reading
+    }
+
+    // file presenter는 폴더를 연 경로와 다른 꼴의 경로를 준다. `/private/tmp/…`로 연 폴더의 변경이 `/tmp/…`로 온다(macOS 27에서
+    // 확인했다). 폴더 밖의 경로는 nil이다.
+    public func relativePath(of file: URL) -> String? {
+        func spellings(_ url: URL) -> [String] {
+            let paths = [url.path(percentEncoded: false), url.standardizedFileURL.path(percentEncoded: false)]
+            return paths.flatMap { path in
+                let trimmed = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+                return [trimmed, trimmed.hasPrefix(Self.privatePrefix) ? String(trimmed.dropFirst(Self.privatePrefix.count - 1)) : trimmed]
+            }
+        }
+        let roots = spellings(url) + spellings(url.resolvingSymlinksInPath())
+        for path in spellings(file) {
+            for root in roots {
+                if path == root { return "" }
+                if path.hasPrefix(root + "/") { return String(path.dropFirst(root.count + 1)) }
+            }
+        }
+        return nil
+    }
+
+    private static let privatePrefix = "/private/"
+
     public func courseStores() throws -> [CourseStore] {
         let fm = FileManager.default
         func folders(_ path: String) -> [String] {
