@@ -14,7 +14,7 @@ struct PaneRow: View {
     @GestureState private var dragging = false
     @State private var claude = false
     @State private var claudeAsk: ContextItem?
-    @State private var inserts = PaneInserts()
+    @State private var claudeSelection: PaneSelection?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.screenRequests) private var requests
 
@@ -27,6 +27,18 @@ struct PaneRow: View {
             claudeAsk = item
             claude = true
         }
+    }
+
+    // 다른 칸이 "고른 것 없음"을 알려도 이 칸의 선택은 남긴다. 칸을 누르면 그 칸의 빈 선택이 먼저 오기 때문이다.
+    func select(_ text: String?, in pane: UUID) {
+        let picked = text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        guard let picked, let i = panes.ids.firstIndex(of: pane) else {
+            if claudeSelection?.pane == pane { claudeSelection = nil }
+            return
+        }
+        let source = workspace.paneMark(of: panes.navigators[i].current, trail: panes.trails[i]).title
+        let item = ContextBuilder.selection(picked, in: source)
+        if claudeSelection?.item != item { claudeSelection = PaneSelection(pane: pane, item: item) }
     }
 
     var folded: Set<Int> { panes.folded }
@@ -54,8 +66,8 @@ struct PaneRow: View {
         .onChange(of: dragging) { _, now in if !now { dropped() } }
         .overlay(alignment: .bottomTrailing) {
             WindowClaude(
-                workspace: workspace, panes: panes, folded: folded, shown: $claude, incoming: $claudeAsk, inserts: inserts,
-                openLink: openLink)
+                workspace: workspace, panes: panes, folded: folded, front: front, shown: $claude, incoming: $claudeAsk,
+                selection: claudeSelection?.item, openLink: openLink)
         }
         .onChange(of: requests.contains(.claude), initial: true) { old, new in if old || new { claude = new } }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
@@ -78,9 +90,10 @@ struct PaneRow: View {
                 .environment(\.tabPlaying) { [play] pause in play(id, pause) }
                 .environment(\.paneFocused, i == panes.focus)
                 .environment(\.columnPrefs, panes.columns[i])
-                .environment(\.paneInsert, inserts[id])
                 .environment(\.paneNotes, PaneNotes(panes: panes, pane: id))
                 .environment(\.askClaude, askClaude)
+                .environment(\.selectClaude) { text in select(text, in: id) }
+                .environment(\.openClaude) { claude = true }
                 .modifier(PaneScreenWidth(panes: panes, index: i, kept: kept, sizes: sizes))
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
@@ -506,4 +519,9 @@ private struct PanePanel: ViewModifier {
 
 extension EnvironmentValues {
     @Entry var barePanes = false
+}
+
+private struct PaneSelection: Equatable {
+    var pane: UUID
+    var item: ContextItem
 }

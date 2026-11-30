@@ -11,10 +11,13 @@ final class PDFController {
     @ObservationIgnored let view: PDFView = SteadyPDFView()
     #endif
     private(set) var page = 0
+    // 지금 고른 글이다. Claude 패널이 맥락으로 싣는다.
+    private(set) var selection: String?
     let pageCount: Int
     private(set) var matches: [PDFSelection] = []
     private(set) var matchIndex = 0
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
+    @ObservationIgnored private var selectionObserver: (any NSObjectProtocol)?
     @ObservationIgnored lazy var thumbnails = PageThumbnails(url: view.document?.documentURL)
     #if os(macOS)
     @ObservationIgnored private var lightBackground: NSColor?
@@ -33,10 +36,19 @@ final class PDFController {
                 self.page = doc.index(for: current)
             }
         }
+        selectionObserver = NotificationCenter.default.addObserver(forName: .PDFViewSelectionChanged, object: view, queue: .main) {
+            [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let text = self.view.currentSelection?.string
+                if self.selection != text { self.selection = text }
+            }
+        }
     }
 
     isolated deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let selectionObserver { NotificationCenter.default.removeObserver(selectionObserver) }
     }
 
     // 뷰가 아직 뷰 계층에 없을 때를 위해 쪽 번호로도 남긴다. PDFKit은 배치 전의 `go(to:)`를 무시하고, 그 뒤에 오는 `restore()`가 원래 쪽으로 되돌리기 때문이다.

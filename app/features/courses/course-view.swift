@@ -4,7 +4,6 @@ import SwiftUI
 
 struct CourseView: View {
     @State private var model: CourseModel
-    @Environment(\.paneInsert) private var paneInsert
     @Environment(\.place) private var place
     @Environment(\.openLink) private var openLink
 
@@ -36,11 +35,6 @@ struct CourseView: View {
             .studyTime(course: model.courseId)
             .onChange(of: place, initial: true) { _, entry in if let entry { model.follow(entry) } }
             .onChange(of: model.place) { _, link in openLink(link, course: model.courseId) }
-            .onChange(of: paneInsert?.text) { _, text in
-                guard let text else { return }
-                model.noteInsert = text
-                paneInsert?.text = nil
-            }
         } else {
             ContentUnavailableView(String(localized: .courseNotFound), systemImage: "questionmark.folder")
         }

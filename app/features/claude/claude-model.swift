@@ -7,6 +7,7 @@ import FolioStorage
 import Foundation
 import Observation
 import Synchronization
+import UniformTypeIdentifiers
 
 #if os(macOS)
 import AppKit
@@ -24,6 +25,8 @@ final class ClaudeModel {
     var alsoOpenItems: [ContextItem] = []
     var panes: ContextItem?
     var added: [ContextItem] = []
+    // 화면에서 지금 고른 글이다. 고른 것이 바뀌면 따라 바뀌고, 풀면 사라진다.
+    private(set) var selection: ContextItem?
     var removed: Set<String> = []
     var sending = false
     var status: String?
@@ -36,9 +39,32 @@ final class ClaudeModel {
     var answering: UUID?
     var openNote: UUID?
     private var answer: Task<Void, Never>?
-    private let client: ((LoadedCourse) -> ClaudeClient)?
-    var cardDraft: CardDraft?
+    private let client: ((LoadedCourse?) -> ClaudeClient)?
     var confirming: PendingProposal?
+    // 쓰던 글은 대화마다 따로 둔다. 새 대화의 글은 `nil` 아래에 있다.
+    private var drafts: [UUID?: String] = [:]
+
+    var draft: String {
+        get { drafts[chatID, default: ""] }
+        set { drafts[chatID] = newValue }
+    }
+
+    // 고치는 중인 질문이다. 보내면 그 질문부터 뒤를 새 질문과 답으로 바꾼다.
+    private(set) var editing: UUID?
+    // 고치거나 다시 받다가 실패하면 원래 대화를 되돌리므로 `failed`에 둘 질문이 없다. 오류라는 것만 남긴다.
+    private var errored = false
+    private var shownContext: Set<UUID> = []
+    // 대화 이름을 바꾸는 중이면 쓰고 있는 이름이다.
+    var renaming: String?
+    var removing = false
+    // 맥락에 더할 것을 고르는 목록이 열려 있는지다. 입력 칸에 `@`를 치면 연다.
+    var adding = false
+    // 대화를 접고 입력 칸만 남긴다. 패널이 가린 본문을 보면서 계속 쓸 때 쓴다.
+    var compact = false
+    private var pasted = 0
+    let voice = VoiceInput()
+    // 음성 입력을 시작할 때 입력 칸에 있던 글이다. 받아쓴 글은 그 뒤에 이어 붙인다.
+    private var spokenAfter: String?
 
     struct PendingProposal: Identifiable {
         var message: UUID
@@ -47,7 +73,7 @@ final class ClaudeModel {
         var id: String { "\(message)/\(index.map(String.init) ?? "all")" }
     }
 
-    init(workspace: Workspace, client: ((LoadedCourse) -> ClaudeClient)? = nil) {
+    init(workspace: Workspace, client: ((LoadedCourse?) -> ClaudeClient)? = nil) {
         self.workspace = workspace
         self.client = client
     }
@@ -58,7 +84,7 @@ final class ClaudeModel {
         tool.map { Self.toolLabel($0, input: toolInput) } ?? String(localized: partial == nil ? .claudeWaiting : .claudeWriting)
     }
 
-    var statusIsError: Bool { failed != nil && !stopped }
+    var statusIsError: Bool { (failed != nil || errored) && !stopped }
 
     var chat: Chat? { current?.model }
 
@@ -68,12 +94,24 @@ final class ClaudeModel {
         return doc
     }
 
-    func built(_ course: LoadedCourse) -> BuiltContext {
-        let items = ContextBuilder.chatItems(
-            course: course.file, rules: workspace.settings.noteRules, panes: panes, openNote: openNoteItem,
-            alsoOpen: alsoOpenItems, added: added, removed: removed, now: .now)
+    // 과목이 없으면 과목 밖 대화다. 과목 요약 대신 이번 학기 과목 목록과 오늘 할 일을 싣는다.
+    func built(_ course: LoadedCourse?) -> BuiltContext {
+        let picked = (selection.map { [$0] } ?? []) + added
+        let items =
+            if let course {
+                ContextBuilder.chatItems(
+                    course: course.file, rules: workspace.settings.noteRules, panes: panes, openNote: openNoteItem,
+                    alsoOpen: alsoOpenItems, added: picked, removed: removed, now: .now)
+            } else {
+                ContextBuilder.generalItems(
+                    courses: workspace.currentCourses.map(\.file), settings: workspace.settings, panes: panes, added: picked,
+                    removed: removed, now: .now)
+            }
         return ContextBuilder.build(items, budgetTokens: ContextBuilder.chatBudgetTokens)
     }
+
+    // 과목 대화는 그 과목 폴더에, 과목 밖 대화는 GIST 폴더의 `.folio/chats`에 있다.
+    private func folder(_ course: LoadedCourse?) -> ChatFolder? { course?.store.chatFolder ?? workspace.gist?.chatFolder }
 
     func tokens(_ built: BuiltContext) -> String {
         String(localized: .claudeContextTokens(built.included.map(ContextBuilder.estimate).reduce(0, +).formatted()))
@@ -88,10 +126,13 @@ final class ClaudeModel {
         chatID = id
         status = nil
         failed = nil
+        errored = false
+        editing = nil
         stopped = false
     }
 
-    func materials(_ course: LoadedCourse) -> [Material] {
+    func materials(_ course: LoadedCourse?) -> [Material] {
+        guard let course else { return [] }
         let readable = course.file.materials.filter {
             !$0.isFolder && [.classified, .unclassified].contains($0.status) && CourseStore.canReadContext($0.path)
         }
@@ -99,7 +140,7 @@ final class ClaudeModel {
             + readable.filter { $0.status != .classified || $0.role == nil }
     }
 
-    func addOptions(_ course: LoadedCourse) -> [SelectOption<UUID>] {
+    func addOptions(_ course: LoadedCourse?) -> [SelectOption<UUID>] {
         notes.compactMap { n in n.meta.id.map { SelectOption(id: $0, label: n.title, section: String(localized: .claudeAddNotes)) } }
             + materials(course).map { m in
                 SelectOption(
@@ -112,13 +153,20 @@ final class ClaudeModel {
 
     // MARK: Loading
 
-    func load(_ course: LoadedCourse) {
-        chats = (try? course.store.chats()) ?? []
-        chatID = chats.first?.model.id
-        notes = Self.notes(course)
+    // 패널을 열 때마다 불린다. 고른 대화는 그대로 두므로 처음 열면 새 대화이고, 닫았다 열면 하던 대화다.
+    func load(_ course: LoadedCourse?) {
+        notes = course.map(Self.notes) ?? []
+        // 답을 기다리는 질문은 메모리에만 있다. 그동안 디스크에서 다시 읽으면 그 질문이 대화에서 빠진다.
+        guard !sending else { return }
+        chats = (try? folder(course)?.chats()) ?? []
+        if !chats.contains(where: { $0.model.id == chatID }) { chatID = nil }
     }
 
-    func loadOpenNote(_ id: UUID?, alsoOpen: [UUID] = [], course: LoadedCourse) {
+    var recentChats: [SelectOption<UUID>] {
+        chats.prefix(3).map { SelectOption(id: $0.model.id, label: $0.model.title) }
+    }
+
+    func loadOpenNote(_ id: UUID?, alsoOpen: [UUID] = [], course: LoadedCourse?) {
         openNote = id
         openNoteItem = id.flatMap { noteContext($0, course: course, open: true) }
         alsoOpenItems = alsoOpen.filter { $0 != id }.compactMap { noteContext($0, course: course, open: true) }
@@ -128,19 +176,20 @@ final class ClaudeModel {
         ((try? course.store.notes()) ?? []).filter { $0.meta.id != nil }
     }
 
-    func noteId(titled title: String, course: LoadedCourse) -> UUID? {
-        ((try? course.store.notes()) ?? []).linked(title)?.meta.id
+    func noteId(titled title: String, course: LoadedCourse?) -> UUID? {
+        ((try? course?.store.notes()) ?? []).linked(title)?.meta.id
     }
 
-    func noteContext(_ id: UUID, course: LoadedCourse, open: Bool) -> ContextItem? {
-        guard let note = try? course.store.note(id: id), let text = try? course.store.read(note) else { return nil }
+    func noteContext(_ id: UUID, course: LoadedCourse?, open: Bool) -> ContextItem? {
+        guard let course, let note = try? course.store.note(id: id), let text = try? course.store.read(note) else { return nil }
         let body = Frontmatter.split(text).body
         let images = course.store.contextImages(of: note, body: body).map { ContextItem.Image(name: $0.name, data: $0.data) }
         return ContextBuilder.note(
             id: id, title: note.title, path: course.store.notePath(of: note.url), body: body, images: images, open: open)
     }
 
-    func materialContext(_ material: Material, course: LoadedCourse) -> ContextItem? {
+    func materialContext(_ material: Material, course: LoadedCourse?) -> ContextItem? {
+        guard let course else { return nil }
         do {
             guard let text = try course.store.contextText(ofMaterial: material.path), !text.isEmpty else {
                 workspace.error = String(localized: .claudeMaterialUnreadable)
@@ -155,7 +204,7 @@ final class ClaudeModel {
 
     // MARK: Context
 
-    func addContext(_ id: UUID, course: LoadedCourse) {
+    func addContext(_ id: UUID, course: LoadedCourse?) {
         if let m = materials(course).first(where: { $0.id == id }) {
             add(materialContext(m, course: course))
         } else {
@@ -172,16 +221,162 @@ final class ClaudeModel {
 
     func remove(_ item: ContextItem) { removed.insert(item.id) }
 
+    // 끌어다 놓은 파일을 맥락에 더한다. 이 과목의 노트나 자료면 그 항목으로 싣고, 바깥 파일이면 글이나 그림으로 싣는다.
+    @discardableResult
+    func attach(_ url: URL, course: LoadedCourse?) -> Bool {
+        let path = url.standardizedFileURL.path
+        if let note = notes.first(where: { $0.url.standardizedFileURL.path == path }), let id = note.meta.id {
+            add(noteContext(id, course: course, open: false))
+            return true
+        }
+        if let course, let material = materials(course).first(where: { course.store.fileURL($0.path).standardizedFileURL.path == path }) {
+            add(materialContext(material, course: course))
+            return true
+        }
+        guard let read = try? CourseStore.attachment(at: url), read.text?.isEmpty == false || read.image != nil else {
+            workspace.error = String(localized: .claudeMaterialUnreadable)
+            return false
+        }
+        let name = read.image == nil ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent + ".jpg"
+        add(ContextBuilder.attachment(name: name, text: read.text, image: read.image))
+        return true
+    }
+
+    // 마이크 단추다. 듣는 중이면 끝내고, 아니면 시작한다. 강의를 녹음하는 중에는 시작하지 않는다. 녹음이 마이크를 쓰고 있고,
+    // 질문하는 목소리가 강의 받아쓰기에 섞이면 안 된다.
+    func toggleVoice(course: LoadedCourse?) async {
+        if voice.state != .idle {
+            await voice.stop()
+            heard()
+            spokenAfter = nil
+            return
+        }
+        guard !workspace.recorder.isActive else {
+            status = String(localized: .claudeVoiceRecording)
+            return
+        }
+        spokenAfter = draft
+        await voice.start(locale: workspace.captionLocale(of: course))
+        if let failure = voice.failure {
+            status = failure
+            spokenAfter = nil
+        }
+    }
+
+    // 받아쓴 글을 입력 칸에 채운다. 전송은 사용자가 한다.
+    func heard() {
+        guard let before = spokenAfter else { return }
+        let spoken = voice.text
+        draft = spoken.isEmpty ? before : before + (before.isEmpty || before.last?.isWhitespace == true ? "" : " ") + spoken
+    }
+
+    func attach(_ urls: [URL], course: LoadedCourse?) -> Bool {
+        var added = false
+        for url in urls where attach(url, course: course) { added = true }
+        return added
+    }
+
+    // 클립보드에 그림만 있으면 맥락에 더한다. 글이 있으면 false를 돌려주어 붙여넣기가 평소대로 글을 넣게 한다.
+    func pasteImage() -> Bool {
+        #if os(macOS)
+        let board = NSPasteboard.general
+        guard board.string(forType: .string) == nil, let data = board.data(forType: .png) ?? board.data(forType: .tiff) else {
+            return false
+        }
+        #else
+        guard !UIPasteboard.general.hasStrings, let data = UIPasteboard.general.image?.pngData() else { return false }
+        #endif
+        return attach(image: data)
+    }
+
+    @discardableResult
+    func attach(image data: Data) -> Bool {
+        guard let image = CourseStore.attachmentImage(data) else { return false }
+        pasted += 1
+        add(ContextBuilder.attachment(name: String(localized: .claudePastedImage(pasted)) + ".jpg", text: nil, image: image))
+        return true
+    }
+
+    #if os(iOS)
+    // iPad와 iPhone은 글 칸의 붙여넣기를 가로챌 수 없어, 맥락 줄의 붙여넣기 단추가 클립보드의 그림을 넘겨준다.
+    func paste(_ providers: [NSItemProvider]) {
+        for provider in providers {
+            _ = provider.loadDataRepresentation(for: .image) { data, _ in
+                guard let data else { return }
+                Task { @MainActor in self.attach(image: data) }
+            }
+        }
+    }
+    #endif
+
+    // 뺀 선택도 새로 고르면 다시 싣는다. 빼기는 그때 고른 글에 한 것이다.
+    func pick(_ item: ContextItem?) {
+        guard item != selection else { return }
+        selection = item
+        removed.remove(ContextBuilder.selectionID)
+    }
+
     // MARK: Sending
 
-    func send(_ question: String, course: LoadedCourse) {
+    func send(_ question: String, course: LoadedCourse?) {
         guard hasKey, !sending else { return }
+        // 접은 채로 보내면 답이 보이지 않으므로 펼친다.
+        compact = false
+        // "다시 보내기"는 입력 칸의 글이 아니라 실패한 질문을 보낸다. 그사이 새로 쓴 글은 지우지 않는다.
+        if draft.trimmingCharacters(in: .whitespacesAndNewlines) == question { draft = "" }
+        let open = chats.first { $0.model.id == chatID }
+        let edited = editing
+        editing = nil
+        if let edited, let open, let i = open.model.messages.firstIndex(where: { $0.id == edited }) {
+            var base = open
+            base.model.messages.removeSubrange(i...)
+            ask(question, in: base, instead: open, edited: edited, course: course)
+        } else {
+            ask(question, in: open, course: course)
+        }
+    }
+
+    // 마지막 질문과 답만 고치거나 다시 받는다. 그 답의 제안을 이미 적용했으면 둘 다 막는다. 답을 바꾸면 적용한 기록이 대화에서
+    // 사라지기 때문이다.
+    static func lastExchange(_ chat: Chat) -> (question: ChatMessage, answer: ChatMessage)? {
+        let messages = chat.messages
+        guard messages.count >= 2, let answer = messages.last, answer.role == .assistant,
+            case let question = messages[messages.count - 2], question.role == .user,
+            answer.proposals?.contains(where: { $0.applied == true }) != true
+        else { return nil }
+        return (question, answer)
+    }
+
+    func retry(course: LoadedCourse?) {
+        guard hasKey, !sending, let chat, let last = Self.lastExchange(chat), let open = chats.first(where: { $0.model.id == chatID })
+        else { return }
+        var base = open
+        base.model.messages.removeLast(2)
+        editing = nil
+        ask(last.question.text, in: base, instead: open, course: course)
+    }
+
+    func edit(_ question: UUID) {
+        guard !sending, let chat, let last = Self.lastExchange(chat), last.question.id == question else { return }
+        editing = question
+        draft = last.question.text
+    }
+
+    func cancelEditing() {
+        guard editing != nil else { return }
+        editing = nil
+        draft = ""
+    }
+
+    // `original`은 고치거나 다시 받기 전의 대화다. 요청이 실패하면 그 대화로 되돌린다.
+    private func ask(
+        _ question: String, in base: StoredDocument<Chat>?, instead original: StoredDocument<Chat>? = nil, edited: UUID? = nil,
+        course: LoadedCourse?
+    ) {
         // 노트는 열 때 읽었고 그 뒤에 고쳤을 가능성이 크므로 디스크에서 다시 읽는다.
         loadOpenNote(openNote, course: course)
         let context = built(course)
-        var doc =
-            chats.first { $0.model.id == chatID }
-            ?? StoredDocument(new: Chat(device: workspace.device, at: .now, title: String(question.prefix(40))))
+        var doc = base ?? StoredDocument(new: Chat(device: workspace.device, at: .now, title: String(question.prefix(40))))
         doc.model.messages.append(ChatMessage(role: .user, text: question, at: .now, context: context.included.map(\.title)))
 
         // 실패한 요청이 쓰다 만 대화를 남기지 않도록, 질문은 답이 올 때까지 메모리에만 둔다.
@@ -191,6 +386,7 @@ final class ClaudeModel {
         sending = true
         status = nil
         failed = nil
+        errored = false
         stopped = false
         partial = nil
         tool = nil
@@ -200,7 +396,7 @@ final class ClaudeModel {
         let stream = AnswerStream()
         answer = Task {
             var doc = doc
-            // 조각마다 갱신하면 그때마다 대화 페이지를 다시 불러오므로, 0.5초마다 보인다.
+            // 조각마다 갱신하면 그때마다 대화를 다시 그리므로, 0.5초마다 보인다.
             let ticker = Task { @MainActor in
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(500))
@@ -214,17 +410,30 @@ final class ClaudeModel {
 
             do {
                 let reply = try await client.reply(to: asked, context: context, targets: Actions.targets) { stream.take($0) }
-                doc.model.messages.append(ChatMessage(role: .assistant, text: reply.text, at: .now, proposals: reply.proposals))
+                let reads = Self.reads(stream.used)
+                doc.model.messages.append(
+                    ChatMessage(
+                        role: .assistant, text: reply.text, at: .now, proposals: reply.proposals, reads: reads.isEmpty ? nil : reads))
                 doc.model.touch(by: workspace.device, at: .now)
                 let saved = doc
                 // folio:not-an-action chat history is not an action
-                workspace.perform { try course.store.save(saved) }
+                workspace.perform { try self.folder(course)?.save(saved) }
             } catch {
-                doc.model.messages.removeLast()
-                failed = question
                 // API 프로바이더는 취소된 요청을 `CancellationError`가 아니라 URL 오류로 알린다.
                 stopped = Task.isCancelled
                 status = stopped ? String(localized: .claudeStatusStopped) : ClaudeFailure.message(for: error)
+                if let original {
+                    doc = original
+                    errored = true
+                    // 고쳐 쓴 질문은 버리지 않고 다시 고치는 중으로 돌려놓는다.
+                    if let edited, drafts[doc.model.id, default: ""].isEmpty {
+                        drafts[doc.model.id] = question
+                        editing = edited
+                    }
+                } else {
+                    doc.model.messages.removeLast()
+                    failed = question
+                }
             }
 
             if doc.model.messages.isEmpty {
@@ -232,6 +441,11 @@ final class ClaudeModel {
                 if chatID == doc.model.id { chatID = nil }
             } else {
                 replace(doc)
+            }
+            // 실패한 질문은 그 대화의 입력 칸으로 되돌려 고쳐 보낼 수 있게 한다. 그사이 쓴 글이 있으면 덮지 않는다.
+            if failed == question {
+                let key: UUID? = doc.model.messages.isEmpty ? nil : doc.model.id
+                if drafts[key, default: ""].isEmpty { drafts[key] = question }
             }
             answering = nil
             sending = false
@@ -241,14 +455,58 @@ final class ClaudeModel {
 
     func stop() { answer?.cancel() }
 
+    // 화면 확인의 요청을 따른다. 앞 요청이 남긴 상태를 지우고 새 요청의 상태만 둔다.
+    func follow(_ requests: Set<ScreenRequest>) {
+        let shows = requests.compactMap { request -> ScreenRequest.ClaudeShow? in
+            if case .claudeShow(let show) = request { show } else { nil }
+        }
+        guard !shows.isEmpty || followed else { return }
+        followed = !shows.isEmpty
+        draft = ""
+        cancelEditing()
+        shownContext = []
+        renaming = nil
+        compact = false
+        pick(nil)
+        for show in shows {
+            switch show {
+            case .draft(let text): draft = text
+            case .editing: if let chat, let last = Self.lastExchange(chat) { edit(last.question.id) }
+            case .context: shownContext = Set(chat?.messages.last { $0.role == .assistant }.map { [$0.id] } ?? [])
+            case .renaming: startRenaming()
+            case .compact: compact = true
+            case .selection(let text): pick(ContextBuilder.selection(text, in: chat?.title ?? ""))
+            }
+        }
+    }
+
+    private var followed = false
+
+    func startRenaming() { renaming = chat?.title }
+
+    func rename(course: LoadedCourse?) {
+        let title = renaming?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        renaming = nil
+        guard !sending, !title.isEmpty, var doc = chats.first(where: { $0.model.id == chatID }), doc.model.title != title else { return }
+        doc.model.title = title
+        save(doc, course: course)
+    }
+
+    func removeChat(course: LoadedCourse?) {
+        guard !sending, let doc = chats.first(where: { $0.model.id == chatID }) else { return }
+        // folio:not-an-action chat history is not an action
+        workspace.perform { try self.folder(course)?.remove(doc) }
+        chats.removeAll { $0.model.id == doc.model.id }
+        drafts[doc.model.id] = nil
+        select(nil)
+    }
+
     func replace(_ doc: StoredDocument<Chat>) {
         chats.removeAll { $0.model.id == doc.model.id }
         chats.insert(doc, at: 0)
     }
 
-    func handle(
-        _ url: URL, course: LoadedCourse, openNote: UUID?, openUnit: UUID? = nil, insertIntoNote: (String) -> Void, showNote: (UUID) -> Void
-    ) {
+    func handle(_ url: URL, course: LoadedCourse?) {
         let parts = url.pathComponents
         guard parts.count >= 3, let id = UUID(uuidString: parts[2]),
             let message = chat?.messages.first(where: { $0.id == id })
@@ -268,31 +526,20 @@ final class ClaudeModel {
             UIPasteboard.general.string = message.text
             #endif
             status = String(localized: .claudeStatusCopied)
-        case "newnote":
-            if let note = createNote(
-                title: Self.noteTitle(message.text) ?? chat?.title ?? Self.answerTitle, body: message.text, course: course)
-            {
-                notes = Self.notes(course)
-                showNote(note)
-                status = String(localized: .claudeStatusNewNote)
-            }
-        case "insert":
-            if openNote != nil {
-                insertIntoNote(message.text)
-                status = String(localized: .claudeStatusInserted)
-            } else if let note = createNote(title: chat?.title ?? Self.answerTitle, body: message.text, course: course) {
-                notes = Self.notes(course)
-                showNote(note)
-                status = String(localized: .claudeStatusFreeNote)
-            }
-        case "card":
-            guard let unit = course.file.unitForNewCard(viewing: openUnit, note: openNote), let messages = chat?.messages,
-                let i = messages.firstIndex(where: { $0.id == id })
-            else { break }
-            var draft = CardDraft(unitId: unit)
-            draft.front = messages[..<i].last { $0.role == .user }?.text ?? ""
-            draft.back = message.text
-            cardDraft = draft
+        case "dismiss":
+            guard parts.count == 4, let index = Int(parts[3]) else { break }
+            dismiss(message: id, only: index, to: true, course: course)
+        case "restore":
+            guard parts.count == 4, let index = Int(parts[3]) else { break }
+            dismiss(message: id, only: index, to: false, course: course)
+        case "dismissall":
+            dismiss(message: id, only: nil, to: true, course: course)
+        case "retry":
+            retry(course: course)
+        case "edit":
+            edit(id)
+        case "context":
+            shownContext.formSymmetricDifference([id])
         default:
             break
         }
@@ -301,9 +548,10 @@ final class ClaudeModel {
 
     // MARK: Proposals
 
-    func page(_ chat: Chat, cards: Bool) -> String {
+    func page(_ chat: Chat) -> String {
         Self.html(
-            chat, partial: sending && answering == chatID ? partial : nil, cards: cards, superseded: superseded(chat),
+            chat, partial: sending && answering == chatID ? partial : nil, busy: sending, shownContext: shownContext,
+            superseded: superseded(chat),
             callouts: CalloutTable(workspace.settings), describe: describe)
     }
 
@@ -322,8 +570,10 @@ final class ClaudeModel {
         let line: ProposalLine
         if let action = workspace.action(proposal) {
             let pending = proposal.applied != true
+            // 기다리는 제안은 할 일의 꼴로 보인다. 완료 문구 그대로면 이미 한 일처럼 읽힌다.
+            let summary = workspace.summary(action)
             line = ProposalLine(
-                text: workspace.summary(action), refusal: pending ? workspace.refusal(action) : nil,
+                text: pending ? ProposalPhrase.pending(summary) : summary, refusal: pending ? workspace.refusal(action) : nil,
                 change: pending ? change(proposal) : nil)
         } else {
             line = ProposalLine(text: proposal.command, refusal: String(localized: .claudeProposalUnknown))
@@ -363,7 +613,7 @@ final class ClaudeModel {
     static func offered(_ message: ChatMessage, superseded: Set<ProposalRef>, describe: (ActionProposal) -> ProposalLine) -> [Int] {
         var offered: [Int] = []
         for (i, p) in (message.proposals ?? []).enumerated()
-        where p.applied != true && !superseded.contains(ProposalRef(message: message.id, index: i)) {
+        where p.applied != true && p.dismissed != true && !superseded.contains(ProposalRef(message: message.id, index: i)) {
             switch waiting(message, i, superseded: superseded, describe: describe) {
             case nil: if describe(p).refusal == nil { offered.append(i) }
             case .earlier(let before)?: if before.allSatisfy(offered.contains) { offered.append(i) }
@@ -379,7 +629,8 @@ final class ClaudeModel {
     ) -> ChatMessage.Waiting? {
         let proposals = message.proposals ?? []
         return message.waiting(index) { j in
-            superseded.contains(ProposalRef(message: message.id, index: j)) || describe(proposals[j]).refusal != nil
+            superseded.contains(ProposalRef(message: message.id, index: j)) || proposals[j].dismissed == true
+                || describe(proposals[j]).refusal != nil
         }
     }
 
@@ -390,7 +641,7 @@ final class ClaudeModel {
         }
     }
 
-    func confirm(_ pending: PendingProposal, course: LoadedCourse) {
+    func confirm(_ pending: PendingProposal, course: LoadedCourse?) {
         if let index = pending.index {
             apply(message: pending.message, index: index, course: course, confirmed: true)
         } else {
@@ -398,7 +649,7 @@ final class ClaudeModel {
         }
     }
 
-    func apply(message: UUID, index: Int, course: LoadedCourse, confirmed: Bool) {
+    func apply(message: UUID, index: Int, course: LoadedCourse?, confirmed: Bool) {
         guard var doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message }),
             let proposals = doc.model.messages[m].proposals, proposals.indices.contains(index),
@@ -419,7 +670,24 @@ final class ClaudeModel {
         save(doc, course: course)
     }
 
-    func applyAll(message: UUID, course: LoadedCourse, confirmed: Bool) {
+    // 거절은 파일을 바꾸지 않고 대화에만 남기므로 묻지 않는다. 되돌리면 다시 승인을 기다린다. `only`가 없으면 그 답에서
+    // 기다리는 제안을 모두 거절한다.
+    func dismiss(message: UUID, only index: Int?, to dismissed: Bool, course: LoadedCourse?) {
+        guard var doc = current, let m = doc.model.messages.firstIndex(where: { $0.id == message }),
+            let proposals = doc.model.messages[m].proposals
+        else { return }
+        let replaced = superseded(doc.model)
+        for i in proposals.indices where index == nil || i == index {
+            // 대체된 제안은 거절할 것이 없어 건너뛴다. 되돌릴 때는 보지 않는다. 거절한 뒤에 대체된 제안은 "되돌리기"를 보이므로,
+            // 여기서 건너뛰면 단추를 눌러도 아무 일이 없다.
+            guard proposals[i].applied != true, !dismissed || !replaced.contains(ProposalRef(message: message, index: i)) else { continue }
+            doc.model.messages[m].proposals?[i].dismissed = dismissed ? true : nil
+        }
+        guard doc.model.messages[m].proposals != proposals else { return }
+        save(doc, course: course)
+    }
+
+    func applyAll(message: UUID, course: LoadedCourse?, confirmed: Bool) {
         guard var doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message })
         else { return }
@@ -476,62 +744,89 @@ final class ClaudeModel {
         }
     }
 
-    private func save(_ doc: StoredDocument<Chat>, course: LoadedCourse) {
+    private func save(_ doc: StoredDocument<Chat>, course: LoadedCourse?) {
         var doc = doc
         doc.model.touch(by: workspace.device, at: .now)
         let saved = doc
         // folio:not-an-action chat history is not an action
-        workspace.perform { try course.store.save(saved) }
+        workspace.perform { try self.folder(course)?.save(saved) }
         replace(doc)
-    }
-
-    func createNote(title: String, body: String, course: LoadedCourse) -> UUID? {
-        workspace.run(NoteAdd(course: course.id, title: title, body: body, typed: true))?.made
     }
 
     // MARK: Helpers
 
-    static func toolLabel(_ name: String, input: String = "") -> String {
+    enum ToolUse: Equatable {
+        case searching, choosing
+        case proposing(String)
+        case reading(String)
+    }
+
+    static func toolUse(_ name: String, input: String = "") -> ToolUse {
         let prefix = "mcp__folio__"
         var tool = name.hasPrefix(prefix) ? String(name.dropFirst(prefix.count)) : name
-        if tool == "action_search" { return String(localized: .claudeToolSearching) }
+        if tool == "action_search" { return .searching }
         if tool == "action_run" {
             // 입력은 이름 뒤에 스트림으로 들어오므로, `action` 값이 다 도착한 뒤에 명령을 보인다.
-            guard let match = input.firstMatch(of: /"action"\s*:\s*"([^"\\]+)"/) else { return String(localized: .claudeToolChoosing) }
+            guard let match = input.firstMatch(of: /"action"\s*:\s*"([^"\\]+)"/) else { return .choosing }
             tool = String(match.1).replacing(/^folio\s+/, with: "")
         }
         // MCP 서버의 이름 규칙을 따른다(folio-cli의 `MCPServer.name`). 앱은 folio-cli를 링크하지 않는다.
         let named = tool.replacing(" --", with: "_").replacing(" ", with: "_")
         if let write = Actions.all.first(where: { $0.command.replacing(" --", with: "_").replacing(" ", with: "_") == named }) {
-            return String(localized: .claudeToolProposing(write.command))
+            return .proposing(write.command)
         }
-        return String(localized: .claudeToolReading(tool.replacing("_", with: " ")))
+        return .reading(tool.replacing("_", with: " "))
     }
 
-    static let answerTitle = "Claude 답변"  // strings: data, written into the note file as its title
-
-    static func noteTitle(_ markdown: String) -> String? {
-        markdown.split(separator: "\n").first { $0.hasPrefix("# ") }.map { $0.dropFirst(2).trimmingCharacters(in: .whitespaces) }
+    static func toolLabel(_ name: String, input: String = "") -> String {
+        switch toolUse(name, input: input) {
+        case .searching: String(localized: .claudeToolSearching)
+        case .choosing: String(localized: .claudeToolChoosing)
+        case .proposing(let command): String(localized: .claudeToolProposing(command))
+        case .reading(let tool): String(localized: .claudeToolReading(tool))
+        }
     }
 
+    // 답하면서 부른 읽기 도구를 처음 나온 순서로 한 번씩 남긴다. 쓰기는 제안으로 남으므로 뺀다.
+    static func reads(_ used: [AnswerStream.Used]) -> [String] {
+        var seen: [String] = []
+        for use in used {
+            if case .reading(let tool) = toolUse(use.name, input: use.input), !seen.contains(tool) { seen.append(tool) }
+        }
+        return seen
+    }
+
+    // `busy`는 답을 기다리는 중이다. 그동안에는 마지막 질문과 답을 고치거나 다시 받을 수 없다. 말풍선마다 `data-id`를 두어
+    // 페이지가 바뀐 말풍선만 갈아끼우게 한다(sources/web/src/reader.js).
     static func html(
-        _ chat: Chat, partial: String? = nil, cards: Bool = true, superseded: Set<ProposalRef> = [],
+        _ chat: Chat, partial: String? = nil, busy: Bool = false, shownContext: Set<UUID> = [], superseded: Set<ProposalRef> = [],
         callouts: CalloutTable = .standard, describe: (ActionProposal) -> ProposalLine = { ProposalLine(text: $0.command) }
     ) -> String {
-        let writing = partial.map { #"<div class="msg assistant">\#(HTMLRenderer.render(answer: $0, callouts: callouts))</div>"# }
-        let card = String(localized: .claudeAnswerCard)
+        let writing = partial.map {
+            #"<div class="msg assistant" data-id="writing">\#(HTMLRenderer.render(answer: $0, callouts: callouts))</div>"#
+        }
+        let last = busy || partial != nil ? nil : lastExchange(chat)
+        func icon(_ action: String, _ id: UUID, _ label: LocalizedStringResource, _ picture: String) -> String {
+            let label = escape(String(localized: label))
+            return #"<a class="icon" href="folio://action/\#(action)/\#(id)" title="\#(label)" aria-label="\#(label)">\#(picture)</a>"#
+        }
+        func list(_ title: LocalizedStringResource, _ items: [String]) -> String {
+            let rows = items.map { "<li>" + escape($0) + "</li>" }.joined()
+            return items.isEmpty ? "" : #"<div class="label">\#(escape(String(localized: title)))</div><ul>\#(rows)</ul>"#
+        }
         let messages =
             (writing.map { [$0] } ?? [])
-            + chat.messages.reversed().map { m in
+            + chat.messages.enumerated().reversed().map { index, m in
                 let body = HTMLRenderer.render(answer: m.text, callouts: callouts)
                 switch m.role {
                 case .user:
-                    return #"<div class="msg user">\#(body)</div>"#
+                    // 질문 아래의 단추는 마지막 질문에만 둔다. 모든 말풍선에 두면 대화가 아이콘 줄로 끊긴다.
+                    let actions =
+                        last?.question.id == m.id
+                        ? #"<div class="actions">\#(icon("edit", m.id, .claudeQuestionEdit, editIcon))\#(icon("copy", m.id, .claudeAnswerCopy, copyIcon))</div>"#
+                        : ""
+                    return #"<div class="msg mine" data-id="\#(m.id)"><div class="user">\#(body)</div>\#(actions)</div>"#
                 case .assistant:
-                    let cardLink =
-                        cards
-                        ? #"<a href="folio://action/card/\#(m.id)">\#(card)</a>"#
-                        : #"<span class="off" title="\#(String(localized: .claudeAnswerCardOff))">\#(card)</span>"#
                     // 반환 타입을 적어 둔다. 추론에 맡기면 리터럴이 GRDB의 `SQL`이 되고(FolioIndex를 거쳐 그 확장이
                     // 들어온다), 그 `joined()`가 대화에 `SQL(elements: ...)`를 찍는다.
                     let offered = Self.offered(m, superseded: superseded, describe: describe).count
@@ -541,58 +836,136 @@ final class ClaudeModel {
                         if p.applied != true, !replaced, let waiting = Self.waiting(m, i, superseded: superseded, describe: describe) {
                             line.refusal = Self.reason(waiting)
                         }
+                        let dismissed = p.applied != true && p.dismissed == true
+                        // 적용할 수 없는 제안도 거절할 수 있다. 그렇지 않으면 기다리는 목록에서 뺄 길이 없다.
+                        let reject =
+                            #"<a class="no" href="folio://action/dismiss/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalDismiss))</a>"#
                         let button =
                             p.applied == true
                             ? #"<span class="done">\#(String(localized: .claudeProposalApplied))</span>"#
-                            : replaced
-                                ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
-                                : line.refusal.map { _ in #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"# }
-                                    ?? #"<a href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#
-                        let why = p.applied == true || replaced ? nil : line.refusal ?? p.failure
+                            : dismissed
+                                ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
+                                    + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
+                                : replaced
+                                    ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
+                                    : reject
+                                        + (line.refusal.map { _ in
+                                            #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
+                                        }
+                                            ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
+                        let why = p.applied == true || replaced || dismissed ? nil : line.refusal ?? p.failure
                         let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
-                        let change = replaced ? "" : line.change.map(changeHTML) ?? ""
+                        let change = replaced || dismissed ? "" : line.change.map(changeHTML) ?? ""
                         return
-                            #"<div class="proposal"><div class="row"><span>\#(escape(line.text))\#(reason)</span>\#(button)</div>\#(change)</div>"#
+                            #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="row"><span>\#(escape(line.text))\#(reason)</span><span class="buttons">\#(button)</span></div>\#(change)</div>"#
                     }.joined()
+                    let waiting = (m.proposals ?? []).enumerated().count { i, p in
+                        p.applied != true && p.dismissed != true && !superseded.contains(ProposalRef(message: m.id, index: i))
+                    }
+                    let dismissAll =
+                        waiting < 2
+                        ? ""
+                        : #"<a class="dismiss-all" href="folio://action/dismissall/\#(m.id)">\#(String(localized: .claudeProposalDismissAll))</a>"#
 
                     let applyAll =
                         offered < 2
                         ? ""
-                        : #"<div class="apply-all"><a href="folio://action/applyall/\#(m.id)">\#(String(localized: .claudeProposalApplyAll(offered)))</a></div>"#
+                        : #"<a class="apply-all" href="folio://action/applyall/\#(m.id)">\#(String(localized: .claudeProposalApplyAll(offered)))</a>"#
+                    let sent = index > 0 && chat.messages[index - 1].role == .user ? chat.messages[index - 1].context : []
+                    let reads = m.reads ?? []
+                    var icons = icon("copy", m.id, .claudeAnswerCopy, copyIcon)
+                    if last?.answer.id == m.id { icons += icon("retry", m.id, .claudeAnswerRetry, retryIcon) }
+                    if !sent.isEmpty || !reads.isEmpty { icons += icon("context", m.id, .claudeAnswerContext, contextIcon) }
+                    let context =
+                        shownContext.contains(m.id)
+                        ? #"<div class="sent">\#(list(.claudeContextSent, sent))\#(list(.claudeContextRead, reads))</div>"# : ""
+                    // 복사와 "모두 적용"을 한 줄에 둔다. 따로 두면 오른쪽 단추 아래 왼쪽에 아이콘 하나가 떨어져 보인다.
                     return #"""
-                        <div class="msg assistant">\#(body)\#(proposals)\#(applyAll)<div class="actions">\#
-                        <a href="folio://action/copy/\#(m.id)">\#(String(localized: .claudeAnswerCopy))</a>\#
-                        <a href="folio://action/insert/\#(m.id)">\#(String(localized: .claudeAnswerInsert))</a>\#
-                        <a href="folio://action/newnote/\#(m.id)">\#(String(localized: .claudeAnswerNewNote))</a>\#
-                        \#(cardLink)</div></div>
+                        <div class="msg assistant" data-id="\#(m.id)">\#(body)\#(proposals)<div class="actions">\#
+                        <span class="icons">\#(icons)</span><span class="ends">\#(dismissAll)\#(applyAll)</span></div>\#(context)</div>
                         """#
                 }
             }
         return "<style>\(css)</style><div class=\"chat edge-fade\">\(messages.joined())</div>"
     }
 
-    static let css = """
-        :root { font-size: 14px; } html, body.note { height: 100%; margin: 0; padding: 0; max-width: none; overflow: hidden; --body: 14px; }
-        .chat { box-sizing: border-box; height: 100vh; overflow-y: auto; display: flex; flex-direction: column-reverse; gap: 14px; padding: 14px 16px; }
-        .msg > :first-child { margin-top: 0; } .msg > :last-child { margin-bottom: 0; } .msg h1 { font-size: 19px; } .msg h2 { font-size: 16px; margin-top: 18px; }
-        .user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--fill); }
-        .actions { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; } .actions .off { color: var(--text-3); cursor: default; }
-        .proposal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: 13px; }
-        .proposal .row { display: flex; align-items: baseline; gap: 12px; }
-        .proposal .row > span:first-child { flex: 1; } .proposal .off, .proposal .done { color: var(--text-3); cursor: default; }
-        .proposal .why { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
-        .change { margin-top: 8px; } .change summary { font-size: 12px; color: var(--text-2); cursor: default; }
-        .diff { margin-top: 8px; padding: 4px 0; border-radius: 8px; background: var(--code-fill); overflow-x: auto;
-          font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-        .diff .l { white-space: pre-wrap; padding: 0 8px 0 24px; text-indent: -16px; min-height: 18px; }
-        .diff .add { background: color-mix(in srgb, var(--c-example) 16%, transparent); }
-        .diff .del { background: color-mix(in srgb, var(--c-danger) 14%, transparent); }
-        .diff .skip, .diff .label { color: var(--text-3); font-family: -apple-system, sans-serif; }
-        .diff .gap { height: 8px; }
-        .apply-all { margin-top: 8px; font-size: 13px; text-align: right; }
-        .figure { margin-top: 8px; padding: 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-soft); }
-        .figure img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
-        """
+    // 단추의 그림이다. 웹 페이지 안이라 SF Symbol을 쓸 수 없다.
+    static func picture(_ shapes: String) -> String {
+        #"<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">"#
+            + shapes + "</svg>"
+    }
+
+    static let copyIcon = picture(
+        #"<rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5"/>"#
+    )
+    static let retryIcon = picture(#"<path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89"/><path d="M13.5 2v3.5H10"/>"#)
+    static let editIcon = picture(#"<path d="M10.5 2.5l3 3-8 8-3.5.5.5-3.5z"/><path d="M9 4l3 3"/>"#)
+    static let contextIcon = picture(#"<path d="M3 4.5h10M3 8h10M3 11.5h6"/>"#)
+
+    // 아이콘 줄은 말풍선이나 답에서 10px 아래에 선다. 오른쪽에 알약 단추가 있으면 줄이 그만큼 높아져 가운데에 선 아이콘이
+    // 내려가므로 그 줄만 위 여백을 줄인다. 그러지 않으면 답 아래의 아이콘이 내 말풍선 아래의 것보다 멀어 보인다.
+    // 대화는 유리 패널 위에 놓인다. 웹 페이지는 `\.onGlass`를 받지 못하므로, 노트 CSS의 불투명한 채움(`--fill`,
+    // `--code-fill`)을 여기서 글자색 wash로 바꿔 네이티브 구성 요소와 같은 규칙을 따르게 한다. 내 말풍선은 과목색으로 채우고
+    // 그 안의 변수를 흰 글자 기준으로 다시 정한다. 변수는 선언한 요소에서 계산되어 내려가기 때문이다. 과목색 채움은 내 말풍선만
+    // 쓴다. 단추까지 채우면 오른쪽에 붙은 "모두 적용"이 말풍선처럼 보인다.
+    static let css: String = {
+        func mix(_ color: String, _ opacity: Double) -> String {
+            "color-mix(in srgb, var(--\(color)) \(Int((opacity * 100).rounded()))%, transparent)"
+        }
+        let wash = mix("text", Theme.Opacity.wash), tint = mix("accent", Theme.Opacity.tint), onFill = mix("on-fill", Theme.Opacity.onTint)
+        return """
+            :root { font-size: 14px; } html, body.note { height: 100%; margin: 0; padding: 0; max-width: none; overflow: hidden; --body: 14px; }
+            .chat { --wash: \(wash); --fill: var(--wash); --code-fill: var(--wash);
+              box-sizing: border-box; height: 100vh; overflow-y: auto; display: flex; flex-direction: column-reverse; gap: 14px; padding: 14px 16px; }
+            .msg > :first-child, .user > :first-child { margin-top: 0; } .msg > :last-child, .user > :last-child { margin-bottom: 0; }
+            .msg h1 { font-size: 19px; } .msg h2 { font-size: 16px; margin-top: 18px; }
+            .mine { display: flex; flex-direction: column; align-items: flex-end; }
+            .user { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--accent-fill); color: var(--on-fill);
+              --text: var(--on-fill); --wash: \(onFill); --fill: var(--wash); --code-fill: var(--wash); }
+            .user a, .user a.wikilink.missing { color: inherit; background-image: none; text-decoration: underline; }
+            .actions { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+            .actions:has(.ends a) { margin-top: 6px; }
+            .actions .icons, .mine .actions { display: flex; gap: 2px; }
+            .mine .actions { justify-content: flex-end; margin-top: 10px; }
+            .actions a.icon { display: inline-flex; padding: 6px; margin: -6px 0; border-radius: 8px; color: var(--text-3); background-image: none; }
+            .sent { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 12px; color: var(--text-2); }
+            .sent .label { color: var(--text-3); } .sent .label:not(:first-child) { margin-top: 8px; }
+            .sent ul { margin: 4px 0 0; padding-left: 16px; } .sent li { margin: 2px 0; }
+            .actions a.icon:hover { color: var(--text); background: var(--wash); background-image: none; border-radius: 8px; }
+            .actions svg { display: block; width: 14px; height: 14px; }
+            .proposal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 13px; }
+            .proposal .row { display: flex; align-items: baseline; gap: 12px; }
+            .proposal .row > span:first-child { flex: 1; }
+            .proposal .off, .proposal .done { color: var(--text-3); cursor: default; font-size: 12px; white-space: nowrap; }
+            .proposal .buttons, .actions .ends { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+            .proposal .buttons a.yes, .proposal .buttons a.no, .actions .ends a { display: inline-block; padding: 4px 12px; border-radius: 999px;
+              font-size: 12px; font-weight: 600; white-space: nowrap; background-image: none; }
+            .proposal .buttons a.yes, .actions a.apply-all { background-color: \(tint); color: var(--accent-ink); }
+            .proposal .buttons a.no, .actions a.dismiss-all { background-color: var(--wash); color: var(--text-2); }
+            .proposal .buttons a.yes:hover, .proposal .buttons a.no:hover, .actions .ends a:hover { background-image: none; border-radius: 999px;
+              filter: brightness(0.94); }
+            .proposal .buttons a.undo { font-size: 12px; color: var(--text-2); }
+            .proposal.dismissed .row > span:first-child { color: var(--text-3); text-decoration: line-through; }
+            .proposal .why { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
+            .change { margin-top: 8px; } .change summary { font-size: 12px; color: var(--text-2); cursor: default; }
+            .diff { margin-top: 8px; padding: 4px 0; border-radius: 8px; background: var(--wash); overflow-x: auto;
+              font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+            .diff .l { white-space: pre-wrap; padding: 0 8px 0 24px; text-indent: -16px; min-height: 18px; }
+            .diff .add { background: color-mix(in srgb, var(--c-example) 16%, transparent); }
+            .diff .del { background: color-mix(in srgb, var(--c-danger) 14%, transparent); }
+            .diff .skip, .diff .label { color: var(--text-3); font-family: -apple-system, sans-serif; }
+            .diff .gap { height: 8px; }
+            .figure { margin-top: 8px; padding: 8px; border-radius: 8px; background: color-mix(in srgb, var(--card) 72%, transparent);
+              box-shadow: inset 0 0 0 1px var(--line-soft); }
+            .figure img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
+            @media (pointer: coarse) {
+              .actions .icons, .mine .actions { gap: 0; }
+              .actions a.icon { padding: 14px; margin: -14px 0; }
+              .proposal .buttons a.yes, .proposal .buttons a.no, .actions .ends a { padding: 14px 16px; }
+              .proposal .buttons a.undo { padding: 14px 4px; }
+            }
+            """
+    }()
 
     static func changeHTML(_ change: ProposalLine.Change) -> String {
         func row(_ kind: String, _ sign: String, _ text: String) -> String { #"<div class="l \#(kind)">\#(sign) \#(escape(text))</div>"# }

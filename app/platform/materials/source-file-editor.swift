@@ -12,6 +12,8 @@ struct SourceFileEditor {
     @MainActor final class Coordinator: NSObject {
         var parent: SourceFileEditor
         var updating = false
+        var select: (@MainActor (String?) -> Void)?
+        var openClaude: (@MainActor () -> Void)?
 
         init(_ parent: SourceFileEditor) { self.parent = parent }
 
@@ -59,6 +61,7 @@ extension SourceFileEditor: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = makeView(context.coordinator)
         (scroll.documentView as? SourceFileTextView)?.linkOpener = context.environment.openLink
+        context.coordinator.select = context.environment.selectClaude
         return scroll
     }
 
@@ -122,6 +125,12 @@ extension SourceFileEditor: NSViewRepresentable {
 }
 
 extension SourceFileEditor.Coordinator: NSTextViewDelegate {
+    func textViewDidChangeSelection(_ notification: Notification) {
+        guard let view = notification.object as? NSTextView else { return }
+        let picked = view.selectedRange()
+        select?(picked.length > 0 ? (view.string as NSString).substring(with: picked) : nil)
+    }
+
     func textDidChange(_ notification: Notification) {
         guard let view = notification.object as? NSTextView, !view.hasMarkedText() else { return }
         settled(view)
@@ -138,6 +147,8 @@ extension SourceFileEditor: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextView {
         let view = SourceFileTextView()
         view.delegate = context.coordinator
+        context.coordinator.select = context.environment.selectClaude
+        context.coordinator.openClaude = context.environment.openClaude
         view.unmarked = { [weak coordinator = context.coordinator, weak view] in if let view { coordinator?.settled(view) } }
         view.backgroundColor = .clear
         view.autocorrectionType = .no
@@ -177,6 +188,16 @@ extension SourceFileEditor: UIViewRepresentable {
 }
 
 extension SourceFileEditor.Coordinator: UITextViewDelegate {
+    func textViewDidChangeSelection(_ view: UITextView) {
+        select?(view.selectedRange.length > 0 ? (view.text as NSString).substring(with: view.selectedRange) : nil)
+    }
+
+    func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard range.length > 0, let openClaude else { return nil }
+        let ask = UIAction(title: String(localized: .courseClaudeAsk), image: UIImage(systemName: "sparkle")) { _ in openClaude() }
+        return UIMenu(children: suggestedActions + [ask])
+    }
+
     func textViewDidChange(_ view: UITextView) {
         guard view.markedTextRange == nil else { return }
         settled(view)

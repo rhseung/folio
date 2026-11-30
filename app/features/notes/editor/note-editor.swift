@@ -13,7 +13,6 @@ struct NoteEditor: View {
     @Environment(\.itemSheets) private var sheets
     @Environment(\.noteCallouts) private var callouts
     var anchor: AppLink.Anchor?
-    var insert: Binding<String?> = .constant(nil)
     @State private var panes = NotePanes()
     @State private var wide = false
     @State private var preview = PreviewLink()
@@ -34,9 +33,7 @@ struct NoteEditor: View {
     let moves: MoveUndo?
 
     init(
-        workspace: Workspace, course: LoadedCourse, note: NoteFile, anchor: AppLink.Anchor? = nil,
-        insert: Binding<String?> = .constant(nil),
-        moves: MoveUndo? = nil
+        workspace: Workspace, course: LoadedCourse, note: NoteFile, anchor: AppLink.Anchor? = nil, moves: MoveUndo? = nil
     ) {
         let model = NoteEditorModel(workspace: workspace, course: course, note: note)
         _model = State(initialValue: model)
@@ -44,7 +41,6 @@ struct NoteEditor: View {
         _tray = State(initialValue: AssetTrayModel(editor: model))
         self.moves = moves
         self.anchor = anchor
-        self.insert = insert
     }
 
     var body: some View {
@@ -176,11 +172,6 @@ struct NoteEditor: View {
             Button(.notesConflictLater, role: .cancel) {}
         } message: {
             Text(.notesConflictMessage)
-        }
-        .onChange(of: insert.wrappedValue) { _, text in
-            guard let text else { return }
-            model.append(text)
-            insert.wrappedValue = nil
         }
     }
 

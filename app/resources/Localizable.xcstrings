@@ -881,28 +881,6 @@
         }
       }
     },
-    "claude.answer.card": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카드로 만들기"
-          }
-        }
-      }
-    },
-    "claude.answer.card-off": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카드는 단원에 속합니다. 단원을 먼저 만드세요"
-          }
-        }
-      }
-    },
     "claude.answer.copy": {
       "extractionState": "manual",
       "localizations": {
@@ -910,28 +888,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "복사"
-          }
-        }
-      }
-    },
-    "claude.answer.insert": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노트에 넣기"
-          }
-        }
-      }
-    },
-    "claude.answer.new-note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 노트로"
           }
         }
       }
@@ -1222,6 +1178,17 @@
         }
       }
     },
+    "claude.recent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 대화"
+          }
+        }
+      }
+    },
     "claude.resend": {
       "extractionState": "manual",
       "localizations": {
@@ -1277,17 +1244,6 @@
         }
       }
     },
-    "claude.status.card-made": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "카드를 만들었습니다"
-          }
-        }
-      }
-    },
     "claude.status.copied": {
       "extractionState": "manual",
       "localizations": {
@@ -1295,39 +1251,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "복사했습니다"
-          }
-        }
-      }
-    },
-    "claude.status.free-note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "자유 노트를 새로 만들어 넣었습니다"
-          }
-        }
-      }
-    },
-    "claude.status.inserted": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "열린 노트 끝에 넣었습니다. 저장하면 파일에 반영됩니다."
-          }
-        }
-      }
-    },
-    "claude.status.new-note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 노트로 만들었습니다"
           }
         }
       }
@@ -25110,6 +25033,248 @@
           "stringUnit": {
             "state": "translated",
             "value": "정리가 든 노트의 제목을 영어로 옮기지 못했어요. 다시 만들면 다시 옮겨요."
+          }
+        }
+      }
+    },
+    "claude.answer.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 받기"
+          }
+        }
+      }
+    },
+    "claude.answer.context": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보낸 맥락 보기"
+          }
+        }
+      }
+    },
+    "claude.question.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고치기"
+          }
+        }
+      }
+    },
+    "claude.context.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보낸 맥락"
+          }
+        }
+      }
+    },
+    "claude.context.read": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽은 것"
+          }
+        }
+      }
+    },
+    "claude.editing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "질문 고치는 중"
+          }
+        }
+      }
+    },
+    "claude.editing.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고치기 취소"
+          }
+        }
+      }
+    },
+    "claude.chat.menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 관리"
+          }
+        }
+      }
+    },
+    "claude.chat.rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 이름 바꾸기"
+          }
+        }
+      }
+    },
+    "claude.chat.delete.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 '%@'을(를) 휴지통으로 옮길까요?"
+          }
+        }
+      }
+    },
+    "claude.pasted-image": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "붙인 그림 %lld"
+          }
+        }
+      }
+    },
+    "claude.voice.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음성 입력"
+          }
+        }
+      }
+    },
+    "claude.voice.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음성 입력 끝내기"
+          }
+        }
+      }
+    },
+    "claude.voice.recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "강의를 녹음하는 중에는 음성 입력을 쓸 수 없습니다."
+          }
+        }
+      }
+    },
+    "claude.voice.downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "받아쓰기 모델을 내려받는 중입니다. 잠시 뒤에 다시 눌러 주세요."
+          }
+        }
+      }
+    },
+    "claude.empty.title.general": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 학기에 대해 물어보세요"
+          }
+        }
+      }
+    },
+    "claude.collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 접기"
+          }
+        }
+      }
+    },
+    "claude.expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 펼치기"
+          }
+        }
+      }
+    },
+    "claude.proposal.dismiss": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "거절"
+          }
+        }
+      }
+    },
+    "claude.proposal.dismissed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "거절함"
+          }
+        }
+      }
+    },
+    "claude.proposal.restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "되돌리기"
+          }
+        }
+      }
+    },
+    "claude.proposal.dismiss-all": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두 거절"
           }
         }
       }

@@ -10,6 +10,10 @@ enum ScreenRequest: Hashable, Sendable {
     case quickAddPopover
     case search(String)
     case claude
+    // 패널은 처음 열면 새 대화다. 대화가 떠 있는 패널을 그리려면 가장 최근 대화를 열라고 따로 요청한다.
+    case latestChat
+    // Claude 패널을 그 상태로 둔다. 화면 확인이 글을 치거나 단추를 누르지 못하므로 상태를 직접 요청한다.
+    case claudeShow(ClaudeShow)
     case strip(StripStep)
     case splitEdit(SplitEdit)
     case askPage
@@ -18,6 +22,12 @@ enum ScreenRequest: Hashable, Sendable {
     case mathPalette
     case expand(UUID)
     case assets(expanded: Bool)
+
+    enum ClaudeShow: Hashable, Sendable {
+        case draft(String)
+        case editing, context, renaming, compact
+        case selection(String)
+    }
 
     struct QuickAddRequest: Hashable, Sendable {
         var text: String?

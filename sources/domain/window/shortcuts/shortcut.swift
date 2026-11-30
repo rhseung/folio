@@ -76,6 +76,7 @@ public struct Shortcut: Hashable, Sendable {
         case .inputGuide: String(localized: .shortcutInputGuide)
         case .toggleSidebar: String(localized: .shortcutToggleSidebar)
         case .toggleColumn: String(localized: .shortcutToggleColumn)
+        case .toggleClaude: String(localized: .shortcutToggleClaude)
         case .noteViewToggle: String(localized: .shortcutNoteViewToggle)
         case .noteBold: String(localized: .shortcutNoteBold)
         case .noteItalic: String(localized: .shortcutNoteItalic)

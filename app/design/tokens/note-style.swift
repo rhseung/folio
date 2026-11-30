@@ -20,7 +20,10 @@ enum NoteStyle {
             let pairs =
                 swatches.map { ($0.0, pick($0.1.light, $0.1.dark)) }
                 + callouts.map { ($0.0, pick($0.1.light, $0.1.dark)) }
-                + [("accent", pick(accent.light, accent.dark)), ("accent-ink", pick(accent.inkLight, accent.inkDark))]
+                + [
+                    ("accent", pick(accent.light, accent.dark)), ("accent-ink", pick(accent.inkLight, accent.inkDark)),
+                    ("accent-fill", pick(accent.fillLight, accent.fillDark)), ("on-fill", pick(Swatch.onFill.light, Swatch.onFill.dark)),
+                ]
             return pairs.map { String(format: "--%@:#%06X;", $0.0, $0.1) }.joined()
         }
         return ":root{\(block { l, _ in l })}@media (prefers-color-scheme: dark){:root{\(block { _, d in d })}}" + sizes

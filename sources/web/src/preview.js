@@ -57,10 +57,12 @@ export function preview({ typeset, redraw, layoutNow }) {
     const heading = own ? at("h1, h2, h3, h4, h5, h6")?.textContent ?? null : null;
     const block = el ? at("[id^='^']")?.id.slice(1) ?? null : null;
     const callout = own ? Number(at("details.callout[data-line]")?.dataset.line) || null : null;
-    const key = JSON.stringify([heading, block, callout]);
+    // 고른 글도 함께 알린다. Claude 패널이 맥락으로 싣는다.
+    const text = String(document.getSelection() ?? "");
+    const key = JSON.stringify([heading, block, callout, text]);
     if (key === selected) return;
     selected = key;
-    post({ type: "selection", heading, block, callout });
+    post({ type: "selection", heading, block, callout, text });
   });
 
   // 렌더러는 블록 참조가 가리키는 블록을 링크 바로 다음의 template에 넣는다. 카드 안의 링크를 누를 수 있도록, 포인터가

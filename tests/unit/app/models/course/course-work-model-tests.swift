@@ -569,8 +569,8 @@ struct NotesModelTests {
         editor.load()
         #expect(editor.currentLink == "러프 노트 · 회차 없음")
         #expect(!editor.dirty)
-        editor.append("끝")
-        #expect(editor.dirty && editor.body.hasSuffix("\n\n끝\n"))
+        editor.body += "\n끝\n"
+        #expect(editor.dirty && editor.body.hasSuffix("\n끝\n"))
         editor.relink(.free)
         #expect(editor.currentLink == "자유 노트")
         #expect(try course.store.note(id: id)?.meta.kind == .free)

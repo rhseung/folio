@@ -14,7 +14,6 @@ final class CourseModel {
     var openUnit: UUID?
     private(set) var place: AppLink
     private var following = false
-    var noteInsert: String?
     let noteMoves = MoveUndo()
 
     init(workspace: Workspace, courseId: UUID) {

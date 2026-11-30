@@ -62,9 +62,15 @@ final class PreviewWebView: WKWebView {
     override func buildMenu(with builder: any UIMenuBuilder) {
         super.buildMenu(with: builder)
         guard builder.system == .context else { return }
-        let actions = [Self.cardAction(page), Self.anchorAction(page)].compactMap { $0 }
+        let actions = [Self.claudeAction(page), Self.cardAction(page), Self.anchorAction(page)].compactMap { $0 }
         guard !actions.isEmpty else { return }
         builder.insertChild(UIMenu(options: .displayInline, children: actions), atStartOfMenu: .root)
+    }
+
+    // 고른 글은 이미 패널의 맥락에 실려 있다. 이 메뉴는 그 패널을 연다.
+    static func claudeAction(_ page: NotePreviewPage?) -> UIAction? {
+        guard page?.selectedText?.isEmpty == false, let open = page?.openClaude else { return nil }
+        return UIAction(title: String(localized: .courseClaudeAsk), image: UIImage(systemName: "sparkle")) { _ in open() }
     }
 
     static func cardAction(_ page: NotePreviewPage?) -> UIAction? {

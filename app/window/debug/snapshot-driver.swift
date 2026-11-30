@@ -12,6 +12,7 @@ final class SnapshotDriver {
     static let directory = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_DIR"].map { URL(filePath: $0) }
     static let webStep = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_WEB"]
     static let holdSteps = Set((ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_HOLD"] ?? "").split(separator: ",").map(String.init))
+    static let holdSeconds = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_HOLD_SECONDS"].flatMap(Double.init) ?? 6
     static let recording = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_RECORDING"] != nil
     static let recordingPaused = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_RECORDING"] == "paused"
     static let recordingLevel = ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_RECORDING"].flatMap(Float.init) ?? 0.6
@@ -42,7 +43,7 @@ final class SnapshotDriver {
         guard directory != nil else { return [] }
         var standing: Set<ScreenRequest> = []
         if ProcessInfo.processInfo.environment["FOLIO_SNAPSHOT_COLUMN"] == "open" { standing.insert(.column) }
-        if claude { standing.insert(.claude) }
+        if claude { standing.formUnion([.claude, .latestChat]) }
         if outline == "popover" { standing.insert(.outlinePopover) }
         return standing
     }()
@@ -65,7 +66,7 @@ final class SnapshotDriver {
             capture(to: directory.appending(path: "\(name).png"), popovers: name == "course-notes" && Self.outline != nil)
             if name == "today" || name == "course-materials" { captureScrolled(to: directory.appending(path: "\(name)-full.png")) }
             if name == Self.webStep { await captureWebViews(to: directory, name: name) }
-            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(6)) }
+            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(Self.holdSeconds)) }
             if sheet != nil {
                 present(nil)
                 try? await Task.sleep(for: .seconds(1))
@@ -120,6 +121,24 @@ final class SnapshotDriver {
             try? await Task.sleep(for: .seconds(2))
             capture(to: directory.appending(path: "link-claude-before.png"))
             await captureWebViews(to: directory, name: "link-claude-before")
+            if Self.holdSteps.contains("link-claude-before") { try? await Task.sleep(for: .seconds(Self.holdSeconds)) }
+            // 글을 치거나 단추를 눌러야 나오는 패널의 상태를 차례로 요청해 남긴다. `claude`에서 머물면 상태마다 `.ready`를 써서
+            // 바깥 스크립트가 유리까지 찍게 한다.
+            let long = "Hall의 정리 증명에서 꽉 찬 부분집합이 있을 때와 없을 때를 왜 나누는지, 그리고 귀납 가정을 어느 쪽에 쓰는지 순서대로 설명해 줘. 예시 그래프도 하나 들어 주면 좋겠어."
+            let shows: [(String, ScreenRequest.ClaudeShow)] = [
+                ("draft", .draft(long)), ("editing", .editing), ("context", .context), ("renaming", .renaming),
+                ("selection", .selection("A set of pairwise non-adjacent edges.")), ("compact", .compact),
+            ]
+            for (name, show) in shows {
+                ask(.claudeShow(show))
+                try? await Task.sleep(for: .seconds(1.2))
+                capture(to: directory.appending(path: "claude-\(name).png"))
+                guard Self.holdSteps.contains("claude") else { continue }
+                // folio:not-an-action debug screenshots, outside the GIST folder
+                try? Data().write(to: directory.appending(path: "claude-\(name).ready"))
+                try? await Task.sleep(for: .seconds(Self.holdSeconds))
+            }
+            ask()
             await clickAppLink()
             try? await Task.sleep(for: .seconds(1.5))
             capture(to: directory.appending(path: "link-claude.png"))
@@ -186,7 +205,7 @@ final class SnapshotDriver {
                 }
                 ask()
             }
-            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(6)) }
+            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(Self.holdSeconds)) }
             open(.course(course, page: .materials))
             try? await Task.sleep(for: .seconds(0.5))
         }
@@ -321,7 +340,7 @@ final class SnapshotDriver {
             ask(.viewMode(.write), .assets(expanded: expanded))
             try? await Task.sleep(for: .seconds(6))
             capture(to: directory.appending(path: "\(name).png"))
-            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(6)) }
+            if Self.holdSteps.contains(name) { try? await Task.sleep(for: .seconds(Self.holdSeconds)) }
         }
         ask()
         NSApp.terminate(nil)
