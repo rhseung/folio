@@ -9,6 +9,7 @@ struct ChatComposer: View {
     let course: LoadedCourse?
     let close: () -> Void
     @Environment(\.screenRequests) private var requests
+    @Environment(\.accent) private var accent
     @FocusState private var focused: Bool
     #if os(macOS)
     @State private var pasteMonitor: Any?
@@ -92,15 +93,16 @@ struct ChatComposer: View {
     func field(enabled: Bool, sending: Bool) -> some View {
         // 마지막 baseline에 맞추므로 긴 글은 위로 자라고 버튼은 마지막 줄 옆에 남는다. 버튼의 중심은 그 baseline보다
         // 4.5pt 위, 즉 13pt 한글 줄의 가운데에 있다. 이미지의 아래 끝에 맞추면 글이 2-3pt 아래로 처졌다.
-        // 단추는 모두 같은 크기의 선 아이콘이다. 보내기만 채운 원으로 크게 두면 옆의 마이크가 어느 크기든 어색해 보인다.
-        HStack(alignment: .lastTextBaseline, spacing: Theme.Space.m) {
+        // 단추는 모두 같은 크기의 선 아이콘이고 호버 배경은 원이다(작은 툴바 단추). 보내기만 채운 원으로 크게 두면 옆의
+        // 마이크가 어느 크기든 어색해 보이고, 아이콘 모양을 따르는 배경은 가로로 긴 보내기에서 길쭉해진다.
+        HStack(alignment: .lastTextBaseline, spacing: Theme.Space.xs) {
             if model.compact {
                 Button {
                     model.compact = false
                 } label: {
                     Image(systemName: "chevron.up").font(Theme.Glyph.field).accessibilityLabel(Text(.claudeExpand))
                 }
-                .buttonStyle(.ghost)
+                .buttonStyle(.toolbar).controlSize(.small)
                 .help(Text(.claudeExpand))
                 .frame(height: 0)
                 .alignmentGuide(.lastTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
@@ -123,9 +125,10 @@ struct ChatComposer: View {
                 Task { await model.toggleVoice(course: course) }
             } label: {
                 Image(systemName: model.voice.state == .listening ? "mic.fill" : "mic").font(Theme.Glyph.field)
+                    .foregroundStyle(model.voice.state == .idle ? Theme.Palette.chromeIcon : accent.ink)
                     .symbolEffect(.pulse, isActive: model.voice.state != .idle)
             }
-            .buttonStyle(.ghost)
+            .buttonStyle(.toolbar).controlSize(.small)
             .disabled(!enabled || model.voice.state == .preparing)
             .help(Text(model.voice.state == .listening ? .claudeVoiceStop : .claudeVoiceStart))
             .accessibilityLabel(Text(model.voice.state == .listening ? .claudeVoiceStop : .claudeVoiceStart))
@@ -137,7 +140,7 @@ struct ChatComposer: View {
                 Image(systemName: sending ? "stop.fill" : "return").font(Theme.Glyph.field)
                     .accessibilityLabel(Text(sending ? .claudeStop : .claudeSend))
             }
-            .buttonStyle(.ghost)
+            .buttonStyle(.toolbar).controlSize(.small)
             .disabled(!enabled || (!sending && question.isEmpty))
             .help(Text(sending ? .claudeStop : .claudeSend))
             // 버튼은 글 한 줄보다 크다. 줄의 높이에 들어가면 마지막 줄 아래로만 나와, 글이 여러 줄일 때 아래 여백이 위보다
