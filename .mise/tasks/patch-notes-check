@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-#MISE description="Fail a PR that changes app/ or sources/ without a patch notes item or the no-patch-notes label: the changed paths on stdin, the body in PR_BODY, the labels one per line in PR_LABELS; --body-only reads just a body on stdin"
+#MISE description="Fail a PR that changes app/ or sources/ without a patch notes item or the no-patch-notes label, or that has a feat note without exactly one of release/minor and release/patch: the changed paths on stdin, the body in PR_BODY, the labels one per line in PR_LABELS; --body-only prints the kinds of a body on stdin; --level-only checks the labels for a body on stdin"
 # 패치 노트 검사는 PR 본문이나 라벨만 바뀌어도 다시 돌아야 해서 Linux 러너에서 돈다(docs/ci.md). Linux에서는 패키지를 빌드할
-# 수 없어(Tectonic xcframework, macOS 플랫폼) PatchNotes.items를 부르지 못하므로 같은 읽기를 여기에 옮겨 둔다. 두 읽기가
-# 같은지는 FolioDevTests(patch-notes-check-tests.swift)가 같은 본문으로 비교한다. 한쪽을 고치면 다른 쪽도 고친다.
+# 수 없어(Tectonic xcframework, macOS 플랫폼) PatchNotes.items와 ReleasePlan.level을 부르지 못하므로 같은 읽기와 판단을
+# 여기에 옮겨 둔다. 둘이 같은지는 FolioDevTests(patch-notes-check-tests.swift)가 같은 입력으로 비교한다. 한쪽을 고치면
+# 다른 쪽도 고친다.
 set -euo pipefail
 
 label=no-patch-notes
+minor=release/minor
+patch=release/patch
 
 trim() {
   local s=$1
@@ -13,10 +16,10 @@ trim() {
   printf '%s' "${s%"${s##*[![:space:]]}"}"
 }
 
-# PatchNotes.items(in:)처럼 `## 패치 노트` 절에서 `- <종류>: <글>` 줄을 찾는다. 다음 1, 2단계 제목에서 절이 끝나고,
-# 끝의 앱 링크 `(folio://…)`만 있는 줄은 항목이 아니다.
-has_item() {
-  local line section=false level rest text
+# PatchNotes.items(in:)처럼 `## 패치 노트` 절에서 `- <종류>: <글>` 줄을 찾아 항목마다 종류를 한 줄씩 쓴다. 다음 1, 2단계
+# 제목에서 절이 끝나고, 끝의 앱 링크 `(folio://…)`만 있는 줄은 항목이 아니다.
+kinds() {
+  local line section=false level rest kind text
   while IFS= read -r line || [ -n "$line" ]; do
     line=$(trim "${line%$'\r'}")
     if [[ $line =~ ^(#{1,6})([[:space:]].*)?$ ]]; then
@@ -30,19 +33,50 @@ has_item() {
     fi
     $section || continue
     [[ $line =~ ^[-*][[:space:]]*(feat|fix|change)\ *:(.*)$ ]] || continue
+    kind=${BASH_REMATCH[1]}
     text=$(trim "${BASH_REMATCH[2]}")
     if [[ $text =~ ^(.*)\(folio://[^[:space:]]*\)$ ]]; then text=$(trim "${BASH_REMATCH[1]}"); fi
-    [ -n "$text" ] && return 0
+    if [ -n "$text" ]; then echo "$kind"; fi
   done
-  return 1
+  return 0
 }
 
-# --body-only는 테스트가 본문 하나만 검사할 때 쓴다. Foundation의 Process는 환경 변수의 한글을 풀어 쓴 꼴(NFD)로 넘기므로
+has_label() { grep -qxF "$1" <<<"${PR_LABELS:-}"; }
+
+# ReleasePlan.level처럼 버전을 정했는지 본다. feat 노트가 있는 PR은 두 라벨 중 하나가 있어야 하고, 둘 다 있으면 정하지 않은
+# 것이다. 라벨이 없을 때 patch로 넘기면 아무도 정하지 않은 채 patch만 쌓인다.
+level_decided() {
+  local found=$1
+  if has_label "$minor" && has_label "$patch"; then
+    echo "::error::${minor}와 ${patch} 라벨이 함께 있습니다. 하나만 남깁니다."
+    return 1
+  fi
+  if has_label "$minor" || has_label "$patch"; then return 0; fi
+  if grep -qxF feat <<<"$found"; then
+    echo "::error::feat 노트가 있는 PR은 ${minor}나 ${patch} 라벨로 버전을 정해야 합니다. 기능 목록에 새 줄이 생기는 PR(새 화면, 새 시스템, 새 플랫폼)이면 ${minor}, 이미 있는 기능을 넓히거나 다듬는 PR이면 ${patch}를 붙입니다(docs/release.md)."
+    return 1
+  fi
+  return 0
+}
+
+# 두 옵션은 테스트가 본문 하나만 검사할 때 쓴다. Foundation의 Process는 환경 변수의 한글을 풀어 쓴 꼴(NFD)로 넘기므로
 # 이때는 본문을 표준 입력으로 받는다.
-if [ "${1:-}" = --body-only ]; then
-  has_item
-  exit
-fi
+case ${1:-} in
+  --body-only)
+    found=$(kinds)
+    [ -n "$found" ] || exit 1
+    printf '%s\n' "$found"
+    exit 0
+    ;;
+  --level-only)
+    level_decided "$(kinds)"
+    exit
+    ;;
+esac
+
+found=$(kinds <<<"${PR_BODY:-}")
+# 릴리스는 바뀐 경로를 보지 않고 본문의 노트로 버전을 내므로, 버전을 정했는지는 경로와 상관없이 본다.
+level_decided "$found" || exit 1
 
 touches=false
 while IFS= read -r path; do
@@ -52,11 +86,11 @@ if [ "$touches" = false ]; then
   echo "app/과 sources/를 바꾸지 않아 패치 노트가 없어도 됩니다."
   exit 0
 fi
-if grep -qxF "$label" <<<"${PR_LABELS:-}"; then
+if has_label "$label"; then
   echo "$label 라벨이 있어 패치 노트 없이 통과합니다."
   exit 0
 fi
-if has_item <<<"${PR_BODY:-}"; then
+if [ -n "$found" ]; then
   echo "패치 노트가 있습니다."
   exit 0
 fi

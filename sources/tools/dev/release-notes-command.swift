@@ -34,19 +34,18 @@ struct ReleaseNotesCommand: ParsableCommand {
         func run() throws {
             let latest = try ReleaseTags.latest(at: "HEAD")
             let prs = try MergedPullRequests.between(latest.map(ReleaseTags.name), and: "HEAD")
-            let bundles = try ReleaseBundles.all()
-            let steps = ReleasePlan.steps(after: latest, prs: prs, bundles: bundles, released: try ReleaseTags.releasedBundles())
-            guard !steps.isEmpty else {
+            let plan = ReleasePlan.plan(after: latest, prs: prs)
+            if plan.steps.isEmpty, plan.undecided.isEmpty {
                 print("No PR since \(latest.map(ReleaseTags.name) ?? "the start") has patch notes; nothing to release.")
                 return
             }
             var since = latest.map(ReleaseTags.name)
-            for step in steps {
+            for step in plan.steps {
                 let body = try ReleaseTags.body(for: step.version, at: step.commit, since: since)
-                let ends = step.bundles.isEmpty ? "" : " (ends \(step.bundles.joined(separator: ", ")))"
-                print("# Folio \(step.version)\(ends) at \(step.commit.prefix(8))\n\n\(body)\n")
+                print("# Folio \(step.version) at \(step.commit.prefix(8))\n\n\(body)\n")
                 since = step.commit
             }
+            if !plan.undecided.isEmpty { print(ReleasePlan.hold(plan.undecided)) }
         }
     }
 }
