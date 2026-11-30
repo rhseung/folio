@@ -13,6 +13,19 @@ if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
   echo "warning: shallow clone, the build number is not the commit count" >&2
 fi
 build=$(git rev-list --count HEAD 2>/dev/null || echo 0)
+# 팀 ID(`FOLIO_TEAM`)가 있을 때만 팀으로 서명하고 iCloud 권한을 넣는다. 없으면 CI와 다른 체크아웃이 지금처럼 서명 없이 빌드한다.
+# iCloud 권한은 유료 멤버십의 팀만 쓸 수 있어, 무료 개인 팀은 `FOLIO_ICLOUD=0`으로 뺀다. 번들 ID는 한 팀에만 등록되므로
+# 다른 팀은 `FOLIO_BUNDLE_ID`로 자기 것을 쓴다.
+identity="-"
+entitlements=""
+if [ -n "${FOLIO_TEAM:-}" ]; then
+  identity="Apple Development"
+  if [ "${FOLIO_ICLOUD:-1}" != 0 ]; then entitlements="app/resources/folio.entitlements"; fi
+fi
 mkdir -p .build
-printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$version" "$build" >.build/version.xcconfig
+{
+  printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$version" "$build"
+  printf 'FOLIO_SIGN_IDENTITY = %s\nFOLIO_SIGN_TEAM = %s\nFOLIO_SIGN_ENTITLEMENTS = %s\n' "$identity" "${FOLIO_TEAM:-}" "$entitlements"
+  printf 'FOLIO_BUNDLE_ID = %s\n' "${FOLIO_BUNDLE_ID:-com.rhseung.folio}"
+} >.build/version.xcconfig
 xcodegen generate

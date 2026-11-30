@@ -59,8 +59,13 @@ final class SettingsModel {
     }
 
     var folderPath: String {
-        workspace.gist.map { ($0.url.path as NSString).abbreviatingWithTildeInPath } ?? String(localized: .settingsNone)
+        guard let url = workspace.gist?.url else { return String(localized: .settingsNone) }
+        // 컨테이너의 경로는 iPad와 iPhone에서 앱 샌드박스 안의 긴 경로라, Files와 Finder에 보이는 이름으로 적는다.
+        return CloudContainer.contains(url) ? String(localized: .settingsCloudFolder) : (url.path as NSString).abbreviatingWithTildeInPath
     }
+
+    // 컨테이너에 GIST 폴더가 있는 동안은 다음 실행이 다시 컨테이너를 열므로, 다른 폴더를 골라도 남지 않는다.
+    var canPickFolder: Bool { workspace.gist.map { !CloudContainer.contains($0.url) } ?? true }
 
     // MARK: Declared rows
 

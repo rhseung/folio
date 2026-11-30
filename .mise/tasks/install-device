@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+#MISE description="Build this checkout's Release app with team signing (FOLIO_TEAM) and install it on the connected iPads and iPhones, or on the one named"
+#USAGE arg "[device]" help="Name or identifier of one device; every connected device when omitted"
+set -euo pipefail
+
+if [ -z "${FOLIO_TEAM:-}" ]; then
+  echo "error: FOLIO_TEAM is not set. Put your Apple Developer team ID in it (docs/release.md)." >&2
+  exit 1
+fi
+mise run generate
+
+# devicectl은 시뮬레이터도 함께 늘어놓으므로 실제 기기만 고른다. 기기 이름에는 빈칸이 있어 탭으로 나눈다.
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
+xcrun devicectl list devices --json-output "$list" >/dev/null
+want="${usage_device:-}"
+devices=$(jq -r --arg want "$want" '
+  .result.devices[]
+  | select(.hardwareProperties.reality == "physical")
+  | select(.hardwareProperties.deviceType == "iPad" or .hardwareProperties.deviceType == "iPhone")
+  | select(.connectionProperties.pairingState == "paired")
+  | select($want == "" or .deviceProperties.name == $want or .identifier == $want or .hardwareProperties.udid == $want)
+  | [.hardwareProperties.udid, .identifier, .deviceProperties.name] | @tsv' "$list")
+if [ -z "$devices" ]; then
+  echo "error: no paired iPad or iPhone${want:+ named $want}. Connect it, unlock it and trust this Mac." >&2
+  exit 1
+fi
+
+# 기기를 destination으로 줘야 xcodebuild가 그 기기를 팀에 등록하고 프로비저닝 프로파일에 넣는다. generic destination은
+# 이미 등록된 기기만 넣는다. 두 번째 기기부터는 바뀐 것이 없어 서명만 다시 한다.
+app="$FOLIO_DERIVED_DATA/Build/Products/Release-iphoneos/Folio.app"
+while IFS=$'\t' read -r udid identifier name; do
+  echo "building for $name"
+  # shellcheck disable=SC2086
+  xcodebuild -scheme Folio -configuration Release -destination "id=$udid" build -quiet \
+    -derivedDataPath "$FOLIO_DERIVED_DATA" -skipMacroValidation \
+    -allowProvisioningUpdates -allowProvisioningDeviceRegistration ${FOLIO_XCODEBUILD_FLAGS:-}
+  xcrun devicectl device install app --device "$identifier" "$app"
+  version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
+  build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
+  echo "installed $version ($build) on $name"
+done <<<"$devices"
