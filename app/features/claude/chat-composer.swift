@@ -21,9 +21,11 @@ struct ChatComposer: View {
         let enabled = model.hasKey, sending = model.sending
         VStack(spacing: 0) {
             if model.editing != nil { editingTab }
+            // 글은 왼쪽과 위아래에서 같은 거리를 둔다. 오른쪽은 단추의 원이 위아래와 같은 간격을 두도록 그보다 좁다.
             field(enabled: enabled, sending: sending)
-                .padding(.horizontal, Theme.Space.m)
-                .padding(.vertical, Theme.Space.l)
+                .padding(.leading, Theme.Space.m)
+                .padding(.trailing, Theme.Space.s)
+                .padding(.vertical, Theme.Space.m)
                 .floatingGlass()
         }
         // 접으면 바깥 패널이 없으므로 여백도 두지 않는다.
