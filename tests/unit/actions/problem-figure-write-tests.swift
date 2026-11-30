@@ -67,6 +67,19 @@ struct ProblemFigureWriteTests {
         #expect(try store.problemArt()[stem]?.model.figure != nil)
     }
 
+    // 두 지문의 번호를 맞바꾸는 파일이다. 번호로 먼저 찾으면 첫 줄이 "2"를 쓰던 지문을 덮어 두 지문이 같은 번호가 된다.
+    @Test func aStemWithAnIdIsFoundByItsIdBeforeItsNumber() throws {
+        let other = UUID()
+        try run(ProblemSave(course: Self.course, set: set, problems: [], groups: [ProblemGroup(id: other, number: "3", text: "Three.")]))
+        try run(
+            ProblemSave(
+                course: Self.course, set: set, problems: [],
+                groups: [ProblemGroup(id: other, number: "2", text: "Was three."), ProblemGroup(id: stem, number: "3", text: "Was two.")]))
+        let saved = try #require(try ActionContext(gist: gist, device: device).file(Self.course).problemSets.first)
+        #expect(saved.groups.map(\.id) == [stem, other] && saved.groups.map(\.number) == ["3", "2"])
+        #expect(saved.groups.map(\.text) == ["Was two.", "Was three."])
+    }
+
     @Test func aFigureThatFailsTheCheckOrAnUnknownNumberIsRefused() throws {
         let script = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>"#
         #expect(throws: ActionError.self) { try run(ProblemFigureWrite(course: Self.course, set: set, number: "1", figure: script)) }
