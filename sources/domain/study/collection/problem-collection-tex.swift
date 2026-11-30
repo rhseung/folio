@@ -15,8 +15,9 @@ import Foundation
 //   찍으면 바로 아래에 붙는 다음 문제의 윗선과 나란히 두 줄이 된다.
 // - 묶음의 제목(`\problemset`)과 지문(`\stem`)은 바로 찍지 않고 그 첫 문제가 올 때까지 들고 있다(`\titlebox`, `\stembox`).
 //   제목이나 지문만 쪽 끝에 남고 문제가 다음 쪽으로 넘어가는 것을 막으려면 셋의 높이를 더해 한 번에 판단해야 한다. 그래서
-//   묶음은 새 쪽에서 시작하지 않고, 앞 묶음의 쪽에 제목과 첫 문제가 들어가면 이어서 찍는다. 지문 바로 아래의 반 쪽 문제는
-//   칸에서 지문의 높이(`\stemroom`)를 뺀다. 빼지 않으면 지문 뒤의 half 두 개가 한 쪽에 들어가지 않는다. 빼고 남는 칸이
+//   묶음은 새 쪽에서 시작하지 않고, 앞 묶음의 쪽에 제목과 첫 문제가 들어가면 이어서 찍는다. 지문 바로 아래의 문제가 반 쪽
+//   이상의 칸(half, 또는 0.465 이상의 수)이면 칸에서 지문의 높이(`\stemroom`)를 뺀다. 빼지 않으면 지문 뒤의 반 쪽 칸 둘이
+//   한 쪽에 들어가지 않는다. 그보다 작은 칸은 빼지 않는다. 빼면 쓸 자리가 남지 않는다. 빼고 남는 칸이
 //   `\minprobheight`나 글의 높이보다 작으면 그 문제는 쪽의 남은 자리를 다 쓴다. 지문 높이를 그대로 빼면 칸 높이가 음수가 되어
 //   다음 문제가 같은 자리에 겹쳐 찍힌다. 칸을 다시 잴 때마다 지문을 다시 뺀다(`\probwantnow`). 새 쪽으로 넘긴 뒤에 빼지 않으면
 //   지문과 반 쪽 둘이 한 쪽에 들지 않는다. 지문이 쪽을 거의 다 차지해 문제 글이 들어갈 자리도 없으면 지문만 찍고 문제는 다음
@@ -155,7 +156,7 @@ enum ProblemCollectionTeX {
 
     private static let problemsMacros = #"""
         \setlist{nosep,leftmargin=*}
-        \newif\iftitleonpage \newif\ifprobnamed \newif\ifprobstarted \newif\ifprobruled
+        \newif\iftitleonpage \newif\ifprobnamed \newif\ifprobstarted \newif\ifprobruled \newif\ifstemcharged
         \newlength{\probheight} \newlength{\stemroom} \newlength{\titleroom} \newlength{\pageused} \newlength{\pagelimit}
         \newlength{\probgap}\setlength{\probgap}{2mm}
         \newlength{\titlegap}\setlength{\titlegap}{6mm}
@@ -226,10 +227,15 @@ enum ProblemCollectionTeX {
           \ifdim\probheight<\probneed \setlength{\probheight}{\probneed}\fi}
         \newcommand{\probwantnow}{%
           \probwantfor
-          \ifdim\stemroom>0pt\ifx\tmpsize\tmphalf
-            \addtolength{\probheight}{-\stemroom}%
-            \ifdim\probheight<\probfloor \let\tmpsize\tmpfull\fi
-          \fi\fi}
+          \ifdim\stemroom>0pt
+            \stemchargedfalse
+            \ifx\tmpsize\tmphalf \stemchargedtrue\fi
+            \ifprobnamed\else\ifdim\tmpsize\textheight<0.465\textheight\else \stemchargedtrue\fi\fi
+            \ifstemcharged
+              \addtolength{\probheight}{-\stemroom}%
+              \ifdim\probheight<\probfloor \let\tmpsize\tmpfull\fi
+            \fi
+          \fi}
         \newcommand{\probplace}{%
           \setlength{\probfloor}{\minprobheight}\ifdim\probneed>\probfloor \setlength{\probfloor}{\probneed}\fi
           \probaheadnow\probwantnow

@@ -94,8 +94,19 @@ struct ProblemCollectionTests {
             sections: ProblemCollection.sections(sets: [m], picked: Set(m.problems.map(\.id)), sheets: [:])
         ).problemsTeX
         #expect(tex.contains("\\setlength{\\minprobheight}{0.23\\textheight}"))
-        // 지문 아래의 반 쪽 칸에서 지문 높이를 빼고 남는 것이 모자라면 쪽의 남은 자리를 쓰고, 그것도 모자라면 쪽을 넘긴다.
-        #expect(tex.contains("\\addtolength{\\probheight}{-\\stemroom}%\n    \\ifdim\\probheight<\\probfloor \\let\\tmpsize\\tmpfull\\fi"))
+        // 지문 아래의 반 쪽 이상인 칸에서 지문 높이를 빼고 남는 것이 모자라면 쪽의 남은 자리를 쓰고, 그것도 모자라면 쪽을 넘긴다.
+        // 이름으로 정한 half뿐 아니라 수로 정한 칸(풀이 길이로 고른 0.465 이상)도 뺀다. 빼지 않으면 지문과 반 쪽 둘이 한 쪽에 들지
+        // 않는다.
+        #expect(tex.contains("\\ifx\\tmpsize\\tmphalf \\stemchargedtrue\\fi"))
+        #expect(tex.contains("\\ifprobnamed\\else\\ifdim\\tmpsize\\textheight<0.465\\textheight\\else \\stemchargedtrue\\fi\\fi"))
+        #expect(
+            tex.contains(
+                "\\ifstemcharged\n      \\addtolength{\\probheight}{-\\stemroom}%\n      \\ifdim\\probheight<\\probfloor \\let\\tmpsize\\tmpfull\\fi"
+            ))
+        // 틀의 0.465는 풀이 길이로 고른 반 쪽 칸(`ProblemSize.halfShare`)과 같은 값이어야 한다.
+        #expect(
+            ProblemSize.fallback(for: .written, solution: Array(repeating: "한 줄입니다.", count: 12).joined(separator: "\n"), halfLines: 12)
+                == .share(0.465))
         #expect(
             tex.contains(
                 "\\ifdim\\dimexpr\\pagelimit-\\pageused-\\probahead\\relax<\\probfloor\n    \\probflushahead\\newprobpage\\probaheadnow\\fi"
@@ -121,7 +132,7 @@ struct ProblemCollectionTests {
             tex.contains(
                 "\\ifdim\\dimexpr\\pageused+\\probahead+\\probheight\\relax>\\pagelimit\n        \\newprobpage\\probaheadnow\\probwantnow\\probcap\\fi"
             ))
-        #expect(tex.contains("\\newcommand{\\probwantnow}{%\n  \\probwantfor\n  \\ifdim\\stemroom>0pt\\ifx\\tmpsize\\tmphalf"))
+        #expect(tex.contains("\\newcommand{\\probwantnow}{%\n  \\probwantfor\n  \\ifdim\\stemroom>0pt\n    \\stemchargedfalse"))
         #expect(tex.contains("\\setlength{\\probahead}{\\dimexpr\\titleroom+\\stemroom\\relax}"))
         #expect(tex.contains("\\ifprobstarted\\else\\clearpage\\global\\probstartedtrue\\global\\pageused=0pt\\fi"))
         #expect(tex.contains("\\probplace\\probflushahead"))
