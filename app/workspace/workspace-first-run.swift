@@ -4,14 +4,14 @@ import Foundation
 
 extension Workspace {
     // 컨테이너에 GIST 폴더가 있으면 기억한 폴더보다 먼저 연다. 기기마다 다른 폴더를 열면 같은 과목이 두 곳에서 따로 고쳐진다.
-    // 기억한 폴더는 그때 잊는다. 옮기고 남긴 옛 폴더를 북마크가 따라가므로, 컨테이너가 잠깐 보이지 않는 날 그 사본을 열게 된다.
+    // 기억한 폴더도 컨테이너로 바꿔 둔다. 예전 북마크는 옮기고 남긴 옛 폴더를 따라가므로, 그대로 두면 컨테이너가 잠깐 보이지 않는
+    // 날이나 컨테이너를 모르는 이전 빌드가 그 사본을 열고 거기에 쓴다.
     // 컨테이너를 묻는 호출은 처음에 오래 걸릴 수 있어 Apple이 메인 스레드 밖에서 부르라고 하지만, 답을 알아야 첫 화면을 고를 수
     // 있고 그 전에 폴더가 없는 상태를 거치면 첫 실행 화면이 잠깐 보인다.
     func openAtLaunch() {
         let container = CloudContainer.documents()
         if let container, CloudContainer.holdsGIST(container) {
-            UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
-            openWhenHere(container, remember: false)
+            openWhenHere(container)
         } else if UserDefaults.standard.data(forKey: Self.bookmarkKey) != nil {
             openRemembered()
         } else if let container {
