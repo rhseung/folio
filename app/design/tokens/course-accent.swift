@@ -34,9 +34,12 @@ struct CourseAccent: Hashable {
         ),
     ]
 
-    // 과목의 것이 아닌 자리에 쓰는 무채색이다. `gray`와 달리 tint까지 무채색으로 정한다(`courseAccent`는 `gray`의 tint를
-    // 시스템 색에 맡긴다).
-    static let graphite = presets.first { $0.name == "graphite" }?.accent ?? gray
+    // 과목의 것이 아닌 자리에 쓰는 무채색이다. 색 대신 글자색을 쓴다. 채움이 라이트에서 검정, 다크에서 하양이라 회색
+    // 프리셋보다 또렷하고, 그 위의 글자는 반대로 뒤집힌다(`NoteStyle`의 `on-fill`). `gray`와 달리 tint도 정한다(`courseAccent`는
+    // `gray`의 tint를 시스템 색에 맡긴다).
+    static let neutral = CourseAccent(
+        light: Swatch.text.light, dark: Swatch.text.dark, inkLight: Swatch.text.light, inkDark: Swatch.text.dark,
+        fillLight: Swatch.text.light, fillDark: Swatch.text.dark)
 
     static func resolve(token stored: String, position: Int) -> CourseAccent {
         let token = CourseColor.token(stored, position: position)

@@ -21,7 +21,7 @@ struct WindowClaude: View {
     var body: some View {
         // 과목을 보는 칸이 없으면 과목 밖 대화다. 색은 과목의 것이 아니라는 표시로 무채색을 쓴다.
         let target = Self.target(panes: panes, folded: folded, workspace: workspace)
-        let accent = target.course.map { workspace.accent($0) } ?? .graphite
+        let accent = target.course.map { workspace.accent($0) } ?? .neutral
         VStack(alignment: .trailing, spacing: Theme.Space.m) {
             if shown {
                 let model = models.model(for: target.course, workspace: workspace)
