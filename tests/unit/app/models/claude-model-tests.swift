@@ -134,7 +134,7 @@ struct ClaudeModelTests {
         let answer = ChatMessage(role: .assistant, text: "답", at: .now)
         chat.messages = [ChatMessage(role: .user, text: "질문", at: .now), answer]
         let html = ClaudeModel.html(chat)
-        #expect(html.contains(#"<a href="folio://action/copy/\#(answer.id)" title="복사" aria-label="복사">"#))
+        #expect(html.contains(#"<a class="icon" href="folio://action/copy/\#(answer.id)" title="복사" aria-label="복사">"#))
         #expect(html.components(separatedBy: "folio://action/").count == 2)
         #expect(ClaudeModel.html(chat, partial: "쓰는 중").contains("쓰는 중"))
         #expect(!ClaudeModel.html(chat).contains("SQL("))

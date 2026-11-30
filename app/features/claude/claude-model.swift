@@ -537,10 +537,11 @@ final class ClaudeModel {
                     let applyAll =
                         offered < 2
                         ? ""
-                        : #"<div class="apply-all"><a href="folio://action/applyall/\#(m.id)">\#(String(localized: .claudeProposalApplyAll(offered)))</a></div>"#
+                        : #"<a class="apply-all" href="folio://action/applyall/\#(m.id)">\#(String(localized: .claudeProposalApplyAll(offered)))</a>"#
+                    // 복사와 "모두 적용"을 한 줄에 둔다. 따로 두면 오른쪽 단추 아래 왼쪽에 아이콘 하나가 떨어져 보인다.
                     return #"""
-                        <div class="msg assistant">\#(body)\#(proposals)\#(applyAll)<div class="actions">\#
-                        <a href="folio://action/copy/\#(m.id)" title="\#(copy)" aria-label="\#(copy)">\#(copyIcon)</a></div></div>
+                        <div class="msg assistant">\#(body)\#(proposals)<div class="actions">\#
+                        <a class="icon" href="folio://action/copy/\#(m.id)" title="\#(copy)" aria-label="\#(copy)">\#(copyIcon)</a>\#(applyAll)</div></div>
                         """#
                 }
             }
@@ -555,7 +556,8 @@ final class ClaudeModel {
 
     // 대화는 유리 패널 위에 놓인다. 웹 페이지는 `\.onGlass`를 받지 못하므로, 노트 CSS의 불투명한 채움(`--fill`,
     // `--code-fill`)을 여기서 글자색 wash로 바꿔 네이티브 구성 요소와 같은 규칙을 따르게 한다. 내 말풍선은 과목색으로 채우고
-    // 그 안의 변수를 흰 글자 기준으로 다시 정한다. 변수는 선언한 요소에서 계산되어 내려가기 때문이다.
+    // 그 안의 변수를 흰 글자 기준으로 다시 정한다. 변수는 선언한 요소에서 계산되어 내려가기 때문이다. 과목색 채움은 내 말풍선만
+    // 쓴다. 단추까지 채우면 오른쪽에 붙은 "모두 적용"이 말풍선처럼 보인다.
     static let css: String = {
         func mix(_ color: String, _ opacity: Double) -> String {
             "color-mix(in srgb, var(--\(color)) \(Int((opacity * 100).rounded()))%, transparent)"
@@ -569,19 +571,18 @@ final class ClaudeModel {
             .user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--accent-fill); color: var(--on-fill);
               --text: var(--on-fill); --wash: \(onFill); --fill: var(--wash); --code-fill: var(--wash); }
             .user a, .user a.wikilink.missing { color: inherit; background-image: none; text-decoration: underline; }
-            .actions { display: flex; margin-top: 8px; }
-            .actions a { display: inline-flex; padding: 6px; margin: -6px 0 -6px -6px; border-radius: 8px; color: var(--text-3); background-image: none; }
-            .actions a:hover { color: var(--text); background: var(--wash); background-image: none; border-radius: 8px; }
+            .actions { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+            .proposal + .actions { margin-top: 12px; }
+            .actions a.icon { display: inline-flex; padding: 6px; margin: -6px 0 -6px -6px; border-radius: 8px; color: var(--text-3); background-image: none; }
+            .actions a.icon:hover { color: var(--text); background: var(--wash); background-image: none; border-radius: 8px; }
             .actions svg { display: block; width: 16px; height: 16px; }
             .proposal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 13px; }
             .proposal .row { display: flex; align-items: baseline; gap: 12px; }
             .proposal .row > span:first-child { flex: 1; }
             .proposal .off, .proposal .done { color: var(--text-3); cursor: default; font-size: 12px; white-space: nowrap; }
-            .proposal .row > a, .apply-all a { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
-              white-space: nowrap; background-image: none; }
-            .proposal .row > a { background-color: \(tint); color: var(--accent-ink); }
-            .apply-all a { background-color: var(--accent-fill); color: var(--on-fill); }
-            .proposal .row > a:hover, .apply-all a:hover { background-image: none; border-radius: 999px; filter: brightness(0.94); }
+            .proposal .row > a, .actions a.apply-all { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+              white-space: nowrap; background-image: none; background-color: \(tint); color: var(--accent-ink); }
+            .proposal .row > a:hover, .actions a.apply-all:hover { background-image: none; border-radius: 999px; filter: brightness(0.94); }
             .proposal .why { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
             .change { margin-top: 8px; } .change summary { font-size: 12px; color: var(--text-2); cursor: default; }
             .diff { margin-top: 8px; padding: 4px 0; border-radius: 8px; background: var(--wash); overflow-x: auto;
@@ -591,13 +592,12 @@ final class ClaudeModel {
             .diff .del { background: color-mix(in srgb, var(--c-danger) 14%, transparent); }
             .diff .skip, .diff .label { color: var(--text-3); font-family: -apple-system, sans-serif; }
             .diff .gap { height: 8px; }
-            .apply-all { margin-top: 12px; text-align: right; }
             .figure { margin-top: 8px; padding: 8px; border-radius: 8px; background: color-mix(in srgb, var(--card) 72%, transparent);
               box-shadow: inset 0 0 0 1px var(--line-soft); }
             .figure img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto; }
             @media (pointer: coarse) {
-              .actions a { padding: 14px; margin: -14px 0 -14px -14px; }
-              .proposal .row > a, .apply-all a { padding: 14px 16px; }
+              .actions a.icon { padding: 14px; margin: -14px 0 -14px -14px; }
+              .proposal .row > a, .actions a.apply-all { padding: 14px 16px; }
             }
             """
     }()
