@@ -1,0 +1,136 @@
+import FolioActions
+import FolioDomain
+import FolioStorage
+import Foundation
+import Testing
+
+@testable import Folio
+
+@MainActor
+struct FolderRefresherTests {
+    let workspace: Workspace
+    let gist: GISTStore
+    let courseFile: URL
+
+    init() throws {
+        workspace = try fixtureWorkspace()
+        gist = try #require(workspace.gist)
+        courseFile = try #require(workspace.course(graphTheory)).store.courseFileURL
+    }
+
+    // 다른 기기나 `folio` CLI처럼 이 앱을 거치지 않고 쓴다.
+    func addExamOutside(_ title: String) throws {
+        try ExamAdd(course: graphTheory, title: title).run(ActionContext(gist: gist, device: UUID(), calendar: workspace.calendar))
+    }
+
+    func settle() async throws {
+        while !workspace.refresher.isSettled { try await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    func examTitles() -> [String] { workspace.course(graphTheory)?.file.exams.map(\.title) ?? [] }
+
+    @Test func aRefreshShowsWhatChangedOutside() async throws {
+        try addExamOutside("밖에서 넣은 시험")
+        let (notes, study, data) = (workspace.notesRevision, workspace.studyRevision, workspace.dataRevision)
+        #expect(!examTitles().contains("밖에서 넣은 시험"))
+        workspace.refresher.refresh()
+        try await settle()
+        #expect(examTitles().contains("밖에서 넣은 시험"))
+        #expect(workspace.notesRevision > notes && workspace.studyRevision > study && workspace.dataRevision > data)
+    }
+
+    // 앱이 앞으로 올 때마다 읽으므로, 바뀐 것이 없으면 열린 화면이 다시 읽지 않아야 한다.
+    @Test func aRefreshThatFindsNothingNewLeavesTheRevisionsAlone() async throws {
+        let (notes, study, data) = (workspace.notesRevision, workspace.studyRevision, workspace.dataRevision)
+        workspace.refresher.resume()
+        try await settle()
+        #expect(workspace.notesRevision == notes && workspace.studyRevision == study && workspace.dataRevision == data)
+    }
+
+    @Test func comingForwardAfterWatchingStoppedRereadsNotesAndCards() async throws {
+        let (notes, study) = (workspace.notesRevision, workspace.studyRevision)
+        workspace.refresher.pause()
+        workspace.refresher.resume()
+        try await settle()
+        #expect(workspace.notesRevision == notes + 1 && workspace.studyRevision == study + 1)
+    }
+
+    // 읽는 동안 이 앱이 쓴 것이 있으면 읽은 값은 그 쓰기보다 옛것이다.
+    @Test func aRefreshThatStartedBeforeAWriteDoesNotShowTheOlderFile() async throws {
+        workspace.refresher.refresh()
+        workspace.run(ExamAdd(course: graphTheory, title: "읽는 동안 넣은 시험"))
+        try addExamOutside("밖에서 넣은 시험")
+        try await settle()
+        #expect(examTitles().contains("읽는 동안 넣은 시험"))
+        #expect(examTitles().contains("밖에서 넣은 시험"))
+    }
+
+    @Test func aCourseStillInICloudStaysAsItWasShown() throws {
+        let before = try #require(workspace.course(graphTheory)).file
+        let transcript = workspace.transcript
+        let away: Set<URL> = [courseFile, gist.transcriptURL]
+        let reading = gist.read { away.contains($0) }
+        #expect(reading.waiting.count == 2)
+        #expect(!workspace.show(reading))
+        #expect(workspace.course(graphTheory)?.file == before)
+        #expect(workspace.transcript == transcript)
+        #expect(workspace.error == nil)
+    }
+
+    @Test func aCourseThatCannotBeReadIsReportedAndTheOthersStay() throws {
+        let count = workspace.courses.count
+        try Data("{".utf8).write(to: courseFile)
+        #expect(workspace.show(gist.read()))
+        #expect(workspace.course(graphTheory) == nil)
+        #expect(workspace.courses.count == count - 1)
+        #expect(workspace.error != nil)
+    }
+
+    @Test func aGoneFolderKeepsEverythingShown() throws {
+        let count = workspace.courses.count
+        try FileManager.default.removeItem(at: gist.url)
+        workspace.error = nil
+        #expect(!workspace.show(gist.read()))
+        #expect(workspace.courses.count == count)
+        #expect(workspace.error != nil)
+    }
+
+    // 이 앱의 쓰기도 file presenter로 돌아온다. 그것을 밖의 변경으로 읽으면 저장할 때마다 폴더를 다시 읽는다.
+    @Test func thisAppsOwnWritesAreNotReadAsOutsideChanges() throws {
+        let path = try #require(gist.relativePath(of: courseFile))
+        workspace.run(ExamAdd(course: graphTheory, title: "중간고사"))
+        workspace.refresher.changed(path, .folder)
+        #expect(workspace.refresher.pending.isEmpty)
+
+        let log = "\(path.dropLast(StandardLayout.courseFile.count))\(StandardLayout.logsFolder)/"
+        workspace.refresher.changed("\(log)\(workspace.device.uuidString).\(StandardLayout.logExtension)", .folder)
+        #expect(workspace.refresher.pending.isEmpty)
+        workspace.refresher.changed("\(log)\(UUID().uuidString).\(StandardLayout.logExtension)", .folder)
+        #expect(workspace.refresher.pending == .folder)
+    }
+
+    // 열린 화면은 노트를 main actor에서 읽는다. 아직 iCloud에 있는 노트를 읽게 하면 내려받을 때까지 화면이 멈춘다.
+    @Test func aNoteStillInICloudIsRereadOnlyAfterItArrives() throws {
+        let note = courseFile.deletingLastPathComponent().deletingLastPathComponent().appending(path: "\(CourseFolder.notes.rawValue)/a.md")
+        let path = try #require(gist.relativePath(of: note))
+        workspace.refresher.isAway = { $0 == note }
+        workspace.refresher.changed(path, .notes, file: note)
+        #expect(workspace.refresher.pending.isEmpty)
+        #expect(workspace.refresher.awaited == [note: .notes])
+
+        workspace.refresher.checkWaiting()
+        #expect(workspace.refresher.pending.isEmpty)
+
+        workspace.refresher.isAway = { _ in false }
+        workspace.refresher.checkWaiting()
+        #expect(workspace.refresher.pending == .notes)
+        #expect(workspace.refresher.awaited.isEmpty)
+    }
+
+    @Test func outsideChangesAddUpUntilTheBatchIsShown() throws {
+        let folder = try #require(gist.relativePath(of: courseFile.deletingLastPathComponent().deletingLastPathComponent()))
+        workspace.refresher.changed("\(folder)/\(CourseFolder.notes.rawValue)/a.md", .notes)
+        workspace.refresher.changed("\(folder)/\(StandardLayout.metadataFolder)/\(StandardLayout.cardsFolder)/a.json", .study)
+        #expect(workspace.refresher.pending == [.notes, .study])
+    }
+}

@@ -403,7 +403,7 @@ struct RootView: View {
         .environment(\.unlockGrades) { Task { await workspace.unlockGrades() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { workspace.lockGrades() }
-            if phase == .active { workspace.reload() }
+            if phase == .active { workspace.refresher.resume() }
         }
         .alert(Text(.rootErrorTitle), isPresented: .constant(workspace.error != nil)) {
             Button(.commonOk) { workspace.error = nil }

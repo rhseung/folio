@@ -49,9 +49,9 @@ final class Workspace {
     var releaseNotes = ReleaseNotes()
     var lms = LMSConnection()
     var diagnostics = DiagnosticLog()
-    @ObservationIgnored private var watcher: GISTWatcher?
-    @ObservationIgnored private var lastOwnWrite = Date.distantPast
-    @ObservationIgnored private var pendingReload: Task<Void, Never>?
+    @ObservationIgnored private(set) lazy var refresher = FolderRefresher(workspace: self)
+    // 화면에 보이는 문서가 바뀐 횟수다. main actor 밖에서 읽는 동안 이 값이 바뀌면 읽은 것이 화면보다 옛것일 수 있다.
+    @ObservationIgnored private(set) var shown = 0
 
     let device = LocalDevice.id()
     var calendar = Calendar.current
@@ -100,63 +100,79 @@ final class Workspace {
         }
         folderTrouble = nil
         folderWait?.cancel()
-        gist = GISTStore(url: url)
-        watcher?.stop()
-        watcher = GISTWatcher(url: url) { [weak self] in Task { @MainActor in self?.changedOutside() } }
+        let store = GISTStore(url: url)
+        gist = store
+        refresher.watch(store)
         reload()
     }
 
-    // iCloud 동기화는 많은 파일을 건드리므로 한 묶음마다 한 번만 다시 읽는다. 앱 자신의 쓰기도 presenter로 돌아오지만 이미
-    // 보이고 있으므로 건너뛴다.
-    private func changedOutside() {
-        guard Date.now.timeIntervalSince(lastOwnWrite) > 2 else { return }
-        pendingReload?.cancel()
-        pendingReload = Task {
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            reload()
-        }
-    }
-
-    // 파일마다 따로 읽는다. 실패한 파일은 전에 보이던 값을 유지하고 보고된다. 그렇지 않으면 모든 과목이 사라지거나, 빈
-    // 파일로 대신 읽혀 다음 저장이 실제 파일을 덮어쓴다.
+    // 폴더를 열 때, 이 앱의 액션이 폴더 구조나 공유 문서를 바꿨을 때, 사용자가 다시 읽기를 눌렀을 때 부른다. 부른 쪽이 바로
+    // 다음 줄에서 읽은 값을 쓰므로 main actor에서 읽는다. 앱 밖의 변경은 `FolderRefresher`가 main actor 밖에서 읽는다.
     func reload() {
         guard let gist else { return }
-        var problems: [String] = []
-        func attempt<T>(_ name: String, _ read: () throws -> T) -> T? {
-            do { return try read() } catch { problems.append("\(name): \(error)"); return nil }
-        }
-        func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+        let reading = gist.read()
+        show(reading)
+        reread([.folder, .notes, .study])
+        recoverRecordings()
+        if !reading.waiting.isEmpty || reading.courses?.contains(where: { $0.conflicts == .away }) == true { refresher.refresh() }
+    }
 
-        transcript =
-            attempt("transcript.json") { exists(gist.transcriptURL) ? try gist.loadTranscript().model : Transcript() } ?? transcript
-        let loadedCatalog = attempt("catalog.json") { exists(gist.catalogURL) ? try gist.loadCatalog().model : Catalog() }
-        catalog = loadedCatalog ?? catalog
-        catalogLoaded = loadedCatalog != nil
-        settings = attempt("settings.json") { try gist.loadSettings().model } ?? settings
+    // 읽지 못한 파일은 전에 보이던 값을 유지하고 보고한다. 그렇지 않으면 모든 과목이 사라지거나, 빈 파일로 대신 읽혀 다음
+    // 저장이 실제 파일을 덮어쓴다. 아직 iCloud에 있는 파일도 전의 값을 두지만 보고하지 않는다. 내려받으면 다시 읽는다. 값이
+    // 그대로면 다시 넣지 않아, 바뀐 것이 없는 다시 읽기가 화면을 다시 그리지 않는다. 바뀐 것이 있으면 true다.
+    @discardableResult
+    func show(_ reading: FolderReading) -> Bool {
+        var problems = reading.failures.map { "\($0.file ?? String(localized: .workspaceCourseFolders)): \($0.reason)" }
+        var changed = false
+        if let read = reading.transcript, read != transcript { (transcript, changed) = (read, true) }
+        if let read = reading.catalog, read != catalog { (catalog, changed) = (read, true) }
+        if catalogLoaded != (reading.catalog != nil) { catalogLoaded = reading.catalog != nil }
+        if let read = reading.settings, read != settings { (settings, changed) = (read, true) }
 
-        let stores = attempt(String(localized: .workspaceCourseFolders)) { try gist.courseStores() } ?? []
-        var seen = Set<UUID>()
-        courses = stores.compactMap { store in
-            // folio:not-an-action iCloud conflict copies are merged by item ID before the course is read
-            _ = attempt(store.url.lastPathComponent) { try store.resolveConflicts() }
-            guard let course = attempt(store.url.lastPathComponent, { LoadedCourse(store: store, document: try store.load()) }) else {
-                return nil
+        if let read = reading.courses {
+            var seen = Set<UUID>()
+            var loaded: [LoadedCourse] = []
+            var events: [UUID: [LoggedEvent]] = [:]
+            for course in read {
+                guard
+                    var entry = course.document.map({ LoadedCourse(store: course.store, document: $0) })
+                        ?? courses.first(where: { $0.store.url == course.store.url })
+                else { continue }
+                if course.conflicts == .here {
+                    do {
+                        // folio:not-an-action iCloud conflict copies are merged by item ID before the course is shown
+                        if try course.store.resolveConflicts() {
+                            entry.document = try course.store.load()
+                            refresher.wrote(course.store.courseFileURL)
+                        }
+                    } catch { problems.append("\(course.store.url.lastPathComponent): \(error)") }
+                }
+                guard seen.insert(entry.id).inserted else {
+                    problems.append(String(localized: .workspaceDuplicateCourseId(course.store.url.lastPathComponent)))
+                    continue
+                }
+                loaded.append(entry)
+                events[entry.id] = course.studyEvents ?? studyEvents[entry.id] ?? []
             }
-            guard seen.insert(course.id).inserted else {
-                problems.append(String(localized: .workspaceDuplicateCourseId(store.url.lastPathComponent)))
-                return nil
-            }
-            return course
+            let same =
+                loaded.count == courses.count
+                && zip(loaded, courses).allSatisfy { new, old in
+                    new.store.url == old.store.url && new.document.fileVersion == old.document.fileVersion && new.file == old.file
+                }
+            if !same { (courses, changed) = (loaded, true) }
+            if events != studyEvents { (studyEvents, changed) = (events, true) }
         }
-
-        studyEvents = Dictionary(keepingFirst: courses.map { c in (c.id, Self.studyEvents(c.store)) })
 
         if !problems.isEmpty { error = String(localized: .workspaceUnreadableFiles) + "\n" + problems.joined(separator: "\n") }
-        notesRevision += 1
-        studyRevision += 1
-        dataRevision += 1
-        recoverRecordings()
+        shown += 1
+        return changed
+    }
+
+    // 노트와 카드는 문서에 없고 화면이 디스크에서 읽으므로, 값을 올려 열린 화면이 다시 읽게 한다.
+    func reread(_ change: OutsideChange) {
+        if change.contains(.notes) { notesRevision += 1 }
+        if change.contains(.study) { studyRevision += 1 }
+        if !change.isEmpty { dataRevision += 1 }
     }
 
     // MARK: Queries
@@ -344,7 +360,8 @@ final class Workspace {
     }
 
     func show(_ ctx: ActionContext) {
-        lastOwnWrite = .now
+        refresher.wrote(ctx.changes.flatMap { [$0.path, $0.to].compactMap { $0 } })
+        shown += 1
         dataRevision += 1
         if ctx.changes.contains(where: \.touchesNotes) { notesRevision += 1 }
         if ctx.changes.contains(where: \.touchesStudy) { studyRevision += 1 }
@@ -367,7 +384,6 @@ final class Workspace {
     }
 
     func perform(_ action: () throws -> Void) {
-        lastOwnWrite = .now
         do { try action() } catch { self.error = "\(error)" }
     }
 }

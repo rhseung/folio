@@ -33,9 +33,6 @@ launch-environment	sources/cli/output/output.swift	ProcessInfo.processInfo.envir
 launch-environment	sources/cli/output/style.swift	ProcessInfo.processInfo.environment
 layer	app/features/assignments/assignment-menu-source.swift	FileManager in a screen
 layer	app/features/notes/editor/text-file-model.swift	FileManager in a screen
-layout-name	app/workspace/workspace.swift	"catalog.json"
-layout-name	app/workspace/workspace.swift	"settings.json"
-layout-name	app/workspace/workspace.swift	"transcript.json"
 minute-timeline	app/features/study/today/today-view.swift	TimelineView(.periodic)
 screen-toolbar	app/features/courses/semester/semester-view.swift	.toolbar
 ui-string	app/features/grades/grades-model.swift	"학기"

@@ -172,7 +172,8 @@ FolioGen  ->  FolioActions   (액션 목록과 CLI 명령, 명령 트리를 쓴�
 - **뷰**: 모델을 읽고 배치만 한다. `body`에서 묶기, 거르기, 세기를 하지 않고 `workspace`를 직접 부르지 않는다(`view-body-logic`, `view-workspace-call`). 뷰는 `@State private var model`을 `init(workspace:)`에서 만들고, `@State`는 시트, 마우스 올림, 포커스 같은 화면 상태에만 쓴다.
 - **Workspace**: 폴더 읽기, 파일 감시, 액션 실행, `can`/`refusal`/`confirmation`만 맡는다. 한 기능만 쓰는 함수는 그 기능의 모델에 둔다. 한 기능이 다른 기능의 모델을 쓰지 않는다(`app-direction`).
 - 파생 계산 중 데이터의 규칙(주차 묶기, 빠진 복습 노트 판단)은 `FolioDomain`에 두고 `swift test`로 검사한다. 화면에만 필요한 계산은 모델에 둔다.
-- `course.json` 밖의 파일을 읽는 목록(노트, 카드, 풀이 기록)은 `workspace.notesRevision`과 `studyRevision`이 바뀔 때 다시 읽는다. 두 값은 `Workspace`가 액션 결과의 `changes`와 폴더 전체 다시 읽기로만 올린다. 화면이 직접 올리지 않으므로 어느 화면이나 Claude 패널, CLI로 써도 열린 목록에 나타난다.
+- `course.json` 밖의 파일을 읽는 목록(노트, 카드, 풀이 기록)은 `workspace.notesRevision`과 `studyRevision`이 바뀔 때 다시 읽는다. 두 값은 `Workspace`가 액션 결과의 `changes`, 앱 밖의 변경(`OutsideChange`), 폴더 전체 다시 읽기로만 올린다. 화면이 직접 올리지 않으므로 어느 화면이나 Claude 패널, CLI, 다른 기기로 써도 열린 목록에 나타난다.
+- 앱 밖의 변경(다른 기기의 iCloud 동기화, CLI)은 `GISTWatcher`가 받고, 어느 경로가 무엇을 다시 읽게 하는지는 `FolioDomain`의 `OutsideChange` 하나가 정한다. 화면이 revision으로 다시 읽는 파일 종류를 더하면 이 규칙에도 더한다. 문서(`course.json`, `transcript.json`, `catalog.json`, `settings.json`)와 공부 기록은 `FolderRefresher`가 main actor 밖에서 읽어(`GISTStore.read()`) 바뀐 것만 반영한다. 앱이 앞으로 올 때도 이렇게 읽는다. 아직 iCloud에 있는 파일은 읽지 않고 전에 보이던 값을 두며, 내려받으면 다시 읽는다. `Workspace.reload()`는 폴더를 열 때나 이 앱의 액션 바로 뒤처럼 읽은 값을 다음 줄에서 써야 할 때만 main actor에서 읽는다.
 - 열린 편집기(노트, 텍스트 파일)도 `notesRevision`이 바뀌면 디스크를 마지막으로 읽거나 쓴 내용과 비교한다. 저장하지 않은 변경이 없으면 본문과 메타를 다시 읽고, 있으면 덮어쓰지 않고 충돌로 묻는다. 메타는 처음 연 `NoteFile`이 아니라 지금의 `course.json`에서 읽는다.
 - 다른 화면이나 항목으로 옮길 때는 `@Environment(\.openLink)`에 `AppLink`를 넘긴다. 화면이 목적지를 직접 고르거나 링크 여는 법을 따로 구현하지 않는다. 그래야 모든 이동이 창의 기록 하나에 들어간다. 화면은 창이 지금 가리키는 곳을 `\.place`로 받아 따라가고, 자기 안에서 연 것(파일, 단원, 노트)은 다시 링크로 알린다.
 - **화면 계약**: 화면은 앱 링크 하나를 그린다. 링크에서 화면을 고르는 곳은 `app/window/screen.swift`의 `Screen(entry)` 하나다. 창의 본문, 칸, iPhone이 모두 이것으로 그린다.

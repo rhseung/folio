@@ -5,6 +5,8 @@ import SwiftUI
 struct FolioApp: App {
     @State private var workspace = Workspace()
     @State private var paneMemory = Self.hostingTests ? nil : PaneMemoryStore.forThisRun()
+    // 앱에서 읽으면 모든 창을 합친 값이다. 창 하나가 뒤로 가도 다른 창이 보이면 `.background`가 아니다.
+    @Environment(\.scenePhase) private var scenePhase
     private static let hostingTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     static let mainWindow = "main"
 
@@ -32,6 +34,7 @@ struct FolioApp: App {
                 .buttonStyle(.pointing(.automatic))
         }
         .defaultSize(Theme.Size.windowIdeal)
+        .onChange(of: scenePhase) { _, phase in if phase == .background { workspace.refresher.pause() } }
         #if os(macOS)
         .defaultWindowPlacement { _, context in
             WindowPlacement(.center, size: WindowSize.opening(in: context.defaultDisplay.visibleRect.size))
