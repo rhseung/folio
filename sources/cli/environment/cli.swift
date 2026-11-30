@@ -47,6 +47,12 @@ enum CLI {
 
     static func context(_ options: GlobalOptions) throws -> ActionContext {
         Picker.enable(options)
-        return ActionContext(gist: try gist(options), device: device, now: now, dryRun: options.dryRun && staging?.writes != true)
+        let ctx = ActionContext(gist: try gist(options), device: device, now: now, dryRun: options.dryRun && staging?.writes != true)
+        // 문제집에 넣는 그림은 액션이 이것으로 그린다. 명령마다 따로 그려 넘기면 `folio run`과 MCP 도구처럼 그 일을 하지 않는
+        // 길이 생긴다.
+        #if os(macOS)
+        ctx.drawsFigure = PageRender.figurePDF
+        #endif
+        return ctx
     }
 }

@@ -18,6 +18,10 @@ public final class ActionContext {
     // 승인한 제안을 실행하는 중이면 그 ID다. 과목 문서를 바꿀 때 함께 남기고, 이미 남아 있으면 다시 적용하지 않는다.
     public var proposal: ActionProposal?
     private var proposalCourses: Set<UUID> = []
+    // 그림(SVG)을 벡터 PDF 한 쪽으로 그린다. 그리는 일은 WebKit이 해서 이 모듈에는 없고, 그릴 수 있는 쪽(명령줄)이 넣는다.
+    // 그리지 못한 그림은 nil이다. 액션이 직접 그리게 한 것은 부르는 쪽이 미리 그려 넘기던 때에 `folio run`과 MCP 도구가
+    // 그 일을 빠뜨려 문제집이 그림 없이 만들어졌기 때문이다.
+    public var drawsFigure: ((String) -> Data?)?
 
     private var stores: [UUID: CourseStore]?
     private var courseDocs: [UUID: StoredDocument<CourseFile>] = [:]

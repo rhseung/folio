@@ -261,28 +261,76 @@ struct BookletMakeTests {
         #expect(try store.readText("Study/EC4207-기말 02 Hall의 정리-Proofs.pdf") == "%PDF again" && after.violations.isEmpty)
     }
 
-    // 증명 안의 그림은 풀이집의 풀이에, 노트에 쓴 자리에 들어간다. SVG를 PDF로 그리는 일은 WebKit이 있는 쪽이 한다.
+    static let figure = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>"#
+
+    func drawFigure() throws {
+        try FileManager.default.createDirectory(at: try store.fileURL("Notes/assets"), withIntermediateDirectories: true)
+        try store.writeText("Notes/assets/hall-proof.svg", text: Self.figure)
+    }
+
+    // 증명 안의 그림은 풀이집의 풀이에, 노트에 쓴 자리에 들어간다. SVG를 PDF로 그리는 일은 WebKit이 있는 쪽이 넣어 준
+    // `drawsFigure`가 하고, 액션이 그것을 불러 그린다.
     @Test func aProofsFiguresArePlacedWhereTheNoteHasThem() throws {
         try translate()
         let theorem = NoteTheorem.problemID(note: note, name: Self.hall)
         let make = BookletMake(course: Self.course, note: note, kind: .proof)
         let ctx = ActionContext(gist: gist, device: device, now: now)
         // 그림 파일을 읽지 못하면 넣을 것이 없고, 그 자리는 그림 없이 찍는다.
-        #expect(try make.proofFigures(ctx).isEmpty)
+        #expect(try ProblemCollectionFiles.proofFigures(store: store, file: file()).isEmpty)
         #expect(try !make.files(ctx).collection.solutionsTeX.contains("\\artfigure{art-"))
 
-        let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>"#
-        try FileManager.default.createDirectory(at: try store.fileURL("Notes/assets"), withIntermediateDirectories: true)
-        try store.writeText("Notes/assets/hall-proof.svg", text: svg)
+        try drawFigure()
         // 자리의 경로는 노트가 있는 폴더를 기준으로 읽는다. 정리와 증명 사이의 그림은 증명의 그림이 아니다.
-        #expect(try make.proofFigures(ctx) == [theorem: ["assets/hall-proof.svg": svg]])
+        #expect(try ProblemCollectionFiles.proofFigures(store: store, file: file()) == [theorem: ["assets/hall-proof.svg": Self.figure]])
         #expect(try ProblemCollectionFiles.proofFigures(store: store, file: file(), sets: [homework]).isEmpty)
 
-        let art = [theorem: ProblemCollectionFiles.Art(proof: ["assets/hall-proof.svg": Data("%PDF figure".utf8)])]
-        let f = try make.files(ctx, art: art)
+        var asked: [String] = []
+        ctx.drawsFigure = { svg in
+            asked.append(svg)
+            return Data("%PDF figure".utf8)
+        }
+        let f = try make.files(ctx)
+        #expect(asked == [Self.figure])
         let built = "art-\(theorem.uuidString)-proof-1.pdf"
         #expect(f.collection.solutionsTeX.contains("\\method{}\n\\artfigure{\(built)}\n\n$|X|$에 대한 \\textbf{귀납법}으로 보인다."))
         #expect(!f.collection.problemsTeX.contains("\\artfigure{art-") && !f.collection.solutionsTeX.contains("notefigure"))
+        #expect(ctx.notes.isEmpty)
+    }
+
+    // 그릴 수 없는 곳에서 직접 빌드하면 그림이 빠진 문제집이 성공으로 보인다. 그래서 그림이 든 문제집은 dry-run에서도 만들지
+    // 않고 알린다. 앱처럼 빌드해 둔 PDF를 넘기면 그림은 그 PDF에 있으므로 받는다.
+    @Test func aBookletWithFiguresIsNotBuiltWhereTheyCannotBeDrawn() throws {
+        try translate()
+        try drawFigure()
+        let make = BookletMake(course: Self.course, note: note, kind: .proof)
+        for dryRun in [true, false] {
+            let reason = try #require(refusal { try run(make, dryRun: dryRun) })
+            #expect(reason.contains("그림이 1개") && reason.contains("그릴 수 없어서"), "\(reason)")
+        }
+        #expect(try file().booklets.isEmpty)
+        #expect(try !FileManager.default.fileExists(atPath: store.fileURL("Study/EC4207-기말 02 Hall의 정리-Proofs.pdf").path))
+
+        let drawing = ActionContext(gist: gist, device: device, now: now, dryRun: true)
+        drawing.drawsFigure = { _ in Data("%PDF figure".utf8) }
+        // dry-run은 거절할지만 보고 그리지 않는다.
+        let f = try make.files(drawing)
+        #expect(!f.collection.solutionsTeX.contains("\\artfigure{art-"))
+        try run(
+            BookletMake(
+                course: Self.course, note: note, kind: .proof, pdf: try built("%PDF app", of: f.problemsTeX),
+                solutionsPDF: try built("%PDF app solutions", of: f.solutionsTeX)))
+        #expect(try store.readText("Study/EC4207-기말 02 Hall의 정리-Proofs.pdf") == "%PDF app")
+    }
+
+    // 하나씩 그리지 못한 그림은 빼고 어느 문제인지 남긴다. 그 자리는 그림 없이 찍는다.
+    @Test func aFigureThatFailsToDrawIsLeftOutAndNamed() throws {
+        try translate()
+        try drawFigure()
+        let ctx = ActionContext(gist: gist, device: device, now: now)
+        ctx.drawsFigure = { _ in nil }
+        let f = try BookletMake(course: Self.course, note: note, kind: .proof).files(ctx)
+        #expect(!f.collection.solutionsTeX.contains("\\artfigure{art-"))
+        #expect(ctx.notes.count == 1 && ctx.notes[0].contains("1개") && ctx.notes[0].contains("기말 02 Hall의 정리"), "\(ctx.notes)")
     }
 
     @Test func englishIsWrittenForTheNotesTheoremsOnly() throws {

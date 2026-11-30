@@ -97,4 +97,45 @@ struct ProblemFigureWriteTests {
         #expect(files.collection.art.keys.sorted() == [one] && files.collection.art[one]?.figure == "art-\(one.uuidString).pdf")
         #expect(files.collection.problemsTeX.contains("\\artfigure{art-\(one.uuidString).pdf}"))
     }
+
+    // 문제집을 직접 빌드하는 액션은 고른 문제와 그 지문의 다시 그린 그림을 `drawsFigure`로 그린다. 고르지 않은 문제의 그림은
+    // 그리지 않는다. 그리면 문제집마다 과목의 그림을 모두 그리게 된다.
+    @Test func aCollectionDrawsTheArtOfItsProblemsAndTheirStems() throws {
+        try run(ProblemFigureWrite(course: Self.course, set: set, number: "1", figure: Self.svg))
+        try run(ProblemFigureWrite(course: Self.course, set: set, number: "2", figure: Self.svg))
+        try run(ProblemFigureWrite(course: Self.course, set: set, number: "2a", solutionFigure: Self.svg))
+        let file = try ActionContext(gist: gist, device: device).file(Self.course)
+        let part = try problem("2a")
+        let ctx = ActionContext(gist: gist, device: device, now: now)
+        var drawn = 0
+        ctx.drawsFigure = { _ in
+            drawn += 1
+            return Data("%PDF art".utf8)
+        }
+        let art = try ProblemCollectionFiles.art(ctx, store: store, file: file, problems: [part])
+        #expect(drawn == 2 && Set(art.keys) == [stem, part])
+        #expect(art[stem]?.figure != nil && art[part]?.solution != nil && art[part]?.figure == nil)
+        // 문제를 고르지 않으면 묶음의 모든 문제다.
+        #expect(try ProblemCollectionFiles.art(ctx, store: store, file: file, sets: [set]).count == 3)
+        #expect(ctx.notes.isEmpty)
+
+        // 하나씩 그리지 못한 그림은 빼고 어느 문제인지 남긴다. 그 문제는 문제지에서 자른 그림으로 찍힌다.
+        ctx.drawsFigure = { _ in nil }
+        #expect(try ProblemCollectionFiles.art(ctx, store: store, file: file, problems: [part]).isEmpty)
+        #expect(ctx.notes.count == 1 && ctx.notes[0].contains("2개") && ctx.notes[0].contains("Midterm 2, Midterm 2a"), "\(ctx.notes)")
+    }
+
+    // 그릴 수 없는 곳에서 직접 빌드하면 다시 그린 그림이 빠진 문제집이 성공으로 보인다. 그래서 만들지 않고 알린다.
+    @Test func aCollectionWithArtIsNotBuiltWhereItCannotBeDrawn() throws {
+        try run(ProblemFigureWrite(course: Self.course, set: set, number: "1", figure: Self.svg))
+        for dryRun in [true, false] {
+            do {
+                try run(ProblemCollectionBuild(course: Self.course, sets: [set]), dryRun: dryRun)
+                Issue.record("built without its figure")
+            } catch ActionError.rule(let reason) {
+                #expect(reason.contains("그림이 1개") && reason.contains("그릴 수 없어서"), "\(reason)")
+            }
+        }
+        #expect(try !FileManager.default.fileExists(atPath: store.fileURL("Study/EC4207-Practice-Problems.pdf").path))
+    }
 }

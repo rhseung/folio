@@ -135,8 +135,9 @@ public struct ProblemCollectionFiles: Sendable {
         return set
     }
 
-    // 문제나 지문 하나의 다시 그린 그림(`ProblemArt`)을 PDF로 그린 것이다. SVG를 PDF로 그리는 일은 WebKit이 하므로 앱과
-    // CLI가 그려서 넘긴다. 넘기지 않은 항목은 문제지에서 자른 그림을 쓴다.
+    // 문제나 지문 하나의 다시 그린 그림(`ProblemArt`)을 PDF로 그린 것이다. SVG를 PDF로 그리는 일은 WebKit이 하므로 앱은
+    // 화면 밖에서 그려 넘기고, 액션이 직접 빌드할 때는 `art(_:store:file:problems:sets:)`가 그린다. 넘기지 않은 항목은
+    // 문제지에서 자른 그림을 쓴다.
     public struct Art: Sendable {
         public var figure: Data?
         public var solution: Data?
@@ -172,6 +173,72 @@ public struct ProblemCollectionFiles: Sendable {
             }
         }
         return found
+    }
+
+    // 액션이 직접 빌드할 문제집에 넣을 그림을 PDF로 그린다. 고른 문제와 그 지문의 다시 그린 그림, 정리의 증명 안에 있던
+    // 그림이다. 그릴 것이 있는데 그릴 수 없는 곳(`ctx.drawsFigure`가 없다)이면 만들지 않는다. 그림 없이 만든 문제집도 성공으로
+    // 보여서, 빠진 것을 PDF를 열어 봐야 알기 때문이다. 하나씩 그리지 못한 그림은 빼고 어느 문제인지 남긴다. 그 문제의 그림은
+    // 문제지에서 자른 것으로 찍히고 풀이의 그림은 빠진다. dry-run은 거절할지만 보고 그리지 않는다.
+    public static func art(
+        _ ctx: ActionContext, store: CourseStore, file: CourseFile, problems: [UUID] = [], sets: [UUID] = []
+    ) throws -> [UUID: Art] {
+        let chosen = file.problemSets.filter { sets.isEmpty || sets.contains($0.id) }
+        let picked = problems.isEmpty ? chosen.flatMap(\.problems).map(\.id) : problems
+        let wanted = Set(picked)
+        // 그릴 항목과, 그리지 못했을 때 알릴 이름이다. 지문의 그림은 그 지문에 딸린 문제를 고르면 함께 찍힌다.
+        var names: [(id: UUID, name: String)] = []
+        var seen: Set<UUID> = []
+        for set in chosen {
+            let tree = ProblemTree(set)
+            for p in set.problems where wanted.contains(p.id) {
+                for stem in tree.stems(of: p.id) where seen.insert(stem.id).inserted {
+                    names.append((stem.id, "\(set.title) \(stem.number)"))
+                }
+                names.append((p.id, "\(set.title) \(p.number)"))
+            }
+        }
+
+        enum Slot {
+            case figure, solution
+            case proof(String)
+        }
+        struct Sketch {
+            let id: UUID
+            let slot: Slot
+            let svg: String
+        }
+        let drawn = store.problemArt()
+        var sketches: [Sketch] = []
+        for (id, _) in names {
+            guard let art = drawn[id]?.model else { continue }
+            if let svg = art.figure { sketches.append(Sketch(id: id, slot: .figure, svg: svg)) }
+            if let svg = art.solutionFigure { sketches.append(Sketch(id: id, slot: .solution, svg: svg)) }
+        }
+        for (id, figures) in proofFigures(store: store, file: file, problems: picked, sets: sets) {
+            for (path, svg) in figures.sorted(by: { $0.key < $1.key }) { sketches.append(Sketch(id: id, slot: .proof(path), svg: svg)) }
+        }
+        guard !sketches.isEmpty else { return [:] }
+        guard let draw = ctx.drawsFigure else { throw ActionError.rule(String(localized: .errorCollectionCannotDraw(sketches.count))) }
+        guard !ctx.dryRun else { return [:] }
+
+        var art: [UUID: Art] = [:]
+        var failed: Set<UUID> = []
+        for sketch in sketches {
+            guard let pdf = draw(sketch.svg) else {
+                failed.insert(sketch.id)
+                continue
+            }
+            switch sketch.slot {
+            case .figure: art[sketch.id, default: Art()].figure = pdf
+            case .solution: art[sketch.id, default: Art()].solution = pdf
+            case .proof(let path): art[sketch.id, default: Art()].proof[path] = pdf
+            }
+        }
+        if !failed.isEmpty {
+            let listed = names.filter { failed.contains($0.id) }.map(\.name).joined(separator: ", ")
+            ctx.note(String(localized: .noteCollectionUndrawn(failed.count, listed)))
+        }
+        return art
     }
 
     // Study에 두는 이름이다. 노트의 문제집은 "EC4207-기말 02 Hall의 정리-Proofs"처럼 노트와 종류를 쓴다. 파일 이름은 PDF에 찍는
