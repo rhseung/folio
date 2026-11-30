@@ -1,7 +1,7 @@
 import Foundation
 
 // 문제집과 풀이집의 머리말과 매크로다. 사용자의 `exam-problem-collection` 형식(§7.1, §7.2)을 그대로 따르고, 거기에 없는 것만 더했다.
-// 더한 것은 여섯이다.
+// 더한 것은 일곱이다.
 // - kotex: 사용자가 지은 묶음 이름(과제, 족보)은 한글일 수 있고, 영어로 옮겨 쓰기 전에 뽑은 문제도 한국어다. Tectonic은 XeTeX라서
 //   kotex가 xetexko를 쓴다.
 // - `\stem`: 지문을 소문제 앞에 한 번 둔다. 지문이 쓴 높이(`\stemroom`)를 다음 문제 칸에서 빼고, 반 쪽 문제 아래에서는 새 쪽을
@@ -14,6 +14,9 @@ import Foundation
 //   잰 뒤 trim으로 바꾼다. PDF를 그대로 넣으므로 그림은 벡터로 남는다.
 // - `\artfigure`: Claude가 노트 그림 스타일로 다시 그린 그림(`ProblemArt`)을 PDF로 넣는다. 그림의 글자는 14px이라 1px을 1pt로
 //   읽으면 본문(11pt)보다 크므로 0.8배로 줄인다.
+// - `\problemleading`: 문제 글의 줄 간격과 문단 사이다. 틀의 원래 줄 간격은 여러 줄짜리 문제 글과 보기 목록이 빽빽하게 찍힌다.
+//   문제집의 지문과 문제, 풀이집의 회색 상자가 같은 값을 써서 같은 글이 두 권에서 같게 찍힌다. 칸의 높이를 재는 `\baselineskip`은
+//   틀의 값 그대로 두려고 글을 싼 그룹 안에서만 바꾼다. 문단을 그룹 안에서 닫아야(`\par`) 그 줄 간격으로 조판된다.
 // - 칸 머리의 이름표: `\prob`와 `\sol`은 묶음 이름과 번호를 따로 받지 않고 이름표 하나를 받는다. 노트의 정리는 이름만 찍어서
 //   꼴이 둘이고, 채점 요청도 같은 글을 써야 해서 Swift가 만든다(`ProblemCollection.problemLabel`).
 enum ProblemCollectionTeX {
@@ -125,6 +128,7 @@ enum ProblemCollectionTeX {
             trim={\the\dimexpr#3\sheetw\relax} {\the\dimexpr\sheeth-#4\sheeth-#6\sheeth\relax}
                  {\the\dimexpr\sheetw-#3\sheetw-#5\sheetw\relax} {\the\dimexpr#4\sheeth\relax}]{#1}}%
           \par\vspace{1mm}{\centering\sheetnext\par}\vspace{1mm}}
+        \newcommand{\problemleading}{\linespread{1.2}\selectfont\setlength{\parskip}{1mm}}
         \newlength{\artw}
         \NewDocumentCommand{\artfigure}{m}{%
           \sbox{\sheetpage}{\includegraphics{#1}}%
@@ -149,7 +153,7 @@ enum ProblemCollectionTeX {
           \iffirstonpage\else\clearpage\global\firstonpagetrue\global\titleonpagefalse\fi
           \setbox0\vbox{\hsize\textwidth
             {\color{rulegray}\hrule height 0.4pt}\vspace{1.2mm}%
-            {\bfseries #1 \,--\, #2}\par\vspace{2mm}#3\par\vspace{3mm}}%
+            {\bfseries #1 \,--\, #2}\par\vspace{2mm}{\problemleading #3\par}\vspace{3mm}}%
           \global\stemroom=\dimexpr\ht0+\dp0\relax
           \par\noindent\box0\par}
         \NewDocumentCommand{\probbody}{m m +m}{%
@@ -157,7 +161,7 @@ enum ProblemCollectionTeX {
           {\bfseries #1}%
           \if\relax\detokenize{#2}\relax\else\quad{\color{taggray}#2}\fi
           \hfill{\small\color{taggray}Attempt\;$\square$\,$\square$\,$\square$}\par\vspace{2mm}
-          #3\par\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}}
+          {\problemleading #3\par}\vspace{3mm}{\color{rulegray!50}\hrule height 0.2pt}}
         \NewDocumentCommand{\prob}{O{full} m m +m}{%
           \def\tmpsize{#1}\def\tmphalf{half}%
           \setbox\probbox\vbox{\hsize\textwidth\noindent\begin{minipage}[t]{\textwidth}\probbody{#2}{#3}{#4}\end{minipage}}%
@@ -191,8 +195,8 @@ enum ProblemCollectionTeX {
         """#  // strings: data, LaTeX 매크로
 
     // 풀이는 한국어라 줄 간격을 넓힌다. 틀의 원래 줄 간격은 영어 풀이에 맞춘 값이어서 한글 문단이 빽빽하게 찍힌다. 회색 상자의 문제
-    // 글은 영어라 원래 줄 간격으로 둔다. `\Needspace`의 줄 수는 넓어진 줄 높이에 맞춰 줄였다. "Solution" 머리 앞뒤의 `\nobreak`는
-    // 머리나 그 위의 줄만 쪽 끝에 남고 풀이용 그림이 다음 쪽으로 넘어가는 것을 막는다.
+    // 글은 영어라 그보다 좁은 문제집의 줄 간격(`\problemleading`)으로 찍는다. `\Needspace`의 줄 수는 넓어진 줄 높이에 맞춰 줄였다.
+    // "Solution" 머리 앞뒤의 `\nobreak`는 머리나 그 위의 줄만 쪽 끝에 남고 풀이용 그림이 다음 쪽으로 넘어가는 것을 막는다.
     private static let solutionsMacros = #"""
         \linespread{1.3}
         \setlength{\parskip}{2.4mm}
@@ -206,12 +210,12 @@ enum ProblemCollectionTeX {
         \NewDocumentCommand{\solstem}{m m +m}{%
           \par\addvspace{6mm}\Needspace{6\baselineskip}%
           \noindent\colorbox{stmtbg}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
-            \linespread{1}\selectfont\setlength{\parskip}{1mm}{\bfseries #1 \,--\, #2}\par #3}}\par}
+            \problemleading{\bfseries #1 \,--\, #2}\par #3}}\par}
         \NewDocumentCommand{\sol}{m m +m +m}{%
           \par\addvspace{6mm}\Needspace{11\baselineskip}%
           \addcontentsline{toc}{subsection}{#1}%
           \noindent\colorbox{stmtbg}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
-            \linespread{1}\selectfont\setlength{\parskip}{1mm}{\bfseries #1}%
+            \problemleading{\bfseries #1}%
             \if\relax\detokenize{#2}\relax\else\quad{\color{taggray}#2}\fi\par #3}}\par
           \vspace{1mm}#4\par}
         \NewDocumentCommand{\answer}{+m}{\par{\bfseries Answer.}\ #1\par}
