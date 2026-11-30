@@ -18091,7 +18091,29 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "바뀌는 내용 +%1$lld -%2$lld"
+            "value": "바뀌는 내용"
+          }
+        }
+      }
+    },
+    "claude.proposal.lines-added": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더한 줄 %lld개"
+          }
+        }
+      }
+    },
+    "claude.proposal.lines-removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지운 줄 %lld개"
           }
         }
       }

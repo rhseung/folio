@@ -173,7 +173,7 @@ struct ClaudeModelTests {
         model.replace(StoredDocument(new: chat))
         model.select(chat.id)
         let page = ClaudeModel.html(chat, describe: model.describe)
-        #expect(page.contains(#"<div class="proposal"><div class="row"><span>"#))
+        #expect(page.contains(#"<div class="proposal"><div class="what">"#))
         #expect(page.contains(#"<a class="yes" href="folio://action/apply/\#(answer.id)/0">"#))
         #expect(!page.contains("SQL("))
 
@@ -280,13 +280,26 @@ struct ClaudeModelTests {
         #expect(!lines.contains { if case .removed = $0 { true } else { false } })
         #expect(model.describe(edit).change == .edit([.init(old: "옛 글", new: "새 글\n둘째 줄")], append: "덧붙임"))
 
-        _ = open([write, edit], in: model)
+        let reword = ActionProposal(
+            command: NoteEdit.command,
+            input: try JSONValue(NoteEdit(course: graphTheory, note: path, replacements: [.init(old: "첫째 글", new: "첫째 줄")], append: nil)))
+
+        _ = open([write, edit, reword], in: model)
         let page = ClaudeModel.html(try #require(model.chat), describe: model.describe)
-        #expect(page.contains(#"<details class="change"><summary>바뀌는 내용 +1 -0</summary>"#))
-        #expect(page.contains(#"<div class="l add">+ &lt;b&gt;새 줄&lt;/b&gt;</div>"#))
+        func line(_ kind: String, _ sign: String, _ text: String) -> String {
+            #"<div class="l \#(kind)"><span class="sign">\#(sign)</span><span class="t">\#(text)</span></div>"#
+        }
+        // 줄 수는 0이 아닌 쪽만 보인다.
+        #expect(
+            page.contains(
+                #"<span>바뀌는 내용</span><span class="stat"><span class="plus" title="더한 줄 1개" aria-label="더한 줄 1개">+1</span></span>"#))
+        #expect(page.contains(line("add", "+", "&lt;b&gt;새 줄&lt;/b&gt;")))
         #expect(!page.contains("<b>새 줄</b>"))
-        #expect(page.contains(#"<summary>바뀌는 내용 +3 -1</summary>"#))
-        #expect(page.contains(#"<div class="l del">- 옛 글</div><div class="l add">+ 새 글</div><div class="l add">+ 둘째 줄</div>"#))
+        #expect(page.contains(#"aria-label="더한 줄 3개">+3</span><span class="minus" title="지운 줄 1개" aria-label="지운 줄 1개">−1</span>"#))
+        #expect(page.contains(line("del", "−", "옛 글") + line("add", "+", "새 글") + line("add", "+", "둘째 줄")))
+        // 한 줄을 고친 것이면 달라진 글자만 강조한다.
+        #expect(
+            page.contains(line("del", "−", #"첫째 <span class="x">글</span>"#) + line("add", "+", #"첫째 <span class="x">줄</span>"#)))
         #expect(page.contains("끝에 덧붙임"))
         var applied = write
         applied.applied = true
