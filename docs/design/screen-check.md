@@ -14,6 +14,7 @@
 - 디버그 빌드(`mise run build-mac`의 `.build/DerivedData/Build/Products/Debug/Folio.app`)를 `FOLIO_GIST`에 `mise run fixture -- <폴더>`로 만든 가짜 폴더, `FOLIO_SNAPSHOT_DIR`에 저장할 폴더를 주고 `open -n --env …`로 열면 실제 창으로 모든 화면을 PNG로 남기고 종료한다.
 - 스냅숏의 단계는 주소(`AppLink`), 창이 띄우는 시트(`ItemSheet`), 화면 상태 요청(`ScreenRequest`: 목록 열 펼치기, 빠른 추가에 줄 넣기, 쪽 열의 범위 고르기)으로만 화면을 움직인다. 화면은 `\.screenRequests`로 받은 요청에 답할 뿐 스냅숏인지 모르므로, 화면 파일에 스냅숏 분기(`SnapshotDriver`)를 두지 않는다. `ScreenFitTests`도 같은 요청으로 화면을 연다.
 - 모양과 사이드바는 앱 인자 `-appearance dark`, `-sidebarOpen NO`로 고른다.
+- 사용자가 Mac을 쓰는 중이면 `open -n -g`로 뒤에서 띄우고, 실제 창을 찍는 순간에만 앞으로 가져온다. 스냅숏 실행은 창을 앞으로 가져오고, Claude 패널을 연 단계에서는 입력 칸이 포커스를 받는다. 그대로 두면 사용자가 다른 앱에 치던 글이 그 칸으로 들어가고 Return이 질문을 보낸다.
 
 | 변수 | 보는 것 |
 | --- | --- |
