@@ -4,6 +4,7 @@ import SwiftUI
 struct CourseGradesView: View {
     @State private var model: CourseGradesModel
     let course: LoadedCourse
+    @Environment(\.phoneShell) private var phone
     @State private var editingPolicy = false
 
     init(workspace: Workspace, course: LoadedCourse) {
@@ -16,10 +17,10 @@ struct CourseGradesView: View {
         let result = model.result(file)
         let components = model.components(file)
         Page {
-            HStack(alignment: .bottom) {
+            PageHead {
                 PageHeader(title: String(localized: .courseGradesTitle), subtitle: model.subtitle(file))
-                Spacer()
-                Button(.courseGradesPolicy) { editingPolicy = true }.buttonStyle(.pointing(.bordered))
+            } actions: {
+                Button(.courseGradesPolicy) { editingPolicy = true }.buttonStyle(.secondary)
                     .help(Text(.courseGradesPolicyHelp))
             }
 
@@ -46,7 +47,7 @@ struct CourseGradesView: View {
                                 Spacer()
                                 Text("\(weight.formatted())%").font(Theme.Typeface.caption).monospacedDigit()
                                     .foregroundStyle(Theme.Palette.textTertiary)
-                                    .padding(.trailing, Self.addWidth + Theme.Space.m)
+                                    .padding(.trailing, phone ? 0 : Self.addWidth + Theme.Space.m)
                             }
                         case .component(let c, let indented):
                             componentRow(
@@ -111,26 +112,31 @@ struct CourseGradesView: View {
         let canAdd = model.canAdd(c)
         let add = { model.addScore(c) }
         return CardRow(last: last) {
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(c.name).font(Theme.Typeface.bodyStrong).lineLimit(2)
-                Text(model.componentDetail(c, in: course.file))
-                    .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
+            if phone {
+                phoneComponent(c, ratio: ratio, indented: indented)
+            } else {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text(c.name).font(Theme.Typeface.bodyStrong).lineLimit(2)
+                    Text(model.componentDetail(c, in: course.file))
+                        .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
+                }
+                .padding(.leading, indented ? Theme.Space.l : 0)
+                Spacer(minLength: Theme.Space.m)
+                ProgressBar(value: ratio ?? 0, height: 6).frame(width: Self.meterWidth)
+                Text(CourseGradesModel.ratioText(ratio))
+                    .font(Theme.Typeface.figureSmall)
+                    .foregroundStyle(ratio == nil ? Theme.Palette.textTertiary : Theme.Palette.text)
+                    .frame(width: Self.ratioWidth, alignment: .trailing)
+                Badge("\(c.weight.formatted())%", tone: .accent).monospacedDigit().frame(width: Self.weightWidth, alignment: .trailing)
+                Button(String(localized: .courseGradesAddScoreTo(c.name)), systemImage: "plus", action: add)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.ghost)
+                    .foregroundStyle(Theme.Palette.textTertiary)
+                    .frame(width: Self.addWidth)
+                    .opacity(canAdd ? 1 : 0)
+                    .disabled(!canAdd)
+                    .help(Text(.courseGradesAddScoreTo(c.name)))
             }
-            .padding(.leading, indented ? Theme.Space.l : 0)
-            Spacer(minLength: Theme.Space.m)
-            ProgressBar(value: ratio ?? 0, height: 6).frame(width: Self.meterWidth)
-            Text(CourseGradesModel.ratioText(ratio))
-                .font(Theme.Typeface.figureSmall)
-                .foregroundStyle(ratio == nil ? Theme.Palette.textTertiary : Theme.Palette.text)
-                .frame(width: Self.ratioWidth, alignment: .trailing)
-            Badge("\(c.weight.formatted())%", tone: .accent).monospacedDigit().frame(width: Self.weightWidth, alignment: .trailing)
-            Button(action: add) { Image(systemName: "plus") }
-                .buttonStyle(.ghost)
-                .foregroundStyle(Theme.Palette.textTertiary)
-                .frame(width: Self.addWidth)
-                .opacity(canAdd ? 1 : 0)
-                .disabled(!canAdd)
-                .help(Text(.courseGradesAddScoreTo(c.name)))
         }
         // Button으로 두면 안의 추가 버튼이 클릭을 받지 못한다.
         .opens { model.editingComponent = c }
@@ -138,6 +144,24 @@ struct CourseGradesView: View {
         .contextMenu {
             ItemMenu(source: ComponentMenuSource(model: model, component: c, addsScore: canAdd, index: i, count: components.count))
         }
+    }
+
+    func phoneComponent(_ c: GradeComponent, ratio: Double?, indented: Bool) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                HStack {
+                    Text(c.name).font(Theme.Typeface.bodyStrong).lineLimit(1)
+                    Spacer(minLength: Theme.Space.s)
+                    Text("\(c.weight.formatted())%").monospacedDigit().foregroundStyle(Theme.Palette.textSecondary)
+                }
+                ProgressBar(value: ratio ?? 0, height: 4)
+                Text(model.componentDetail(c, in: course.file)).font(Theme.Typeface.caption)
+                    .foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
+            }
+            RowChevron()
+        }
+        .padding(.leading, indented ? Theme.Space.l : 0)
+        .padding(.vertical, Theme.Space.xs)
     }
 
     func attendance(_ file: CourseFile) -> some View {
@@ -174,6 +198,7 @@ struct CourseGradesView: View {
 private struct EntryRow: View {
     let entry: ScoreEntry
     let late: String?
+    @Environment(\.phoneShell) private var phone
     let indented: Bool
     let last: Bool
 
@@ -193,7 +218,7 @@ private struct EntryRow: View {
                 "\(Text(entry.score.formatted()).foregroundStyle(entry.excused ? Theme.Palette.textTertiary : Theme.Palette.text))\(Text(" / \(entry.max.formatted())").font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary))"
             )
             .monospacedDigit()
-            Color.clear.frame(width: CourseGradesView.weightWidth + Theme.Space.m + CourseGradesView.addWidth, height: 0)
+            if !phone { Color.clear.frame(width: CourseGradesView.weightWidth + Theme.Space.m + CourseGradesView.addWidth, height: 0) }
         }
         .contentShape(.rect)
     }

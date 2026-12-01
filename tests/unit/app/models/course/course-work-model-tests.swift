@@ -22,7 +22,7 @@ struct ExamsModelTests {
         let (workspace, course) = try fixtureCourse()
         let model = ExamsModel(workspace: workspace, course: course)
         #expect(model.subtitle(coming: 0, past: 0) == "등록한 시험이 없습니다")
-        #expect(model.subtitle(coming: 0, past: 2) == "예정된 시험 없음 · 지난 시험 2개")
+        #expect(model.subtitle(coming: 0, past: 2) == "예정된 시험 없음, 지난 시험 2개")
         #expect(model.subtitle(coming: 1, past: 0) == "예정 1개")
     }
 
@@ -71,7 +71,7 @@ struct ExamsModelTests {
         #expect(model.scopeLine(exam, units: 0) == "범위 단원을 고르지 않았습니다")
         exam.scopeText = "3장까지"
         #expect(model.scopeLine(exam, units: 0) == "3장까지")
-        #expect(model.scopeLine(exam, units: 2) == "단원 2개 · 3장까지")
+        #expect(model.scopeLine(exam, units: 2) == "단원 2개, 3장까지")
     }
 }
 

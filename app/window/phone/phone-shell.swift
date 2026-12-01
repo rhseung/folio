@@ -122,18 +122,12 @@ extension RootView {
             EmptyView()
         case .today, .plan, .grades, .requirements, .people, .codes, .semester, .course, .missing:
             Button(.rootQuickAdd, systemImage: "plus") { quickAdding = true }
-            if case .semester = navigator.screen { phoneSemesters }
+            if case .course(let id) = navigator.screen { phoneMenu { CourseMenu(courseId: id, host: .own) } }
         }
     }
 
-    var phoneSemesters: some View {
-        Menu {
-            ForEach(sidebarSemesters.reversed(), id: \.id) { semester in
-                Button(semester.title) { open(AppLink(.semester, semester.id)) }
-            }
-        } label: {
-            Label(.rootSemesters, systemImage: "ellipsis")
-        }
+    func phoneMenu(@ViewBuilder _ items: () -> some View) -> some View {
+        Menu(content: items) { Label(.menuMore, systemImage: "ellipsis") }
     }
 
     var phoneSearch: some View {

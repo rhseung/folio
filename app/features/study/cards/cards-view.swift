@@ -14,9 +14,9 @@ struct CardsView: View {
     var body: some View {
         let groups = model.groups
         Page {
-            HStack(alignment: .bottom) {
-                PageHeader(title: String(localized: .cardsTitle), subtitle: model.subtitle) { EmptyView() }
-                Spacer(minLength: Theme.Space.m)
+            PageHead {
+                PageHeader(title: String(localized: .cardsTitle), subtitle: model.subtitle)
+            } actions: {
                 Button(.unitsFlip, systemImage: "rectangle.on.rectangle") { sheets.present(.flipCards(course: course.id, unit: nil)) }
                     .buttonStyle(.prominent).disabled(model.isEmpty)
             }

@@ -15,9 +15,9 @@ struct ProblemsView: View {
     var body: some View {
         let groups = model.groups
         Page {
-            FoldingRow(labelRoom: Theme.Size.pageHeaderRoom) {
+            PageHead {
                 PageHeader(title: String(localized: .problemsTitle), subtitle: model.subtitle)
-            } control: {
+            } actions: {
                 // 접힌 줄에도 세 단추가 다 들어가지 않으면 뽑기 단추만 아이콘으로 줄인다. 다른 두 단추가 잘리지 않게 하려는 것이다.
                 ViewThatFits(in: .horizontal) {
                     headerActions(compact: false)

@@ -5,6 +5,7 @@ import SwiftUI
 struct NoteGalleryView: View {
     @State private var model: NoteGalleryModel
     let open: (UUID) -> Void
+    @Environment(\.phoneShell) private var phone
 
     init(workspace: Workspace, course: LoadedCourse, moves: MoveUndo, open: @escaping (UUID) -> Void) {
         _model = State(initialValue: NoteGalleryModel(workspace: workspace, course: course, moves: moves))
@@ -15,13 +16,12 @@ struct NoteGalleryView: View {
         let sections = model.sections
         Page {
             header
+            if phone { search }
             let missing = model.missingReviews
             if !missing.isEmpty { missingCard(missing) }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 tools
-                if model.searching {
-                    SearchField(prompt: String(localized: .notesGallerySearch), text: $model.query)
-                }
+                if model.searching, !phone { search }
             }
             if sections.isEmpty {
                 EmptyCard(systemImage: "doc.text", title: model.emptyTitle)
@@ -44,13 +44,15 @@ struct NoteGalleryView: View {
         .task(id: model.course.id) { model.reload() }
     }
 
+    var search: some View { SearchField(prompt: String(localized: .notesGallerySearch), text: $model.query) }
+
     var header: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
             PageHeader(title: String(localized: .notesGalleryTitle), subtitle: model.subtitle)
             Spacer(minLength: Theme.Space.s)
             UndoMoveButton(moves: model.moves) { model.undoMove() }
             // 좁은 폭에서는 도구 줄에 돋보기가 들어갈 자리가 없어 새 노트 옆에 둔다.
-            if model.compact { searchButton }
+            if model.compact, !phone { searchButton }
             Button(.notesGalleryNew) { model.adding = true }
                 .buttonStyle(.prominent)
         }

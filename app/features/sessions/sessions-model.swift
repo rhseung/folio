@@ -136,6 +136,33 @@ final class SessionsModel {
 
     func open(_ session: UUID) { popover = session }
 
+    // MARK: The iPhone list
+
+    // 지난주까지는 보이고 그 앞의 주는 한 줄로 접는다.
+    func pastWeeks(_ table: SessionTable) -> [SessionTable.Week] {
+        let shown = table.thisWeek.adding(days: -7)
+        guard popover.flatMap({ table.week(containing: $0) }).map({ $0 >= shown }) ?? true else { return [] }
+        return table.weeks.filter { $0.start < shown }
+    }
+
+    func phoneWeeks(_ table: SessionTable, past: [SessionTable.Week]) -> [SessionTable.Week] {
+        let folded = Set(past.map(\.id))
+        return table.weeks.filter { !folded.contains($0.id) && (!$0.agenda.isEmpty || $0.isThisWeek) }
+    }
+
+    func sessionCount(_ weeks: [SessionTable.Week]) -> Int {
+        weeks.flatMap(\.agenda).flatMap(\.entries).filter { $0.session != nil }.count
+    }
+
+    // iPhone의 카드는 태그를 칩으로 두지 않고 한 줄의 글로 잇는다. 급한 태그의 색이 줄의 색이 된다.
+    func phoneLine(_ entry: SessionTableEntry) -> (text: String, tone: Tone)? {
+        let tags = tags(entry)
+        let parts = [line(entry, other: false)].compactMap(\.self) + tags.map(\.spoken)
+        guard !parts.isEmpty else { return nil }
+        let tones = tags.map(\.tone)
+        return (parts.joined(separator: ", "), tones.contains(.danger) ? .danger : tones.contains(.warning) ? .warning : .plain)
+    }
+
     func columnTitle(_ column: SessionTable.Column) -> String { ClassTime.weekdayNames[column.weekday - 1] }
 
     func columnDetail(_ column: SessionTable.Column) -> String {

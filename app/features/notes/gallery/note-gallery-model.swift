@@ -236,7 +236,8 @@ final class NoteGalleryModel {
             kind == nil && NoteGroup(item.meta.kind) == .classes
             ? String(localized: .notesGalleryClassKind(item.meta.kind.label)) : item.meta.kind.label
         return CardText(
-            kind: kindLabel, tex: NoteFormat(path: item.url.path) == .tex, title: item.title, preview: previews[item.url] ?? "",
+            kind: kindLabel, tex: NoteFormat(path: item.url.path) == .tex, title: item.title,
+            preview: (previews[item.url] ?? "").replacingOccurrences(of: "$", with: ""),
             context: parts.filter { !$0.isEmpty }.joined(separator: " · ").nilIfEmpty,
             when: when(sort == .created ? item.created : item.modified))
     }

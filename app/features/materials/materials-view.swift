@@ -6,6 +6,7 @@ import SwiftUI
 struct MaterialsView: View {
     @State private var model: MaterialsModel
     @Environment(\.accent) private var accent
+    @Environment(\.phoneShell) private var phone
     @State private var picking = false
     let place: AppLink
     let moved: (AppLink?) -> Void
@@ -69,13 +70,19 @@ struct MaterialsView: View {
             if materials.isEmpty {
                 EmptyLine(String(localized: .materialsEmpty))
             }
-            HStack {
-                Button(.materialsAddFiles) { picking = true }
-                    .help(Text(.materialsAddFilesHelp))
-                Button(.materialsNewFileEllipsis) { model.startNewFile(in: nil) }
-                    .help(Text(.materialsNewFileHelp))
-                Button(.materialsTrack) { model.track() }
-                    .help(Text(.materialsTrackHelp))
+            HStack(spacing: Theme.Space.s) {
+                if phone {
+                    Button(.materialsAddFiles) { picking = true }.buttonStyle(.prominent)
+                    Button(.materialsNewFileEllipsis) { model.startNewFile(in: nil) }.buttonStyle(.secondary)
+                    Button(.materialsTrack) { model.track() }.buttonStyle(.secondary)
+                } else {
+                    Button(.materialsAddFiles) { picking = true }
+                        .help(Text(.materialsAddFilesHelp))
+                    Button(.materialsNewFileEllipsis) { model.startNewFile(in: nil) }
+                        .help(Text(.materialsNewFileHelp))
+                    Button(.materialsTrack) { model.track() }
+                        .help(Text(.materialsTrackHelp))
+                }
                 UndoMoveButton(moves: model.moves) { model.undo() }
             }
             // 한 뷰에 file importer를 둘 두면 마지막 것만 동작하므로, 페이지가 아니라 머리 행에 단다.
@@ -86,7 +93,7 @@ struct MaterialsView: View {
             if !unclassified.isEmpty { inbox(unclassified) }
 
             ForEach(model.sections(), id: \.role) { section in
-                Block(section.role.label, note: section.note) {
+                Block(section.role.label, note: phone ? "\(section.rows.count)" : section.note) {
                     Card {
                         ForEach(Array(section.rows.enumerated()), id: \.element.id) { i, row in
                             CardRow(last: i == section.rows.count - 1) {
@@ -94,6 +101,7 @@ struct MaterialsView: View {
                                 case .folder(let folder, let depth): folderRow(folder, depth: depth)
                                 case .file(let m, let name, let depth):
                                     HStack(spacing: Theme.Space.m) { fileRow(m, name: name, pdf: section.pdfs[m.id]) }
+                                        .opens(phone && !m.isFolder && m.status != .missing ? { open(m) } : nil)
                                         .padding(.leading, CGFloat(depth) * Self.indent)
                                 }
                             }
@@ -173,11 +181,14 @@ struct MaterialsView: View {
     @ViewBuilder func fileRow(_ m: FolioDomain.Material, name: String, pdf: FolioDomain.Material?) -> some View {
         let missing = m.status == .missing
         Image(systemName: m.isFolder ? "folder" : missing ? "exclamationmark.triangle" : m.isPDF ? "doc.richtext" : "doc")
-            .foregroundStyle(missing ? Theme.Palette.danger : Theme.Palette.textSecondary)
+            .foregroundStyle(missing ? Theme.Palette.danger : phone ? accent.color : Theme.Palette.textSecondary)
+            .frame(width: phone ? Theme.Size.tile : nil)
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             FileName(name, isFolder: m.isFolder, help: m.path)
             let links = model.linkLine(m, pdf: pdf)
-            if !links.isEmpty { Text(links).font(Theme.Typeface.caption).foregroundStyle(accent.ink).lineLimit(1) }
+            if !links.isEmpty {
+                Text(links).font(Theme.Typeface.caption).foregroundStyle(phone ? Theme.Palette.textTertiary : accent.ink).lineLimit(1)
+            }
         }
         .fileDrag(model.fileURL(m.path))
         Spacer()
@@ -193,7 +204,7 @@ struct MaterialsView: View {
             Button(m.isFolder ? "Finder" : String(localized: .materialsOpen)) { open(m) }.buttonStyle(.ghost)
             #else
             // iPadOS에는 폴더를 넘길 Finder가 없다.
-            if !m.isFolder { Button(.materialsOpen) { open(m) }.buttonStyle(.ghost) }
+            if !m.isFolder, !phone { Button(.materialsOpen) { open(m) }.buttonStyle(.ghost) }
             #endif
             Menu {
                 menu(m)

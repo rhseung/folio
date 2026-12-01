@@ -9,6 +9,7 @@ struct NoticeCard<Trailing: View, Rows: View>: View {
     var tone: Tone = .warning
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var rows: Rows
+    @Environment(\.phoneShell) var phone
 
     var body: some View {
         Card {
@@ -38,7 +39,7 @@ extension NoticeCard {
                 .frame(width: Theme.Size.tile)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(title).font(Theme.Typeface.bodyStrong).lineLimit(1)
-                if let detail {
+                if let detail, !phone || Rows.self == EmptyView.self {
                     Text(detail).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(idealWidth: detailIdeal, maxWidth: .infinity, alignment: .leading)
