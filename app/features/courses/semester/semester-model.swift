@@ -26,7 +26,7 @@ final class SemesterModel {
 
     // MARK: Course list
 
-    var listedSemesters: [Semester] { workspace.semesters.reversed() + workspace.transcript.semesters.filter { $0.term == .credited } }
+    var listedSemesters: [Semester] { workspace.semesters + workspace.transcript.semesters.filter { $0.term == .credited } }
 
     var isOver: Bool {
         semester?.isOver(on: LocalDate(workspace.now, in: workspace.calendar), among: workspace.transcript.semesters) ?? false

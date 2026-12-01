@@ -20,7 +20,11 @@ struct SessionsView: View {
         let table = model.table(file)
         Page(anchor: phone && focus == nil ? nil : model.anchor) {
             if phone {
-                PageHeader(title: String(localized: .sessionsTitle), subtitle: model.subtitle(file))
+                PageHead {
+                    PageHeader(title: String(localized: .sessionsTitle), subtitle: model.subtitle(file))
+                } actions: {
+                    Button(.sessionsAdd) { adding = true }.buttonStyle(.capsule)
+                }
             } else {
                 header(file, table: table)
             }
