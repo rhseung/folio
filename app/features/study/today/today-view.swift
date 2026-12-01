@@ -46,7 +46,14 @@ struct TodayView: View {
             #if os(iOS)
             if let suggested = item.suggested {
                 SuggestedSessionSheet(
-                    title: model.className(item), item: suggested, openNote: openNote(in: item.courseId))
+                    title: model.className(item), item: suggested, openNote: openNote(in: item.courseId),
+                    edit: { request in
+                        // 닫히는 시트 위에는 다른 시트가 뜨지 않는다.
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(400))
+                            sheets.present(.session(request))
+                        }
+                    })
             }
             #endif
         }
@@ -288,13 +295,13 @@ struct TodayView: View {
         let hovering = hoveredNote == item.session.id
         let finishing = hovering, marked = unfinished && !hovering
         #else
-        let finishing = !phone, marked = unfinished
+        let finishing = true, marked = unfinished
         #endif
         return HStack(spacing: Theme.Space.s) {
             Button {
                 if let id = model.reviewNote(of: item) { openNote(in: item.courseId)(id) }
             } label: {
-                HStack(spacing: phone ? Theme.Space.m : Theme.Space.s) {
+                HStack(spacing: Theme.Space.s) {
                     LineIcon(symbol: unfinished ? "doc.text" : "doc").foregroundStyle(accent.color)
                         .frame(width: Theme.Size.tile, height: Theme.Size.tile)
                     RowTitle(title: model.sessionName(item.courseId, item.session), detail: model.title(item.courseId))
@@ -322,7 +329,6 @@ struct TodayView: View {
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.vertical, Theme.Space.tight)
-        .frame(minHeight: phone ? Theme.Size.rowHeight : nil)
         .onHover { hoveredNote = $0 ? item.session.id : (hoveredNote == item.session.id ? nil : hoveredNote) }
         .contextMenu {
             SessionMenu(courseId: item.courseId, sessionId: item.session.id, openNote: openNote(in: item.courseId))

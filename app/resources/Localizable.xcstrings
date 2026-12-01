@@ -25641,6 +25641,28 @@
           }
         }
       }
+    },
+    "lms.fact-due": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마감"
+          }
+        }
+      }
+    },
+    "lms.pick-course": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과목 선택"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -11,6 +11,7 @@ struct SuggestedSessionSheet: View {
     let title: String
     let item: Workspace.SuggestedSession
     let openNote: (UUID) -> Void
+    let edit: (SessionSheetRequest) -> Void
 
     private var model: SessionMenuModel { SessionMenuModel(workspace: workspace, courseId: item.courseId) }
 
@@ -34,7 +35,10 @@ struct SuggestedSessionSheet: View {
             Card {
                 row(.sessionsMarkAbsent, "xmark") { model.make(item, attendance: .absent) }.disabled(!model.canMark(item, .absent))
                 row(.sessionsMarkExcused, "flag") { model.make(item, attendance: .excused) }.disabled(!model.canMark(item, .excused))
-                row(.sessionsCancelled, "pause", last: true) { model.make(item, kind: .cancelled) }
+                row(.sessionsCancelled, "pause") { model.make(item, kind: .cancelled) }
+                row(.commonEditEllipsis, "pencil", last: true) {
+                    edit(SessionSheetRequest(course: item.courseId, start: item.suggestion.date))
+                }
             }
         }
         .padding(Theme.Space.l)

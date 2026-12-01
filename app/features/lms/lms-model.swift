@@ -156,7 +156,7 @@ final class LMSModel {
     func facts(_ p: Proposal) -> [Fact] {
         guard case .lms(let item) = p.source else { return [] }
         var facts = [Fact(label: String(localized: .lmsFactRoom), value: item.classroom.title)]
-        if let due = due(p) { facts.append(Fact(label: String(localized: .quickAddChipDue), value: due.text)) }
+        if let due = due(p) { facts.append(Fact(label: String(localized: .lmsFactDue), value: due.text)) }
         if let files = attachmentSummary(item.attachments) { facts.append(Fact(label: String(localized: .lmsFactFiles), value: files)) }
         if case .difference = item.item, let change = lmsDetail(item, flag: nil), item.attachments.isEmpty {
             facts.append(Fact(label: String(localized: .lmsFactChange), value: change))

@@ -518,7 +518,7 @@ private struct ProposalSheet: View {
                 }
             } label: {
                 HStack(spacing: Theme.Space.s) {
-                    Text(course.flatMap(model.courseTitle) ?? String(localized: .quickAddPickCourse)).lineLimit(1)
+                    Text(course.flatMap(model.courseTitle) ?? String(localized: .lmsPickCourse)).lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down").font(Theme.Glyph.small).accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.Palette.textSecondary)
