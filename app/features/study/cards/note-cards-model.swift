@@ -82,10 +82,9 @@ final class NoteCardsModel {
         return ordered.first { !face(of: $0.card).isAnswered }?.card.id
     }
 
+    // 절마다의 진행은 묶음의 머리가 보이므로 머리글은 노트 전체만 적는다.
     func subtitle(_ groups: [Group]) -> String {
-        let (done, total) = (groups.reduce(0) { $0 + $1.progress.done }, groups.reduce(0) { $0 + $1.progress.total })
-        guard groups.count > 1, let focused = focused(in: groups) else { return String(localized: .noteCardsProgressNote(done, total)) }
-        return String(localized: .noteCardsProgress(focused.progress.done, focused.progress.total, done, total))
+        String(localized: .noteCardsGroupProgress(groups.reduce(0) { $0 + $1.progress.done }, groups.reduce(0) { $0 + $1.progress.total }))
     }
 
     func note(_ group: Group) -> String { String(localized: .noteCardsGroupProgress(group.progress.done, group.progress.total)) }
@@ -98,15 +97,6 @@ final class NoteCardsModel {
     // MARK: A card
 
     func face(of card: StudyCard) -> Face { faces[card.id] ?? .front }
-
-    func chip(_ record: CourseStudy.CardRecord) -> (text: String, tone: Tone)? { record.status.cardChip }
-
-    func verdict(_ card: StudyCard) -> (text: String, tone: Tone)? {
-        guard case .answered(let known, _) = face(of: card), let answer = card.answer else { return nil }
-        let verdict: Verdict = known ? .correct : .wrong
-        let said = String(localized: answer ? .solveTrue : .solveFalse)
-        return (String(localized: .noteCardsVerdict(verdict.label, said)), verdict.tone)
-    }
 
     func reveal(_ card: StudyCard) {
         guard card.kind == .flip, face(of: card) == .front else { return }
@@ -128,6 +118,31 @@ final class NoteCardsModel {
         else { return }
         faces[card.id] = .answered(known: card.knows(picking: answer), picked: answer)
         focus = .some(section(of: card))
+    }
+
+    // 답한 카드는 무르기를 보인다. 무를 수 있는 것은 오늘 넘긴 가장 최근 답 하나다(`CardFlips`).
+    func canUndo(_ record: CourseStudy.CardRecord) -> Bool { face(of: record.card).isAnswered && record.undoable }
+
+    // 답을 무르고 답하기 전 면으로 돌아간다. 앞뒤 카드는 답을 떠올려 본 뒤의 면이고 참거짓 카드는 문장만 보이는 면이다.
+    func undo(_ card: StudyCard) {
+        guard face(of: card).isAnswered, workspace.run(CardUnflip(course: courseId, unit: card.unitId, card: card.id)) != nil
+        else { return }
+        faces[card.id] = card.kind == .flip ? .back : .front
+        focus = .some(section(of: card))
+    }
+
+    // 화면 확인의 요청을 따른다. 답한 모습은 앞뒤 카드를 앎으로, 참거짓 카드를 참으로 답해 맞힌 카드와 틀린 카드를 함께 보인다.
+    func show(_ show: ScreenRequest.CardsShow) {
+        for record in study?.cards(ofNote: noteId) ?? [] {
+            let card = record.card
+            switch card.kind {
+            case .flip:
+                reveal(card)
+                if show == .answered { mark(card, known: true) }
+            case .trueFalse:
+                if show == .answered { pick(card, answer: true) }
+            }
+        }
     }
 
     // 절을 찾지 못하는 카드는 노트 전체의 묶음에 있다.

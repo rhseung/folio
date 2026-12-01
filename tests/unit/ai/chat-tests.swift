@@ -59,6 +59,46 @@ struct ChatTests {
         #expect(ContextBuilder.materialPage(id: id, path: "Lectures/05_Matchings.pdf", page: 4, text: "", image: nil).id != page.id)
     }
 
+    @Test func aDisputedCardCarriesItsFacesAndTheJSONThatReplacesIt() throws {
+        var claim = StudyCard(
+            device: device, at: now, unitId: UUID(), kind: .trueFalse, front: "극대 매칭은 최대 매칭이다.", back: "더 큰 매칭이 있을 수 있다.", answer: false,
+            source: .claude)
+        claim.noteId = UUID()
+        claim.noteSection = "헷갈리는 것 비교"
+        claim.materialId = UUID()
+        claim.page = 9
+        let item = ContextBuilder.card(claim, unit: "매칭", note: "기말 02 Hall의 정리", source: "Lectures/05_Matchings.pdf")
+        #expect(item.id == "card:\(claim.id)" && item.tier == .focus && item.title == "카드: 극대 매칭은 최대 매칭이다.")
+        let lines = item.text.split(separator: "\n").map(String.init)
+        for line in [
+            "ID: \(claim.id.uuidString)", "형식: 참거짓", "단원: 매칭", "문장: 극대 매칭은 최대 매칭이다.", "답: 거짓", "이유: 더 큰 매칭이 있을 수 있다.",
+            "이은 노트: 기말 02 Hall의 정리, 절: 헷갈리는 것 비교", "출처: Lectures/05_Matchings.pdf 9쪽",
+        ] {
+            #expect(lines.contains(line), "\(line)")
+        }
+        // 실린 JSON은 그대로 같은 카드로 읽힌다. 이은 노트와 출처도 함께 간다.
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        #expect(try decoder.decode(StudyCard.self, from: Data(try #require(lines.last).utf8)) == claim)
+
+        // 앞뒤 카드는 앞과 뒤를 싣고, 긴 앞면은 이름에서 줄인다. 잇지 않은 노트와 출처는 적지 않는다.
+        let term = StudyCard(device: device, at: now, unitId: UUID(), front: "이분 그래프에서 $X$를 포화하는 매칭이 있을 조건", back: "Hall의 조건")
+        let plain = ContextBuilder.card(term, unit: nil, note: nil, source: nil)
+        #expect(plain.title == "카드: 이분 그래프에서 $X$를 포화하는 매칭이 있…")
+        #expect(plain.text.contains("형식: 앞뒤\n앞: 이분 그래프에서 $X$를 포화하는 매칭이 있을 조건\n뒤: Hall의 조건\n"))
+        #expect(!plain.text.contains("단원:") && !plain.text.contains("이은 노트:") && !plain.text.contains("출처:"))
+    }
+
+    @Test func aNoteSectionIsInFocusUnderTheNoteAndItsHeading() {
+        let id = UUID()
+        let section = ContextBuilder.noteSection(
+            id: id, title: "기말 02 Hall의 정리", path: "Notes/기말 02 Hall의 정리.md", section: "용어", body: "## 용어\n이웃 집합")
+        #expect(section.title == "노트: 기말 02 Hall의 정리 › 용어" && section.tier == .focus)
+        #expect(section.text == "경로: Notes/기말 02 Hall의 정리.md\nID: \(id.uuidString)\n절: 용어\n\n## 용어\n이웃 집합")
+        // 같은 노트의 다른 절이나 노트 전체와 한 항목으로 합쳐지지 않는다.
+        #expect(section.id != ContextBuilder.note(id: id, title: "", path: "", body: "", open: false).id)
+    }
+
     @Test func replySendsHistoryAndPutsContextBeforeTheNewQuestion() async throws {
         let fake = FakeProvider(responses: [FakeProvider.reply("$\\lambda$ 는 고유값입니다")])
         let file = CourseFile(course: Course(device: device, at: now, title: "선형대수학"))

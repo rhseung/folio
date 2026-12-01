@@ -21281,7 +21281,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 카드 제안"
+            "value": "%@ 카드 제안"
           }
         }
       }
@@ -21534,7 +21534,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "참거짓"
+            "value": "TF"
           }
         }
       }
@@ -21688,7 +21688,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모름"
+            "value": "틀림"
           }
         }
       }
@@ -21699,7 +21699,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앎"
+            "value": "맞음"
           }
         }
       }
@@ -22084,7 +22084,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모름 %lld"
+            "value": "틀림 %lld"
           }
         }
       }
@@ -22711,7 +22711,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앎 %1$lld · 모름 %2$lld"
+            "value": "맞음 %1$lld, 틀림 %2$lld"
           }
         }
       }
@@ -22722,7 +22722,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "눌러서 뒤집어요"
+            "value": "눌러서 뒤집기"
           }
         }
       }
@@ -22733,7 +22733,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모르는 카드 다시"
+            "value": "틀린 카드 다시"
           }
         }
       }
@@ -24432,28 +24432,6 @@
         }
       }
     },
-    "note-cards.progress": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 절 %1$lld/%2$lld · 노트 %3$lld/%4$lld"
-          }
-        }
-      }
-    },
-    "note-cards.progress-note": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노트 %1$lld/%2$lld"
-          }
-        }
-      }
-    },
     "note-cards.group-progress": {
       "extractionState": "manual",
       "localizations": {
@@ -24542,17 +24520,6 @@
         }
       }
     },
-    "note-cards.verdict": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · 답은 %2$@"
-          }
-        }
-      }
-    },
     "notes.open-cards": {
       "extractionState": "manual",
       "localizations": {
@@ -24581,7 +24548,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앞뒤"
+            "value": "기본"
           }
         }
       }
@@ -24592,7 +24559,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "참거짓"
+            "value": "TF"
           }
         }
       }
@@ -25495,6 +25462,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "시험에 범위를 정하면 그 시험의 정리 노트가 공부 기간에 놓이고, 여기에서 모든 과목의 기간을 함께 봐요."
+          }
+        }
+      }
+    },
+    "cards.undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "되돌리기"
+          }
+        }
+      }
+    },
+    "cards.dispute": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이의 제기"
+          }
+        }
+      }
+    },
+    "cards.dispute.request": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 카드가 맞는지 확인해 줘. 맞으면 근거가 있는 자료와 쪽을 들어 설명하고, 틀렸으면 같은 ID로 고친 카드를 card add로 제안해 줘."
           }
         }
       }

@@ -14,8 +14,11 @@ final class CardFlipModel {
     var flipped = false
     // 참거짓 카드에서 고른 답이다. 고르면 답과 이유를 보이고 다음 카드로 넘어가기를 기다린다.
     private(set) var picked: Bool?
-    private(set) var known: [UUID] = []
-    private(set) var unknown: [UUID] = []
+    // 이번에 답한 카드와 그 결과다. 무르기는 가장 최근 답부터 되돌린다.
+    private(set) var answered: [(id: UUID, known: Bool)] = []
+
+    var known: [UUID] { answered.filter(\.known).map(\.id) }
+    var unknown: [UUID] { answered.filter { !$0.known }.map(\.id) }
 
     init(workspace: Workspace, courseId: UUID, unitId: UUID?, scope: [UUID]? = nil) {
         self.workspace = workspace
@@ -40,7 +43,7 @@ final class CardFlipModel {
     func mark(known isKnown: Bool) {
         guard let card = current, card.kind == .flip else { return }
         workspace.run(CardFlip(course: courseId, unit: card.unitId, card: card.id, known: isKnown))
-        if isKnown { known.append(card.id) } else { unknown.append(card.id) }
+        answered.append((card.id, isKnown))
         next()
     }
 
@@ -48,8 +51,28 @@ final class CardFlipModel {
     func pick(_ answer: Bool) {
         guard let card = current, card.kind == .trueFalse, picked == nil else { return }
         workspace.run(CardFlip(course: courseId, unit: card.unitId, card: card.id, answer: answer))
-        if card.knows(picking: answer) { known.append(card.id) } else { unknown.append(card.id) }
+        answered.append((card.id, card.knows(picking: answer)))
         picked = answer
+    }
+
+    // 무를 답은 방금 답한 카드 하나다. 참거짓 카드는 답을 보인 채 머무는 지금 카드이고, 앞뒤 카드는 답하자마자 넘어간 앞 카드다.
+    private var lastAnswered: StudyCard? {
+        let card = picked != nil ? current : deck.indices.contains(index - 1) ? deck[index - 1] : nil
+        return card?.id == answered.last?.id ? card : nil
+    }
+
+    var canUndo: Bool {
+        guard let card = lastAnswered else { return false }
+        return workspace.study(of: courseId)?.cards[card.id]?.undoable == true
+    }
+
+    // 답을 무르고 그 카드의 답하기 전 면으로 돌아간다. 앞뒤 카드는 답을 떠올려 본 뒤의 면이고 참거짓 카드는 문장만 보이는 면이다.
+    func undo() {
+        guard let card = lastAnswered, workspace.run(CardUnflip(course: courseId, unit: card.unitId, card: card.id)) != nil else { return }
+        answered.removeLast()
+        if picked == nil { index -= 1 }
+        picked = nil
+        flipped = card.kind == .flip
     }
 
     func next() {
@@ -58,17 +81,21 @@ final class CardFlipModel {
         picked = nil
     }
 
-    var verdict: (text: String, tone: Tone)? {
-        guard let card = current, let picked, let answer = card.answer else { return nil }
-        let verdict: Verdict = card.knows(picking: picked) ? .correct : .wrong
-        return (String(localized: .noteCardsVerdict(verdict.label, String(localized: answer ? .solveTrue : .solveFalse))), verdict.tone)
+    // 화면 확인의 요청을 따른다. 답한 모습은 참거짓 카드가 나올 때까지 앞뒤 카드를 넘기고 그 카드에 답한다.
+    func show(_ show: ScreenRequest.CardsShow) {
+        switch show {
+        case .flipped:
+            if current?.kind == .flip { flipped = true }
+        case .answered:
+            while current?.kind == .flip { mark(known: true) }
+            pick(true)
+        }
     }
 
     func againUnknown() {
         let again = Set(unknown)
         deck = deck.filter { again.contains($0.id) }
-        known = []
-        unknown = []
+        answered = []
         index = 0
         flipped = false
         picked = nil

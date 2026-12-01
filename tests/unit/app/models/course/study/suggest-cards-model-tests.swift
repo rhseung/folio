@@ -17,11 +17,11 @@ struct SuggestCardsModelTests {
         let made = try #require(course.file.units.first { $0.id == unit })
 
         let model = SuggestCardsModel(workspace: workspace, course: course, unit: made, note: note)
-        #expect(model.title == "기말 02 Hall의 정리 · 카드 제안" && model.material == .note && model.kinds == .both)
+        #expect(model.title == "기말 02 Hall의 정리 카드 제안" && model.material == .note && model.kinds == .both)
         #expect(model.choices.map(\.material) == [.note, .lecture, .textbook])
         #expect(model.choices.map(\.isAvailable) == [true, false, false])
         #expect(model.choices.map(\.detail) == ["기말 02 Hall의 정리", "단원에 나눈 쪽 없음", "단원에 나눈 쪽 없음"])
-        #expect(model.kindOptions.map(\.1) == ["앞뒤", "참거짓", "둘 다"])
+        #expect(model.kindOptions.map(\.1) == ["기본", "TF", "둘 다"])
         #expect(SuggestCardsModel.Kinds.allCases.map(\.kinds) == [[.flip], [.trueFalse], [.flip, .trueFalse]])
         // 테스트는 Claude에 닿지 않으므로 만들 수 없다.
         #expect(!model.hasKey && !model.canConfirm)
@@ -38,7 +38,7 @@ struct SuggestCardsModelTests {
 
         // 단원에서 열었고 단원에 이은 노트가 없으면 쪽 구간이 있는 재료가 먼저 골라진다.
         let model = SuggestCardsModel(workspace: workspace, course: course, unit: made)
-        #expect(model.title == "매칭 · 카드 제안" && model.material == .lecture)
+        #expect(model.title == "매칭 카드 제안" && model.material == .lecture)
         #expect(model.choices.map(\.isAvailable) == [false, true, false])
         #expect(model.choices.map(\.detail) == ["단원에 이은 노트 없음", "05_Matchings.pdf 3–9쪽", "단원에 나눈 쪽 없음"])
     }

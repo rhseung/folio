@@ -92,12 +92,19 @@ struct UnitDetail: View {
                     ForEach(cards) { row in
                         CardRow {
                             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                                StudyText(text: row.record.card.front).lineLimit(1)
-                                Text(row.detail).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
+                                StudyText(text: row.record.card.front, look: .prose).lineLimit(1)
+                                HStack(spacing: Theme.Space.s) {
+                                    if let kind = row.kind { Text(kind).fontWeight(.semibold) }
+                                    Text(row.detail)
+                                }
+                                .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
                             }
                             Spacer(minLength: Theme.Space.m)
                             if row.changed { Badge(String(localized: .cardsSourceChanged), tone: .warning) }
-                            if let chip = row.chip { Badge(chip.text, tone: chip.tone) }
+                            if let mark = row.mark {
+                                Text(mark.text).font(Theme.Typeface.caption.weight(.semibold)).foregroundStyle(mark.tone.foreground)
+                                    .lineLimit(1)
+                            }
                         }
                         .opens { sheets.present(.card(course: course.id, draft: CardDraft(row.record.card))) }
                         .contextMenu { CardMenu(courseId: course.id, card: row.record.card) }

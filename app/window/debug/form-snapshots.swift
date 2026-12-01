@@ -191,6 +191,9 @@ enum FormSnapshots {
                 let model = RecordingPlayerModel(workspace: workspace, courseId: id, store: course.store, recording: recording)
                 add("menu-recording", RecordingMenuSource(model: model, host: .own, remove: {}, openLink: link))
             }
+            if let card = workspace.study(of: id)?.allCards.first?.card {
+                add("menu-card", CardMenuSource(workspace: workspace, courseId: id, card: card, sheets: sheets, ask: { _ in }))
+            }
         }
         if let course = workspace.currentCourses.first {
             add("menu-course", CourseMenuSource(workspace: workspace, courseId: course.id, host: .list, openLink: link, sheets: sheets))

@@ -515,6 +515,18 @@ struct MaterialNoteStudyTests {
         }
     }
 
+    // 답을 되돌리려면 오늘 넘긴 답이 있어야 한다. 넘긴 적이 없는 카드에서는 규칙 위반으로 끝난다.
+    @Test func cardUnflip() throws {
+        let flipped = ["card", "flip", "EC4207/매칭", "최대 매칭의 정의", "--unknown"]
+        try h.expectSame(["card", "unflip", "EC4207/매칭", "최대 매칭의 정의"], setup: [Self.addUnit, Self.addCards(try cardsFile()), flipped]) {
+            _ in CardUnflip(course: course, unit: Self.unit, card: Self.card)
+        }
+        let gist = try Harness.fixtureCopy()
+        for line in [Self.addUnit, Self.addCards(try cardsFile())] { #expect(h.cli(line, gist: gist).code == 0) }
+        let refused = h.cli(["card", "unflip", "EC4207/매칭", "최대 매칭의 정의"], gist: gist)
+        #expect(refused.code == Exit.rule.rawValue && refused.err.contains("되돌릴 답이 없습니다"))
+    }
+
     @Test func cardAddTiesCardsToANote() throws {
         let file = try noteCardsFile()
         let cards = try noteCards()

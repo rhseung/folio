@@ -24,6 +24,12 @@ enum ScreenRequest: Hashable, Sendable {
     // 계획 화면의 기간을 고치는 행을 펼친다.
     case planPeriods
     case assets(expanded: Bool)
+    // 카드 칸과 카드 넘기기 시트의 카드를 그 면으로 둔다. 화면 확인이 단추를 누르지 못하므로 상태를 직접 요청한다.
+    case cards(CardsShow)
+
+    enum CardsShow: Hashable, Sendable {
+        case flipped, answered
+    }
 
     enum ClaudeShow: Hashable, Sendable {
         case draft(String)
@@ -62,6 +68,10 @@ extension Set<ScreenRequest> {
 
     var search: String? {
         lazy.compactMap { if case .search(let q) = $0 { q } else { nil } }.first
+    }
+
+    var cards: ScreenRequest.CardsShow? {
+        lazy.compactMap { if case .cards(let show) = $0 { show } else { nil } }.first
     }
 
     var strip: ScreenRequest.StripStep? {

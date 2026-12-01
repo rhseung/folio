@@ -103,6 +103,7 @@ extension Actions {
         CardFlip.self,
         CardRemove.self,
         CardSave.self,
+        CardUnflip.self,
         ProblemCollectionBuild.self,
         ProblemEnglishWrite.self,
         ProblemFigureWrite.self,

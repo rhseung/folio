@@ -1,3 +1,4 @@
+import FolioAI
 import FolioDomain
 import FolioStorage
 import SwiftUI
@@ -76,7 +77,7 @@ struct FileView: View {
         .onChange(of: pdf == nil, initial: true) { _, _ in (pdf?.view as? SteadyPDFView)?.openClaude = openClaude }
         #endif
         .onChange(of: requests.contains(.askPage)) { _, ask in
-            if ask, let c = pdf, let item = model.pageContext(c.page, in: c) { askClaude?(item) }
+            if ask, let c = pdf, let item = model.pageContext(c.page, in: c) { askClaude?(ContextAsk(items: [item])) }
         }
     }
 
@@ -185,7 +186,7 @@ struct FileView: View {
         }
         if let askClaude, model.material != nil {
             Button(.fileViewAskClaude, systemImage: "sparkle") {
-                if let item = model.pageContext(c.page, in: c) { askClaude(item) }
+                if let item = model.pageContext(c.page, in: c) { askClaude(ContextAsk(items: [item])) }
             }
             .help(Text(.fileViewAskClaude))
         }

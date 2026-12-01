@@ -110,12 +110,12 @@ extension WrongStatus {
         }
     }
 
-    var cardChip: (text: String, tone: Tone)? {
+    // 카드 행의 상태다. 다시 볼 카드만 알린다. 맞힌 카드가 보통이라 따로 적지 않는다.
+    var cardMark: (text: String, tone: Tone)? {
         switch self {
         case .open: (String(localized: .cardsUnknown), .danger)
         case .recheck: (String(localized: .studyStatusRecheck), .warning)
-        case .resolved, .neverWrong: (String(localized: .cardsKnown), .success)
-        case .untried: nil
+        case .resolved, .neverWrong, .untried: nil
         }
     }
 }
@@ -126,14 +126,6 @@ extension CardKind {
         case .flip: String(localized: .cardsKindFlip)
         case .trueFalse: String(localized: .cardsKindTrueFalse)
         }
-    }
-}
-
-extension StudyCard {
-    // 목록에서 앞면 아래에 적는 줄이다. 참거짓 카드는 답을 이유 앞에 적는다.
-    var backLine: String {
-        guard kind == .trueFalse, let answer else { return back }
-        return [String(localized: answer ? .solveTrue : .solveFalse), back].joined(separator: " · ")
     }
 }
 

@@ -205,8 +205,10 @@ final class UnitsModel {
 
     struct CardLine: Identifiable {
         var record: CourseStudy.CardRecord
+        // TF 카드의 형식이다. 기본 카드는 따로 적지 않는다.
+        var kind: String?
         var detail: String
-        var chip: (text: String, tone: Tone)?
+        var mark: (text: String, tone: Tone)?
         var changed: Bool
         var id: UUID { record.card.id }
     }
@@ -278,10 +280,9 @@ final class UnitsModel {
     func cardLines(_ unit: FolioDomain.Unit) -> [CardLine] {
         guard let study else { return [] }
         return study.cards(of: unit.id).map {
-            // 참거짓 카드는 형식을 출처 앞에 적는다. 앞뒤 카드가 기본이라 따로 적지 않는다.
-            let detail = ($0.card.kind == .trueFalse ? [$0.card.kind.label] : []) + [$0.card.source.label]
-            return CardLine(
-                record: $0, detail: detail.joined(separator: " · "), chip: $0.status.cardChip, changed: changedCards.contains($0.card.id))
+            CardLine(
+                record: $0, kind: $0.card.kind == .trueFalse ? $0.card.kind.label : nil, detail: $0.card.source.label,
+                mark: $0.status.cardMark, changed: changedCards.contains($0.card.id))
         }
     }
 
@@ -300,7 +301,7 @@ final class UnitsModel {
     func cardsNote(_ rows: [CardLine]) -> String {
         let unknown = rows.filter(\.record.status.needsWork).count
         return ([String(localized: .cardsCount(rows.count))] + (unknown > 0 ? [String(localized: .cardsUnknownCount(unknown))] : []))
-            .joined(separator: " · ")
+            .joined(separator: ", ")
     }
 
     func studySubtitle(_ unit: FolioDomain.Unit, in file: CourseFile) -> String {

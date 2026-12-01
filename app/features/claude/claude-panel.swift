@@ -4,7 +4,8 @@ import FolioStorage
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var askClaude: (@MainActor (ContextItem) -> Void)?
+    // 맥락을 싣고 패널을 연다. 요청에 글이 있으면 패널이 새 대화로 바로 보낸다.
+    @Entry var askClaude: (@MainActor (ContextAsk) -> Void)?
     // 화면이 지금 고른 글을 알린다. 고른 것이 없어지면 nil을 보낸다. 어느 칸의 무엇인지는 칸 줄이 붙인다.
     @Entry var selectClaude: (@MainActor (String?) -> Void)?
     // 패널을 연다. 터치에서는 고른 글의 메뉴에 "Claude에게 묻기"를 두어 이것을 부른다. 고른 글은 이미 맥락에 실려 있다.
@@ -25,7 +26,7 @@ struct ClaudePanel: View {
     var alsoOpen: [UUID] = []
     var panes: ContextItem?
     var selection: ContextItem?
-    @Binding var incoming: ContextItem?
+    @Binding var incoming: ContextAsk?
     let showNote: (UUID) -> Void
     let close: () -> Void
 
@@ -54,9 +55,9 @@ struct ClaudePanel: View {
         .onChange(of: selection, initial: true) { _, selection in model.pick(selection) }
         .onChange(of: requests) { _, requests in model.follow(requests) }
         .dropDestination(for: URL.self) { urls, _ in model.attach(urls, course: course) }
-        .onChange(of: incoming, initial: true) { _, item in
-            guard let item else { return }
-            model.add(item)
+        .onChange(of: incoming, initial: true) { _, ask in
+            guard let ask else { return }
+            model.take(ask, course: course)
             incoming = nil
         }
         .confirmationDialog(

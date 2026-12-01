@@ -29,7 +29,7 @@ struct CardFlipModelTests {
         #expect(workspace.study(of: graphTheory)?.flipDeck(unit: unit).first?.card.id == order[0])
     }
 
-    // 참거짓 카드는 뒤집지 않고 답을 고른다. 고르면 답과 이유를 보이며 기다리고, 맞히면 앎, 틀리면 모름으로 센다.
+    // 참거짓 카드는 뒤집지 않고 답을 고른다. 고르면 이유를 보이며 기다리고, 맞히면 맞음, 틀리면 틀림으로 센다.
     @Test func aTrueFalseCardIsAnsweredByPicking() throws {
         let workspace = try fixtureWorkspace()
         let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
@@ -41,22 +41,59 @@ struct CardFlipModelTests {
         _ = try workspace.runThrowing(CardSave(course: graphTheory, cards: cards, movedFrom: nil))
 
         let model = CardFlipModel(workspace: workspace, courseId: graphTheory, unitId: unit)
-        #expect(model.current?.id == cards[0].id && model.verdict == nil)
+        #expect(model.current?.id == cards[0].id && model.picked == nil)
         // 앞뒤 카드의 길로는 넘어가지 않는다.
         model.mark(known: true)
         #expect(model.index == 0 && model.known.isEmpty)
         model.pick(true)
-        #expect(model.picked == true && model.index == 0 && model.verdict?.text == "맞음 · 답은 참")
+        #expect(model.picked == true && model.index == 0)
         // 답을 본 뒤에 다시 고를 수 없다.
         model.pick(false)
         #expect(model.known == [cards[0].id] && model.unknown.isEmpty)
         model.next()
         model.pick(true)
-        #expect(model.verdict?.text == "틀림 · 답은 거짓" && model.unknown == [cards[1].id])
+        #expect(model.unknown == [cards[1].id] && model.resultLine == "맞음 1, 틀림 1")
         model.next()
         #expect(model.isDone && model.picked == nil)
 
         let study = try #require(workspace.study(of: graphTheory))
         #expect(study.cards[cards[0].id]?.status == .neverWrong && study.cards[cards[1].id]?.status.isOpen == true)
+    }
+
+    // 무르기는 방금 답한 카드로 돌아간다. 앞뒤 카드는 답하자마자 넘어가므로 앞 카드의 뒤집어 본 면이다.
+    @Test func undoStepsBackToTheCardJustAnswered() throws {
+        let workspace = try fixtureWorkspace()
+        let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
+        let cards =
+            ["가", "나"].map { StudyCard(device: workspace.device, at: .now, unitId: unit, front: $0, back: "뜻") } + [
+                StudyCard(device: workspace.device, at: .now, unitId: unit, kind: .trueFalse, front: "참인 문장", back: "이유", answer: true)
+            ]
+        _ = try workspace.runThrowing(CardSave(course: graphTheory, cards: cards, movedFrom: nil))
+        func status(_ i: Int) -> WrongStatus? { workspace.study(of: graphTheory)?.cards[cards[i].id]?.status }
+
+        let model = CardFlipModel(workspace: workspace, courseId: graphTheory, unitId: unit)
+        try #require(model.deck.map(\.id) == cards.map(\.id))
+        #expect(!model.canUndo)
+        model.flip()
+        model.mark(known: false)
+        #expect(model.index == 1 && model.canUndo && status(0)?.isOpen == true)
+        model.undo()
+        #expect(model.index == 0 && model.flipped && model.unknown.isEmpty && !model.canUndo && status(0) == .untried)
+
+        model.mark(known: true)
+        model.flip()
+        model.mark(known: true)
+        model.pick(false)
+        #expect(model.canUndo && model.unknown == [cards[2].id] && status(2)?.isOpen == true)
+        // 참거짓 카드는 문장만 보이는 면으로 돌아가 다시 고른다.
+        model.undo()
+        #expect(model.index == 2 && model.picked == nil && model.unknown.isEmpty && status(2) == .untried)
+        model.pick(true)
+        model.next()
+        #expect(model.isDone && model.known == cards.map(\.id) && status(2) == .neverWrong)
+
+        // 다 넘긴 뒤에도 마지막 답을 무르면 그 카드로 돌아간다.
+        model.undo()
+        #expect(!model.isDone && model.current?.id == cards[2].id && model.picked == nil && model.known.count == 2)
     }
 }

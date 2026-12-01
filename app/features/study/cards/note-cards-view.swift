@@ -8,6 +8,7 @@ struct NoteCardsView: View {
     @Environment(\.openLink) private var openLink
     // 이 칸은 노트 옆에 놓인다. 노트를 누르고 글을 쓰는 동안에는 수식 키 없는 카드의 키(스페이스, T, F)를 듣지 않는다.
     @Environment(\.paneFocused) private var paneFocused
+    @Environment(\.screenRequests) private var requests
 
     init(workspace: Workspace, course: LoadedCourse, noteId: UUID) {
         _model = State(initialValue: NoteCardsModel(workspace: workspace, courseId: course.id, noteId: noteId))
@@ -49,6 +50,7 @@ struct NoteCardsView: View {
                 .disabled(model.unit == nil)
             }
             .task(id: model.changeKey) { model.load() }
+            .onChange(of: requests.cards, initial: true) { _, show in if let show { model.show(show) } }
         } else {
             ContentUnavailableView(String(localized: .noteCardsMissing), systemImage: "questionmark.folder")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
