@@ -197,14 +197,15 @@ class NoteTextView: UITextView {
 
     func hasMarkedText() -> Bool { markedTextRange != nil }
 
-    var columnWidth: CGFloat { max(120, min(NoteLook.measure, bounds.width) - 2 * NoteLook.margin) }
+    var columnWidth: CGFloat { max(120, min(NoteLook.measure, bounds.width) - 2 * NoteLook.side(bounds.width)) }
 
     func accentColors(_ accent: CourseAccent) {
         tintColor = accent.native
     }
 
     override func layoutSubviews() {
-        let inset = max(NoteLook.margin, (bounds.width - NoteLook.measure) / 2 + NoteLook.margin)
+        let side = NoteLook.side(bounds.width)
+        let inset = max(side, (bounds.width - NoteLook.measure) / 2 + side)
         if textContainerInset.left != inset {
             textContainerInset = UIEdgeInsets(top: NoteLook.margin, left: inset, bottom: NoteLook.margin, right: inset)
         }

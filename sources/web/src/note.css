@@ -8,7 +8,7 @@
 }
 
 html { background: transparent; color: var(--text); -webkit-font-smoothing: antialiased; }
-body.note { box-sizing: border-box; margin: 0 auto; padding: var(--margin) var(--margin) 96px; max-width: var(--measure);
+body.note { box-sizing: border-box; margin: 0 auto; padding: var(--margin) var(--side) 96px; max-width: var(--measure);
   font: var(--body)/var(--leading) var(--sans); letter-spacing: -0.003em; word-break: keep-all; overflow-wrap: anywhere; }
 /* 편집기 옆의 미리보기는 노트 끝을 포함해 어느 블록이든 맨 위로 올릴 수 있어야 한다. */
 body.note.preview { padding-bottom: max(96px, calc(100vh - 2 * var(--margin))); }

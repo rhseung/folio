@@ -58,6 +58,9 @@ enum NoteStyle {
         let label = String(localized: .notesOutlineTitle).replacing("\\", with: "\\\\").replacing("\"", with: "\\\"")
         return ":root{" + values.map { String(format: "--%@:%gpx;", $0.0, Double($0.1)) }.joined()
             + String(format: "--scrim:rgb(0 0 0 / %g);", Theme.Opacity.figureScrim) + "--toc-label:\"\(label)\";}"
+            + String(
+                format: ":root{--side:%gpx;}@media (max-width:%gpx){:root{--side:%gpx;}}", Double(NoteLook.margin),
+                Double(NoteLook.narrowWidth), Double(NoteLook.side(0)))
     }()
 
     static func resource(_ name: String) -> String {
