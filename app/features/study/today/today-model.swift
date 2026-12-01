@@ -4,6 +4,7 @@ import FolioDomain
 import FolioStorage
 import Foundation
 import Observation
+import SwiftUI
 
 @MainActor @Observable
 final class TodayModel {
@@ -136,13 +137,17 @@ final class TodayModel {
         item.exam.start.map { DateTimeText.date($0, calendar: workspace.calendar) } ?? ""
     }
 
+    func examLine(_ item: TodaySummary.ExamItem) -> String {
+        [title(item.courseId), examStart(item)].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     struct WrapUp: Identifiable {
         var courseId: UUID
         var session: Session
         var gaps: [WrapUpItem]
         var id: UUID { session.id }
         var labels: [String] { gaps.map(\.label) }
-        var line: String { labels.joined(separator: " · ") }
+        var line: String { labels.joined(separator: ", ") }
     }
 
     func wrapUps(now: Date) -> [WrapUp] {
@@ -158,6 +163,11 @@ final class TodayModel {
     func wrapUpName(_ item: WrapUp) -> String {
         guard let course = workspace.course(item.courseId) else { return "" }
         return String(localized: .todayWrapUpClass(course.title, course.file.day(of: item.session, calendar: workspace.calendar)))
+    }
+
+    func wrapUpLine(_ item: WrapUp) -> String {
+        ([workspace.course(item.courseId)?.file.day(of: item.session, calendar: workspace.calendar) ?? ""] + item.labels).joined(
+            separator: ", ")
     }
 
     var wrappingUp: WrapUp?
@@ -246,12 +256,53 @@ final class TodayModel {
         return (made + planned).sorted { $0.start < $1.start }
     }
 
+    func color(_ course: UUID) -> Color { workspace.accent(course).color }
+
+    static let classLimit = 5
+    var showsAllClasses = false
+    var openedClass: RibbonClass?
+
+    func shownClasses(_ classes: [RibbonClass], all: Bool) -> (shown: [RibbonClass], more: [RibbonClass]) {
+        guard !all, classes.count > Self.classLimit + 1 else { return (classes, []) }
+        return (Array(classes.prefix(Self.classLimit)), Array(classes.dropFirst(Self.classLimit)))
+    }
+
+    func titles(_ classes: [RibbonClass]) -> String { classes.map { title($0.courseId) }.joined(separator: ", ") }
+
+    func room(_ item: RibbonClass) -> String? {
+        item.suggested?.suggestion.room.nilIfEmpty
+            ?? workspace.course(item.courseId)?.file.course.schedule
+            .first {
+                $0.weekday == workspace.calendar.isoWeekday(of: item.start)
+                    && $0.startMinute == workspace.calendar.minuteOfDay(item.start)
+            }?
+            .room.nilIfEmpty
+    }
+
+    func state(_ item: RibbonClass) -> (text: String, ongoing: Bool)? {
+        let now = workspace.liveNow
+        if now >= item.end { return (String(localized: .todayClassEnded), false) }
+        return now >= item.start ? (String(localized: .todayClassOngoing), true) : nil
+    }
+
+    // 좁은 열이라 오전, 오후를 적지 않으므로 24시간으로 쓴다.
+    func clock(_ date: Date) -> String {
+        let minute = workspace.calendar.minuteOfDay(date)
+        return "\(minute / 60):" + String(format: "%02d", minute % 60)
+    }
+
+    func className(_ item: RibbonClass) -> String { "\(title(item.courseId)), \(time(item.start))" }
+
+    var nextClassText: String? {
+        nextClassLine(after: workspace.liveNow).map { String(localized: .todayNextClass($0.when, title($0.courseId))) }
+    }
+
     func ribbonHelp(_ item: RibbonClass) -> String {
         [
             title(item.courseId), item.isMakeup ? String(localized: .sessionsMakeup) : "", item.name,
             "\(time(item.start)) – \(time(item.end))",
         ]
-        .filter { !$0.isEmpty }.joined(separator: " · ")
+        .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     func ribbon(_ classes: [RibbonClass], on day: LocalDate) -> DayRibbon {

@@ -6541,7 +6541,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "오프라인 · %@"
+            "value": "오프라인, %@"
           }
         }
       }
@@ -6596,7 +6596,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · LMS 미제출"
+            "value": "%@, LMS 미제출"
           }
         }
       }
@@ -15814,7 +15814,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · 결석 %2$lld회"
+            "value": "%1$@, 결석 %2$lld회"
           }
         }
       }
@@ -17134,7 +17134,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다음 수업 · %@"
+            "value": "다음 수업, %@"
           }
         }
       }
@@ -17167,7 +17167,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld일 안 · %2$lld개"
+            "value": "%1$lld일 안, %2$lld개"
           }
         }
       }
@@ -17244,7 +17244,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "수업이 끝난 회차 · %lld개"
+            "value": "수업이 끝난 회차, %lld개"
           }
         }
       }
@@ -17343,7 +17343,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld개 · 마감 %2$lld개"
+            "value": "%1$lld개, 마감 %2$lld개"
           }
         }
       }
@@ -19059,7 +19059,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@"
+            "value": "%1$@, %2$@"
           }
         }
       }
@@ -20137,7 +20137,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "가장 이른 마감 %1$@ · %2$@"
+            "value": "가장 이른 마감 %1$@, %2$@"
           }
         }
       }
@@ -20148,7 +20148,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · 새 항목 %2$lld개"
+            "value": "%1$@, 새 항목 %2$lld개"
           }
         }
       }
@@ -25517,6 +25517,149 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 카드가 맞는지 확인해 줘. 맞으면 근거가 있는 자료와 쪽을 들어 설명하고, 틀렸으면 같은 ID로 고친 카드를 card add로 제안해 줘."
+          }
+        }
+      }
+    },
+    "today.more-classes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 더"
+          }
+        }
+      }
+    },
+    "today.class-ended": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끝"
+          }
+        }
+      }
+    },
+    "today.class-ongoing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수업 중"
+          }
+        }
+      }
+    },
+    "today.next-class": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 수업은 %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "lms.accept-all": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두 받기"
+          }
+        }
+      }
+    },
+    "lms.fact-room": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "강의실"
+          }
+        }
+      }
+    },
+    "lms.fact-files": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첨부"
+          }
+        }
+      }
+    },
+    "lms.fact-change": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "바뀐 것"
+          }
+        }
+      }
+    },
+    "lms.fact-author": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쓴 사람"
+          }
+        }
+      }
+    },
+    "lms.fact-note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림"
+          }
+        }
+      }
+    },
+    "lms.mark-read": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽음"
+          }
+        }
+      }
+    },
+    "lms.fact-due": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마감"
+          }
+        }
+      }
+    },
+    "lms.pick-course": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과목 선택"
           }
         }
       }

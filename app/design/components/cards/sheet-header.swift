@@ -1,13 +1,14 @@
 import SwiftUI
 
 struct SheetHeader<Leading: View, Trailing: View>: View {
-    let title: LocalizedStringResource
+    let title: String
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         ZStack {
-            Text(title).font(Theme.Typeface.bodyLarge.weight(.semibold))
+            Text(title).font(Theme.Typeface.bodyLarge.weight(.semibold)).lineLimit(1)
+                .padding(.horizontal, Theme.Size.phoneButton + Theme.Space.s)
             HStack {
                 leading
                 Spacer()

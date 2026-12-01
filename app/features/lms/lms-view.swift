@@ -193,6 +193,7 @@ private struct SectionBlock: View {
     let section: LMSModel.Section
     let source: Bool
     var room: ProposalBoard.Room?
+    @Environment(\.phoneShell) private var phone
 
     var body: some View {
         switch section {
@@ -217,6 +218,25 @@ private struct SectionBlock: View {
     }
 
     @ViewBuilder func trailing(_ g: ProposalBoard.Group) -> some View {
+        if phone { phoneTrailing(g) } else { wideTrailing(g) }
+    }
+
+    @ViewBuilder func phoneTrailing(_ g: ProposalBoard.Group) -> some View {
+        switch g.group {
+        case .new:
+            let remembered = room.map { model.remembered($0) } ?? model.remembered
+            if !remembered.isEmpty {
+                Button(.lmsAcceptAll) { Task { await model.addRemembered(remembered) } }.buttonStyle(.ghost)
+                    .disabled(model.isAdding(remembered))
+            }
+        case .posts:
+            Button(.lmsReadAll) { model.dismiss(g.proposals) }.buttonStyle(.ghost)
+        case .differs:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder func wideTrailing(_ g: ProposalBoard.Group) -> some View {
         switch g.group {
         case .new:
             if let room {
@@ -331,8 +351,31 @@ private struct ProposalRow: View {
     let source: Bool
     let last: Bool
     @Environment(\.openURL) private var openURL
+    @Environment(\.phoneShell) private var phone
+    @State private var opened = false
 
     var body: some View {
+        if phone {
+            Button {
+                opened = true
+            } label: {
+                CardRow(last: last) {
+                    LineIcon(symbol: proposal.kind.symbol).foregroundStyle(Theme.Palette.textSecondary)
+                    RowTitle(title: model.title(proposal), detail: model.detail(proposal, source: source))
+                    Spacer(minLength: Theme.Space.s)
+                    if let due = model.due(proposal) { DueText(due: due).fixedSize() }
+                    RowChevron()
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pointing(.plain))
+            .sheet(isPresented: $opened) { ProposalSheet(model: model, proposal: proposal) }
+        } else {
+            row
+        }
+    }
+
+    var row: some View {
         CardRow(last: last) {
             LineIcon(symbol: proposal.kind.symbol).foregroundStyle(Theme.Palette.textSecondary)
             FoldingRow {
@@ -399,6 +442,90 @@ private struct RowText: View {
                 Text(detail).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
                     .truncationMode(.middle)
             }
+        }
+    }
+}
+
+// 무엇을 할 수 있는지 행에 단추로 늘어놓지 않고 한 시트에 모은다.
+private struct ProposalSheet: View {
+    let model: LMSModel
+    let proposal: Proposal
+    @State private var course: UUID?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let facts = model.facts(proposal)
+        let picks = proposal.kind.picksCourse && proposal.canApprove
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            SheetHeader(title: model.title(proposal)) {
+                Button(.commonClose, systemImage: "xmark") { dismiss() }.buttonStyle(.glassCircle)
+            } trailing: {
+                EmptyView()
+            }
+            Card {
+                ForEach(facts) { fact in
+                    FormRow(label: fact.label, last: fact.id == facts.last?.id && !picks) {
+                        Text(fact.value).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                if picks { courseRow }
+            }
+            if picks {
+                Button(.lmsAddTo) {
+                    guard let course else { return }
+                    dismiss()
+                    Task { await model.add([proposal], into: course) }
+                }
+                .buttonStyle(.capsule)
+                .disabled(course == nil || model.isAdding([proposal]))
+            } else if let label = model.fixLabel(proposal), proposal.canApprove {
+                Button(label) {
+                    dismiss()
+                    Task { await model.fix(proposal) }
+                }
+                .buttonStyle(.capsule)
+                .disabled(model.isAdding([proposal]))
+            }
+            if let url = proposal.url {
+                Card {
+                    ActionRow(title: String(localized: .lmsOpen), symbol: "arrow.up.forward.square", last: true) { openURL(url) }
+                }
+            }
+            if proposal.canDismiss {
+                Card {
+                    ActionRow(title: String(localized: model.dismissLabel(proposal)), symbol: "eye.slash", last: true, role: .destructive) {
+                        dismiss()
+                        model.dismiss([proposal])
+                    }
+                }
+            }
+        }
+        .padding(Theme.Space.l)
+        .fittedSheet()
+        .onAppear { course = model.remembered(proposal)?.id }
+    }
+
+    private var courseRow: some View {
+        FormRow(label: String(localized: .lmsRoomCourse), last: true) {
+            Menu {
+                ForEach(model.targets, id: \.id) { target in
+                    Button {
+                        course = target.id
+                    } label: {
+                        if course == target.id { Label(target.title, systemImage: "checkmark") } else { Text(target.title) }
+                    }
+                }
+            } label: {
+                HStack(spacing: Theme.Space.s) {
+                    Text(course.flatMap(model.courseTitle) ?? String(localized: .lmsPickCourse)).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(Theme.Glyph.small).accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.Palette.textSecondary)
+                .contentShape(TouchTarget())
+            }
+            .menuButton(indicator: .hidden)
+            .fixedSize()
         }
     }
 }

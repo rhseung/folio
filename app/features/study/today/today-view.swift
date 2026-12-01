@@ -5,14 +5,16 @@ import FolioStorage
 import SwiftUI
 
 struct TodayView: View {
-    @State private var model: TodayModel
-    @Environment(\.openLink) private var openLink
+    @State private var stored: TodayModel
+    var model: TodayModel { stored }
+    @Environment(\.openLink) var openLink
     @Environment(\.openURL) private var openURL
     @Environment(\.itemSheets) private var sheets
+    @Environment(\.phoneShell) var phone
     @State private var hoveredNote: UUID?
 
     init(workspace: Workspace) {
-        _model = State(initialValue: TodayModel(workspace: workspace))
+        _stored = State(initialValue: TodayModel(workspace: workspace))
     }
 
     var body: some View {
@@ -27,29 +29,48 @@ struct TodayView: View {
             TodayWash(model: model, courses: day.wash)
         } content: {
             TodayHeader(model: model, summary: day.summary, classes: day.classes, study: day.study)
-            OverdueAssignments(workspace: model.workspace)
-            DayRibbonCard(model: model, summary: day.summary, classes: day.classes, go: go, openNote: openNote)
-            QuickAddField(workspace: model.workspace, showsEmptyChips: true)
-            wrapUpBlock(model.liveWrapUps)
-            AttendanceWarnings(model: model)
-            UnfiledCoursesNotice(workspace: model.workspace)
-            LMSTodayNotice(workspace: model.workspace)
-            DiagnosticNotice(workspace: model.workspace)
-            agenda(day.summary)
-            studyBlock(day.study, today: day.summary.studyDay)
-            StudyTimeBlock(workspace: model.workspace)
+            if phone { phoneBlocks(day, now: now) } else { blocks(day) }
         }
         .navigationSubtitle(day.summary.studyDay.description)
-        .sheet(item: $model.editing) { item in
+        .sheet(item: $stored.editing) { item in
             AssignmentSheet(workspace: model.workspace, course: item.course, assignment: item.assignment) { id, placement in
                 openLink(AppLink(.material, id), in: placement, course: item.course.id)
             }
         }
-        .sheet(item: $model.wrappingUp) { item in
+        .sheet(item: $stored.wrappingUp) { item in
             SessionSheet(
                 workspace: model.workspace, request: SessionSheetRequest(course: item.courseId, session: item.session.id, asked: true))
         }
-        .confirming($model.pending)
+        .confirming($stored.pending)
+        .sheet(item: $stored.openedClass) { item in
+            #if os(iOS)
+            if let suggested = item.suggested {
+                SuggestedSessionSheet(
+                    title: model.className(item), item: suggested, openNote: openNote(in: item.courseId),
+                    edit: { request in
+                        // 닫히는 시트 위에는 다른 시트가 뜨지 않는다.
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(400))
+                            sheets.present(.session(request))
+                        }
+                    })
+            }
+            #endif
+        }
+    }
+
+    @ViewBuilder func blocks(_ day: TodayModel.Day) -> some View {
+        OverdueAssignments(workspace: model.workspace)
+        DayRibbonCard(model: model, summary: day.summary, classes: day.classes, go: go, openNote: openNote)
+        QuickAddField(workspace: model.workspace, showsEmptyChips: true)
+        wrapUpBlock(model.liveWrapUps)
+        AttendanceWarnings(model: model)
+        UnfiledCoursesNotice(workspace: model.workspace)
+        LMSTodayNotice(workspace: model.workspace)
+        DiagnosticNotice(workspace: model.workspace)
+        agenda(day.summary)
+        studyBlock(day.study, today: day.summary.studyDay)
+        StudyTimeBlock(workspace: model.workspace)
     }
 
     // MARK: Wrap-up
@@ -112,7 +133,12 @@ struct TodayView: View {
                     systemImage: "calendar", title: String(localized: .todayExamsEmpty), detail: String(localized: .todayExamsEmptyDetail))
             } else {
                 Card {
-                    ForEach(exams, id: \.exam.id) { examRow($0) }
+                    ForEach(exams, id: \.exam.id) { item in
+                        examRow(item)
+                        if phone, item.exam.id != exams.last?.exam.id {
+                            Theme.Palette.lineSoft.frame(height: 1).padding(.leading, Theme.Space.l)
+                        }
+                    }
                 }
             }
         }
@@ -124,21 +150,26 @@ struct TodayView: View {
                 DdayBadge.heat(item.dDay, model.workspace.settings.urgency)
             )
             .frame(width: Theme.Size.ddayColumn, alignment: .leading)
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                    Text(item.exam.title).font(Theme.Typeface.bodyStrong).lineLimit(1).layoutPriority(1)
-                    HStack(spacing: Theme.Space.xs) {
-                        CourseMark(model.workspace, item.courseId, inline: true)
-                        Text(model.title(item.courseId)).lineLimit(1)
+            if phone {
+                RowTitle(title: item.exam.title, detail: model.examLine(item))
+            } else {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                        Text(item.exam.title).font(Theme.Typeface.bodyStrong).lineLimit(1).layoutPriority(1)
+                        HStack(spacing: Theme.Space.xs) {
+                            CourseMark(model.workspace, item.courseId, inline: true)
+                            Text(model.title(item.courseId)).lineLimit(1)
+                        }
+                        .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary)
                     }
-                    .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary)
+                    Text(model.examStart(item)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
                 }
-                Text(model.examStart(item)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
+        .padding(.vertical, phone ? Theme.Space.s : Theme.Space.m)
+        .frame(minHeight: phone ? Theme.Size.rowHeight : nil)
         .contentShape(.rect)
         .opens { go(item.courseId, .exams) }
         .contextMenu { ExamMenu(courseId: item.courseId, examId: item.exam.id) }
@@ -160,7 +191,9 @@ struct TodayView: View {
                 Card {
                     VStack(spacing: 0) {
                         ForEach(shown) { row in
-                            if row.id != shown.first?.id { Theme.Palette.lineSoft.frame(height: 1) }
+                            if row.id != shown.first?.id {
+                                Theme.Palette.lineSoft.frame(height: 1).padding(.leading, phone ? Theme.Space.l : 0)
+                            }
                             deadlineRow(row)
                         }
                     }
@@ -173,20 +206,20 @@ struct TodayView: View {
     func deadlineRow(_ row: TodayModel.DeadlineRow) -> some View {
         let item = row.item
         // Button으로 두면 안의 상태 메뉴가 클릭을 빼앗긴다.
-        return HStack(spacing: Theme.Space.s) {
-            AssignmentStatusMenu(status: item.assignment.status, tint: model.workspace.accent(item.courseId).color, size: 18) {
+        return HStack(spacing: phone ? Theme.Space.m : Theme.Space.s) {
+            AssignmentStatusMenu(
+                status: item.assignment.status, tint: model.workspace.accent(item.courseId).color, size: phone ? Theme.Size.tile : 18
+            ) {
                 model.set(item, $0)
             }
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                Text(item.assignment.title).font(Theme.Typeface.bodyStrong).lineLimit(1).layoutPriority(1)
-                Text(model.title(item.courseId)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
-            }
+            RowTitle(title: item.assignment.title, detail: model.title(item.courseId))
             Spacer(minLength: Theme.Space.s)
             Text(row.due).font(Theme.Typeface.caption).monospacedDigit().fixedSize()
                 .foregroundStyle(row.tone?.foreground ?? Theme.Palette.textTertiary)
         }
         .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
+        .padding(.vertical, phone ? Theme.Space.s : Theme.Space.m)
+        .frame(minHeight: phone ? Theme.Size.rowHeight : nil)
         .contentShape(.rect)
         .opens { model.edit(item) }
         .accessibilityAction(named: Text(.commonEdit)) { model.edit(item) }
@@ -196,15 +229,19 @@ struct TodayView: View {
     // MARK: Study
 
     func studyBlock(_ study: TodayModel.Study, today: LocalDate) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            Text(.todayStudying).font(Theme.Typeface.sectionTitle).foregroundStyle(Theme.Palette.textSecondary)
+        VStack(alignment: .leading, spacing: phone ? Theme.Space.xl : Theme.Space.l) {
+            if !phone || study.isEmpty {
+                Text(.todayStudying).font(Theme.Typeface.sectionTitle).foregroundStyle(Theme.Palette.textSecondary)
+            }
             if study.isEmpty {
                 EmptyCard(
                     systemImage: CourseMark.defaultIcon, title: String(localized: .todayStudyingEmpty),
                     detail: String(localized: .todayStudyingEmptyDetail))
             } else {
                 PlanBlock(workspace: model.workspace, scope: .today)
-                if !study.notes.isEmpty { notesList(study.notes, today: today) }
+                if !study.notes.isEmpty {
+                    if phone { phoneNotes(study.notes) } else { notesList(study.notes, today: today) }
+                }
             }
         }
     }
@@ -267,11 +304,7 @@ struct TodayView: View {
                 HStack(spacing: Theme.Space.s) {
                     LineIcon(symbol: unfinished ? "doc.text" : "doc").foregroundStyle(accent.color)
                         .frame(width: Theme.Size.tile, height: Theme.Size.tile)
-                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                        Text(model.sessionName(item.courseId, item.session)).font(Theme.Typeface.bodyStrong).lineLimit(1).layoutPriority(1)
-                        Text(model.title(item.courseId)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(
-                            1)
-                    }
+                    RowTitle(title: model.sessionName(item.courseId, item.session), detail: model.title(item.courseId))
                     Spacer(minLength: Theme.Space.s)
                 }
                 .contentShape(.rect)

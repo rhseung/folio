@@ -4,6 +4,7 @@ import SwiftUI
 // 마감이 지났는데 아직 할 일로 남은 과제를 페이지 맨 위에 묶는다. 내거나 포기하기 전까지 늘 보인다.
 struct OverdueAssignments: View {
     @State private var model: OverdueAssignmentsModel
+    @Environment(\.phoneShell) private var phone
     @Environment(\.openLink) private var openLink
     @Environment(\.openURL) private var openURL
 
@@ -42,15 +43,10 @@ struct OverdueAssignments: View {
 
     func content(_ row: OverdueAssignmentsModel.Row) -> some View {
         HStack(spacing: Theme.Space.m) {
-            AssignmentStatusMenu(status: row.assignment.status, tint: model.accent(row).color) {
+            AssignmentStatusMenu(status: row.assignment.status, tint: model.accent(row).color, size: phone ? Theme.Size.tile : 20) {
                 model.set(row, $0)
             }
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                Text(row.assignment.title).font(Theme.Typeface.bodyStrong).lineLimit(1).layoutPriority(1)
-                if model.showsCourse {
-                    Text(model.courseTitle(row)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
-                }
-            }
+            RowTitle(title: row.assignment.title, detail: model.showsCourse ? model.courseTitle(row) : nil)
             Spacer(minLength: Theme.Space.s)
             Text(row.trailing).font(Theme.Typeface.caption).monospacedDigit().foregroundStyle(Theme.Palette.danger).fixedSize()
         }

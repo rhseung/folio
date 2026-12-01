@@ -26,8 +26,7 @@ struct MoreView: View {
                     LineIcon(symbol: place.symbol).foregroundStyle(Theme.Palette.chromeIcon).frame(width: Theme.Space.xl)
                     Text(place.title).font(Theme.Typeface.bodyStrong)
                     Spacer(minLength: Theme.Space.s)
-                    Image(systemName: "chevron.right").font(Theme.Glyph.small).foregroundStyle(Theme.Palette.textTertiary)
-                        .accessibilityHidden(true)
+                    RowChevron()
                 }
                 .contentShape(.rect)
             }

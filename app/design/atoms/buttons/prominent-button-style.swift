@@ -6,8 +6,12 @@ import SwiftUI
 struct ProminentButtonStyle: PrimitiveButtonStyle {
     @Environment(\.accent) private var accent
 
-    func makeBody(configuration: Configuration) -> some View {
-        Button(configuration).buttonStyle(.pointing(.borderedProminent))
-            .tint(accent == .gray ? Color.accentColor : accent.fill)
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if Theme.phone {
+            Button(configuration).buttonStyle(.capsule)
+        } else {
+            Button(configuration).buttonStyle(.pointing(.borderedProminent))
+                .tint(accent == .gray ? Color.accentColor : accent.fill)
+        }
     }
 }
