@@ -13,7 +13,7 @@ struct ActionRow: View {
         Button(role: role, action: action) {
             CardRow(last: last) {
                 LineIcon(symbol: symbol)
-                Text(title).lineLimit(1)
+                Text(title).font(Theme.Typeface.bodyStrong).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(role == .destructive ? Theme.Palette.danger : Theme.Palette.text)

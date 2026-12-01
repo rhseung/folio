@@ -2,6 +2,7 @@ import FolioDomain
 import SwiftUI
 
 struct AssignmentStatusMenu: View {
+    @Environment(\.phoneShell) private var phone
     let status: AssignmentStatus
     var tint: Color?
     var size: CGFloat = 20
@@ -24,6 +25,7 @@ struct AssignmentStatusMenu: View {
         }
         .menuButton(indicator: .hidden)
         .fixedSize()
+        .frame(width: phone ? Theme.Size.tile : nil)
         .help(Text(.assignmentsStatusHelp(status.label)))
     }
 }

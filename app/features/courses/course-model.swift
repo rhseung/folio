@@ -1,7 +1,9 @@
+import FolioActions
 import FolioDomain
 import FolioStorage
 import Foundation
 import Observation
+import SwiftUI
 
 @MainActor @Observable
 final class CourseModel {
@@ -89,6 +91,14 @@ final class CourseModel {
         }
     }
 
+    // 단원과 시험 하나의 화면은 구역의 이름이 아니라 자기 이름을 제목으로 쓴다.
+    var opensItem: Bool { (section == .units && place.kind == .unit) || (section == .exams && place.kind == .exam) }
+
+    var pageName: String {
+        get { section.rawValue }
+        set { if let page = AppLink.CoursePage(rawValue: newValue) { section = page } }
+    }
+
     // MARK: Course column
 
     func recent(_ file: CourseFile) -> [Session] {
@@ -120,6 +130,59 @@ final class CourseModel {
         }
     }
 
+    // MARK: Hub
+
+    func scheduleLine(_ file: CourseFile) -> String? { Self.scheduleLine(file.course.schedule) }
+
+    func infoLine(_ file: CourseFile) -> String {
+        [workspace.semester(of: file.course)?.title, credits(file.course), file.course.gradingMode.label].compactMap { $0 }
+            .joined(separator: ", ")
+    }
+
+    // 마감이 지난 과제는 위의 알림 카드에 있다.
+    func hubAssignments(_ file: CourseFile) -> [Assignment] {
+        let now = workspace.liveNow
+        return Array(openAssignments(file).filter { $0.due.map { $0 >= now } ?? false }.prefix(2))
+    }
+
+    func dueText(_ a: Assignment) -> (text: String, color: Color)? {
+        guard let due = a.due else { return nil }
+        let now = workspace.liveNow
+        let days = DateTimeText.days(due, from: now, settings: workspace.settings, calendar: workspace.calendar)
+        let text = DateTimeText.text(due, from: now, time: true, settings: workspace.settings, calendar: workspace.calendar)
+        return (text, days <= 0 ? Theme.Palette.danger : days == 1 ? Theme.Palette.warning : Theme.Palette.textTertiary)
+    }
+
+    func setStatus(_ a: Assignment, _ status: AssignmentStatus) {
+        workspace.run(AssignmentStatusSet(course: courseId, assignment: a.id, status: status))
+    }
+
+    func nextExam(_ file: CourseFile) -> (exam: Exam, start: Date)? {
+        let coming = file.exams.compactMap { exam in exam.start.map { (exam, $0) } }.filter { $0.1 > workspace.now }
+        return coming.min { $0.1 < $1.1 }.map { (exam: $0.0, start: $0.1) }
+    }
+
+    func hubTrailing(_ tab: CourseTab, file: CourseFile) -> (text: String, warning: Bool)? {
+        func count(_ n: Int, _ text: (Int) -> LocalizedStringResource) -> (String, Bool)? {
+            n > 0 ? (String(localized: text(n)), false) : nil
+        }
+        switch tab {
+        case .classes: return count(file.sessions.count) { .courseHubSessions($0) }
+        case .assignments: return count(openAssignments(file).count) { .courseHubOpen($0) }
+        case .notes: return count(file.notes.count) { .courseHubCount($0) }
+        case .materials: return trailing(tab, file: file) ?? count(file.materials.count) { .courseHubCount($0) }
+        case .study: return count(file.units.count) { .courseHubUnits($0) }
+        case .assessment:
+            guard workspace.gradesUnlocked, let p = score(file).projected else { return nil }
+            return (String(localized: .courseHubProjected(p.oneDecimal)), false)
+        case .overview: return nil
+        }
+    }
+
+    func missesNote(_ session: Session, in file: CourseFile) -> Bool { file.needsReviewNote(session, at: workspace.now) }
+
+    func waiting(_ count: Int) -> (text: String, warning: Bool)? { count > 0 ? (String(localized: .courseHubCount(count)), true) : nil }
+
     // MARK: Overview
 
     func score(_ file: CourseFile) -> GradeCalculator.CourseScore {
@@ -128,10 +191,12 @@ final class CourseModel {
     func unclassified(_ file: CourseFile) -> [FolioDomain.Material] { file.materials.filter { $0.status == .unclassified } }
     var study: CourseStudy? { workspace.study(of: courseId) }
     func suggested(_ course: LoadedCourse, now: Date) -> Workspace.SuggestedSession? { workspace.suggestedSession(for: course, now: now) }
+    func date(_ date: Date) -> String { DateTimeText.date(date, calendar: workspace.calendar) }
+
     func days(to date: Date) -> Int { workspace.days(to: date) }
 
     func subtitle(_ file: CourseFile) -> String {
-        [workspace.semester(of: file.course)?.title, Self.scheduleLine(file.course.schedule)].compactMap { $0 }.joined(separator: " · ")
+        [workspace.semester(of: file.course)?.title, Self.scheduleLine(file.course.schedule)].compactMap { $0 }.joined(separator: ", ")
     }
 
     func credits(_ course: Course) -> String { String(localized: .courseCredits(course.credits.formatted())) }
@@ -139,11 +204,11 @@ final class CourseModel {
     static func scheduleLine(_ schedule: [ClassTime]) -> String? {
         var groups: [(key: String, days: [String])] = []
         for slot in schedule.sorted(by: { ($0.weekday, $0.startMinute) < ($1.weekday, $1.startMinute) }) {
-            let key = "\(TimePicker.range(slot.startMinute, slot.endMinute))" + (slot.room.isEmpty ? "" : " \(slot.room)")
+            let key = "\(TimePicker.range(slot.startMinute, slot.endMinute))" + (slot.room.isEmpty ? "" : ", \(slot.room)")
             let day = ClassTime.weekdayNames[slot.weekday - 1]
             if let i = groups.firstIndex(where: { $0.key == key }) { groups[i].days.append(day) } else { groups.append((key, [day])) }
         }
-        return groups.isEmpty ? nil : groups.map { $0.days.joined(separator: "·") + " " + $0.key }.joined(separator: ", ")
+        return groups.isEmpty ? nil : groups.map { $0.days.joined() + " " + $0.key }.joined(separator: ", ")
     }
 
     // 캘린더의 주는 일요일에 시작할 수 있으므로, 앱의 주처럼 월요일 기준으로 센다.
@@ -206,7 +271,7 @@ final class CourseModel {
                 .init(
                     title: String(localized: .courseNextClass), value: next.date.formatted(.dateTime.month().day()),
                     detail: "\(next.date.formatted(.dateTime.weekday())) \(next.date.formatted(date: .omitted, time: .shortened))"
-                        + (next.subject.map { " · \($0)" } ?? "")))
+                        + (next.subject.map { ", \($0)" } ?? "")))
         } else {
             items.append(.init(title: String(localized: .courseNextClass), value: "-"))
         }

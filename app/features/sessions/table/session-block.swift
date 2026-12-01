@@ -8,6 +8,7 @@ struct SessionBlock: View {
     @Bindable var model: SessionsModel
     let course: LoadedCourse
     let entry: SessionTableEntry
+    @Environment(\.phoneShell) private var phone
     let table: SessionTable
     var other = false
     var minHeight = Theme.Size.touchTarget
@@ -59,7 +60,49 @@ struct SessionBlock: View {
 
     func openNote(_ id: UUID) { openLink(AppLink(.note, id), course: model.courseId) }
 
-    var face: some View {
+    @ViewBuilder var face: some View { if phone { card } else { block } }
+
+    var card: some View {
+        let line = model.phoneLine(entry)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
+        let muted = entry.look == .upcoming || entry.look == .cancelled || model.isUntitled(entry)
+        let plain = entry.look != .upcoming && entry.look != .next && entry.look != .cancelled && entry.look != .exam
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(model.title(entry))
+                .font(muted ? Theme.Typeface.body : Theme.Typeface.bodyStrong)
+                .foregroundStyle(
+                    entry.look == .exam
+                        ? Theme.Palette.danger
+                        : entry.look == .next ? accent.ink : muted ? Theme.Palette.textTertiary : Theme.Palette.text
+                )
+                .strikethrough(entry.look == .cancelled)
+                .lineLimit(1)
+            if let line {
+                Text(line.text).font(Theme.Typeface.caption).lineLimit(1)
+                    .foregroundStyle(
+                        line.tone == .plain && entry.look == .exam
+                            ? Theme.Palette.danger : line.tone == .plain ? Theme.Palette.textTertiary : line.tone.foreground)
+            }
+        }
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.s)
+        .frame(maxWidth: .infinity, minHeight: Theme.Size.rowHeight, alignment: .leading)
+        .background(plain ? Theme.Palette.card : entry.look == .exam ? Theme.Palette.dangerFill : .clear, in: shape)
+        .overlay {
+            switch entry.look {
+            case .next: shape.strokeBorder(accent.color, style: StrokeStyle(lineWidth: Theme.Size.line, dash: [4, 4]))
+            case .upcoming, .cancelled: shape.strokeBorder(Theme.Palette.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            case .exam: EmptyView()
+            default: shape.strokeBorder(Theme.Palette.lineSoft)
+            }
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.spoken(entry))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    var block: some View {
         let tags = model.tags(entry)
         return VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             Text(model.title(entry))

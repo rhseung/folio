@@ -73,6 +73,26 @@ final class AssignmentsModel {
             lateSubmitted: !a.status.isOpen && file.lateness(of: a, at: workspace.now) != nil)
     }
 
+    // iPhone의 행은 이름 아래 한 줄에 이것을 모은다.
+    func line(_ a: Assignment, row: Row) -> String? {
+        let facts: [String?] = [
+            row.lms ? String(localized: .assignmentsLms) : nil,
+            a.repeats?.label,
+            row.submittedOn ?? (row.submissions > 0 ? String(localized: .assignmentsSubmissions(row.submissions)) : nil),
+            row.problems > 0 ? String(localized: .assignmentsProblems(row.problems)) : nil,
+            row.component,
+        ]
+        let line = facts.compactMap(\.self).joined(separator: ", ")
+        return line.isEmpty ? nil : line
+    }
+
+    func trailing(_ a: Assignment, row: Row, now: Date) -> (text: String, tone: Tone) {
+        if let score = row.score { return (score, .plain) }
+        guard a.status.isOpen else { return ("", .plain) }
+        let due = due(a, now: now)
+        return ([due.date, due.time].compactMap(\.self).joined(separator: " "), due.tone)
+    }
+
     // 급한 정도는 날짜의 색으로만 보이고 칩은 두지 않는다.
     struct Due {
         var date: String

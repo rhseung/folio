@@ -6,6 +6,7 @@ struct CourseView: View {
     @State private var model: CourseModel
     @Environment(\.place) private var place
     @Environment(\.openLink) private var openLink
+    @Environment(\.phoneShell) private var phone
 
     init(workspace: Workspace, courseID: UUID) {
         _model = State(initialValue: CourseModel(workspace: workspace, courseId: courseID))
@@ -40,40 +41,57 @@ struct CourseView: View {
         }
     }
 
-    func sections(_ course: LoadedCourse, workspace: Workspace) -> some View {
-        ColumnSplit(kind: .courseSections) {
-            CourseColumn(model: model, course: course)
-        } content: {
-            Group {
-                switch model.section {
-                case .overview: CourseOverview(model: model, course: course)
-                case .sessions:
-                    if let recording = model.openRecording {
-                        RecordingPage(
-                            workspace: workspace, course: course, recording: recording, place: model.place, moved: model.moved
-                        )
-                        .id(recording.id)
-                    } else {
-                        SessionsView(workspace: workspace, course: course)
-                    }
-                case .units:
-                    UnitsView(workspace: workspace, course: course, place: model.place) { id in
-                        model.openUnit = id
-                        model.moved(id.map { AppLink(.unit, $0) })
-                    }
-                case .notes: CourseNotesPage(model: model, course: course)
-                case .problems: ProblemsView(workspace: workspace, course: course)
-                case .cards: CardsView(workspace: workspace, course: course)
-                case .materials: MaterialsView(workspace: workspace, course: course, place: model.place, moved: model.moved)
-                case .assignments: AssignmentsView(workspace: workspace, course: course)
-                case .grades: CourseGradesView(workspace: workspace, course: course)
-                case .exams: ExamsView(workspace: workspace, course: course)
-                case .solve: EmptyView()
-                }
+    @ViewBuilder func sections(_ course: LoadedCourse, workspace: Workspace) -> some View {
+        if phone {
+            page(course, workspace: workspace).environment(\.pageSection, section(course))
+        } else {
+            ColumnSplit(kind: .courseSections) {
+                CourseColumn(model: model, course: course)
+            } content: {
+                page(course, workspace: workspace)
             }
-            .environment(\.linkFocus, model.focus)
-            .paperList()
         }
+    }
+
+    func section(_ course: LoadedCourse) -> PageSection {
+        let tab = model.section.tab
+        guard !model.opensItem else { return PageSection(eyebrow: course.title, tint: model.accent.ink) }
+        return PageSection(
+            eyebrow: course.title, tint: model.accent.ink, title: tab.title, pages: tab.pages.map { ($0.rawValue, $0.title) },
+            selection: $model.pageName)
+    }
+
+    func page(_ course: LoadedCourse, workspace: Workspace) -> some View {
+        Group {
+            switch model.section {
+            case .overview:
+                if phone { CourseHub(model: model, course: course) } else { CourseOverview(model: model, course: course) }
+            case .sessions:
+                if let recording = model.openRecording {
+                    RecordingPage(
+                        workspace: workspace, course: course, recording: recording, place: model.place, moved: model.moved
+                    )
+                    .id(recording.id)
+                } else {
+                    SessionsView(workspace: workspace, course: course)
+                }
+            case .units:
+                UnitsView(workspace: workspace, course: course, place: model.place) { id in
+                    model.openUnit = id
+                    model.moved(id.map { AppLink(.unit, $0) })
+                }
+            case .notes: CourseNotesPage(model: model, course: course)
+            case .problems: ProblemsView(workspace: workspace, course: course)
+            case .cards: CardsView(workspace: workspace, course: course)
+            case .materials: MaterialsView(workspace: workspace, course: course, place: model.place, moved: model.moved)
+            case .assignments: AssignmentsView(workspace: workspace, course: course)
+            case .grades: CourseGradesView(workspace: workspace, course: course)
+            case .exams: ExamsView(workspace: workspace, course: course)
+            case .solve: EmptyView()
+            }
+        }
+        .environment(\.linkFocus, phone && model.opensItem ? nil : model.focus)
+        .paperList()
     }
 }
 

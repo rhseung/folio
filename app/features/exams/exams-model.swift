@@ -4,6 +4,7 @@ import FolioDomain
 import FolioStorage
 import Foundation
 import Observation
+import SwiftUI
 
 @MainActor @Observable
 final class ExamsModel {
@@ -42,8 +43,44 @@ final class ExamsModel {
         if coming + past == 0 { return String(localized: .examsEmptySubtitle) }
         return
             ([String(localized: coming == 0 ? .examsNoneComing : .examsComingCount(coming))]
-            + (past == 0 ? [] : [String(localized: .examsPastCount(past))])).joined(separator: " · ")
+            + (past == 0 ? [] : [String(localized: .examsPastCount(past))])).joined(separator: ", ")
     }
+
+    func exam(_ link: AppLink?) -> Exam? {
+        guard let link, link.kind == .exam else { return nil }
+        return course.file.exams.first { $0.id == link.id }
+    }
+
+    func listLine(_ exam: Exam) -> String {
+        let when = exam.start.map { DateTimeText.date($0, calendar: workspace.calendar) } ?? String(localized: .examsNoDate)
+        let units = course.file.scopeUnits(of: exam).count
+        return ([when] + (units > 0 ? [String(localized: .examsScopeUnits(units))] : [])).joined(separator: ", ")
+    }
+
+    func pastLine(_ exam: Exam) -> String {
+        ([exam.start.map { CourseFile.day($0, calendar: workspace.calendar) }].compactMap(\.self) + [pastFacts(exam)].filter { !$0.isEmpty })
+            .joined(separator: ", ")
+    }
+
+    func pageLine(_ exam: Exam) -> String {
+        let when = when(exam)
+        let place = exam.location.isEmpty ? [] : [exam.location]
+        return ([[when.date, when.time].compactMap(\.self).joined(separator: " ")] + place).joined(separator: ", ")
+    }
+
+    func pageStats(_ exam: Exam, scope: Scope) -> [StatGroup.Item] {
+        let coming = exam.start.map { $0 > workspace.now } ?? false
+        return [
+            .init(
+                title: String(localized: .examsDaysLeft),
+                value: coming ? exam.start.map { DateTimeText.dday(days: days(to: $0)) } ?? "-" : "-"),
+            .init(
+                title: String(localized: .examsReady),
+                value: scope.units.isEmpty ? "-" : String(localized: .examsReadyValue(scope.ready, scope.units.count))),
+        ]
+    }
+
+    func urgencyColor(_ days: Int) -> Color { DdayBadge.heat(days, workspace.settings.urgency) }
 
     var study: CourseStudy? { workspace.study(of: course.id) }
 
@@ -66,6 +103,12 @@ final class ExamsModel {
         course.file.materials(of: .exam(exam.id))
             .filter { $0.routes.contains(.direct) && !$0.routes.contains(.folder) && $0.material.status != .ignored }
             .map(\.material)
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
+
+    // 시험 폴더의 파일과 연결한 자료를 함께 보인다.
+    func pageMaterials(_ exam: Exam) -> [FolioDomain.Material] {
+        course.file.materials(for: exam).filter { $0.status != .ignored }
             .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 
@@ -117,12 +160,12 @@ final class ExamsModel {
     }
 
     func scopeLine(_ exam: Exam, units: Int) -> String {
-        let edited = course.file.isEdited(scopeOf: exam) ? " · " + String(localized: .examsScopeEdited) : ""
+        let edited = course.file.isEdited(scopeOf: exam) ? ", " + String(localized: .examsScopeEdited) : ""
         if units == 0 {
             if !exam.scopeText.isEmpty { return exam.scopeText }
             return String(localized: exam.start == nil ? .examsScopeNoDate : .examsScopeNone)
         }
-        return String(localized: .examsScopeUnits(units)) + edited + (exam.scopeText.isEmpty ? "" : " · \(exam.scopeText)")
+        return String(localized: .examsScopeUnits(units)) + edited + (exam.scopeText.isEmpty ? "" : ", \(exam.scopeText)")
     }
 
     var canPickScope: Bool { !course.file.units.isEmpty }
@@ -142,7 +185,7 @@ final class ExamsModel {
             + (exam.location.isEmpty ? [] : [exam.location])
             + (files > 0 ? [String(localized: .examsFileCount(files))] : [])
             + (plan.isEmpty ? [] : [String(localized: .examsPlanFacts(checked, plan.count))])
-        return facts.joined(separator: " · ")
+        return facts.joined(separator: ", ")
     }
 
     func summaryTitle(_ exam: Exam) -> String {

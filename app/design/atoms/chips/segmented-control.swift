@@ -11,6 +11,8 @@ struct SegmentedControl<Value: Hashable>: View {
     var systemImages: [String] = []
     var size = ControlSize.regular
     var tints: [Color?] = []
+    // 페이지의 폭을 나눠 쓴다.
+    var fills = false
     @Environment(\.onGlass) private var onGlass
     @Environment(\.accent) private var accent
 
@@ -38,6 +40,7 @@ struct SegmentedControl<Value: Hashable>: View {
                     .fontWeight(chosen ? .semibold : .regular)
                     .foregroundStyle(tints.indices.contains(i) ? tints[i] ?? labelColor(chosen) : labelColor(chosen))
                     .padding(Theme.Inset.toggle)
+                    .frame(maxWidth: fills ? .infinity : nil)
                     .background(
                         chosen
                             ? (compact ? AnyShapeStyle(Theme.Palette.text.opacity(Theme.Opacity.tint)) : AnyShapeStyle(Theme.Palette.card))
@@ -51,7 +54,7 @@ struct SegmentedControl<Value: Hashable>: View {
             }
         }
         .padding(compact ? Theme.Space.xxs : Theme.Space.xs)
-        .fixedSize()
+        .fixedSize(horizontal: !fills, vertical: true)
         .background(
             compact ? AnyShapeStyle(Theme.Palette.text.opacity(Theme.Opacity.wash)) : AnyShapeStyle(Theme.Palette.fill), in: .capsule)
     }

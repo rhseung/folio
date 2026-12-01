@@ -4,6 +4,7 @@ import FolioDomain
 import FolioStorage
 import Foundation
 import Observation
+import SwiftUI
 
 @MainActor @Observable
 final class SemesterModel {
@@ -22,6 +23,63 @@ final class SemesterModel {
     }
 
     var semester: Semester? { workspace.transcript.semesters.first { $0.id == semesterID } }
+
+    // MARK: Course list
+
+    var listedSemesters: [Semester] { workspace.semesters.reversed() + workspace.transcript.semesters.filter { $0.term == .credited } }
+
+    var isOver: Bool {
+        semester?.isOver(on: LocalDate(workspace.now, in: workspace.calendar), among: workspace.transcript.semesters) ?? false
+    }
+
+    struct Nearest {
+        let text: String
+        let color: Color
+        let emphasized: Bool
+    }
+
+    func nearest(_ course: LoadedCourse) -> Nearest? {
+        let now = workspace.liveNow
+        let nearest = CourseNearest(
+            course.file, ongoing: workspace.ongoingClass(at: now)?.courseId == course.id,
+            planned: workspace.suggestedSession(for: course, now: now).map { [$0.suggestion.date] } ?? [], now: now,
+            settings: workspace.settings, calendar: workspace.calendar)
+        guard let nearest else { return nil }
+        let text =
+            switch nearest {
+            case .ongoing: String(localized: .coursesNearestOngoing)
+            case .overdue(let count): String(localized: .coursesNearestOverdue(count))
+            case .due(0, let count): String(localized: .coursesNearestToday(count))
+            case .due(_, let count): String(localized: .coursesNearestTomorrow(count))
+            case .classToday(let start): DateTimeText.clock(start, calendar: workspace.calendar)
+            case .exam(let days): String(localized: .coursesNearestExam(DateTimeText.dday(days: days)))
+            }
+        let color: Color =
+            if case .exam(let days) = nearest {
+                DdayBadge.heat(days, workspace.settings.urgency)
+            } else {
+                nearest.tone == .plain ? Theme.Palette.textTertiary : nearest.tone.tint
+            }
+        return Nearest(text: text, color: color, emphasized: nearest.tone != .plain)
+    }
+
+    func credits(_ course: LoadedCourse) -> String { String(localized: .courseCredits(course.file.course.credits.formatted())) }
+
+    func gradeOptions(_ course: LoadedCourse) -> [(UUID?, String)] {
+        [(nil, String(localized: .semesterGradeNone))] + grades(for: course.file.course).map { ($0.id, $0.symbol) }
+    }
+
+    func examLine(_ item: ExamItem) -> String { item.course.title + ", " + DateTimeText.date(item.start, calendar: workspace.calendar) }
+
+    func daysLeft(_ item: ExamItem) -> Int? { item.start > workspace.now ? workspace.days(to: item.start) : nil }
+
+    var urgency: UrgencySettings { workspace.settings.urgency }
+
+    func finalGrade(_ course: LoadedCourse) -> String? {
+        grades(for: course.file.course).first { $0.id == course.file.course.finalGrade }?.symbol
+    }
+
+    func color(_ course: LoadedCourse) -> Color { workspace.accent(course.id).color }
 
     // MARK: Credited source
 
@@ -148,7 +206,7 @@ final class SemesterModel {
     }
 
     func detail(_ course: LoadedCourse) -> String {
-        ([course.codeLine(workspace)] + course.factChips(workspace)).filter { !$0.isEmpty }.joined(separator: " · ")
+        ([course.codeLine(workspace)] + course.factChips(workspace)).filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     func exams(of courses: [LoadedCourse]) -> [ExamItem] {

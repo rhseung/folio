@@ -7,6 +7,8 @@ struct ExamsView: View {
     @State private var model: ExamsModel
     @Environment(\.accent) private var accent
     @Environment(\.openLink) private var openLink
+    @Environment(\.phoneShell) private var phone
+    @Environment(\.place) private var place
 
     static let dateColumn: CGFloat = 104
 
@@ -17,6 +19,22 @@ struct ExamsView: View {
     var body: some View {
         let now = model.workspace.now
         let (coming, past) = model.exams(now: now)
+        Group {
+            if phone, let exam = model.exam(place?.link) {
+                ExamPage(model: model, exam: exam)
+            } else if phone {
+                ExamList(model: model, coming: coming, past: past)
+            } else {
+                page(coming: coming, past: past)
+            }
+        }
+        .sheet(item: $model.editing) { ExamEditor(workspace: model.workspace, course: model.course, exam: $0) }
+        .confirming($model.pending)
+        .task(id: model.course.id) { model.load() }
+        .onChange(of: model.workspace.notesRevision) { model.load() }
+    }
+
+    func page(coming: [Exam], past: [Exam]) -> some View {
         Page {
             HStack(alignment: .bottom) {
                 PageHeader(title: String(localized: .examsTitle), subtitle: model.subtitle(coming: coming.count, past: past.count))
@@ -44,10 +62,6 @@ struct ExamsView: View {
                 }
             }
         }
-        .sheet(item: $model.editing) { ExamEditor(workspace: model.workspace, course: model.course, exam: $0) }
-        .confirming($model.pending)
-        .task(id: model.course.id) { model.load() }
-        .onChange(of: model.workspace.notesRevision) { model.load() }
     }
 
     func section(_ exam: Exam) -> some View {

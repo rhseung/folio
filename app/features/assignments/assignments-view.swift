@@ -4,6 +4,8 @@ import SwiftUI
 struct AssignmentsView: View {
     @State private var model: AssignmentsModel
     @Environment(\.openLink) private var openLink
+    @Environment(\.phoneShell) private var phone
+    @Environment(\.accent) private var accent
 
     init(workspace: Workspace, course: LoadedCourse) {
         _model = State(initialValue: AssignmentsModel(workspace: workspace, course: course))
@@ -15,21 +17,29 @@ struct AssignmentsView: View {
         let course = model.course
         Page {
             PageHeader(title: String(localized: .assignmentsTitle), subtitle: model.subtitle)
-            QuickAddField(workspace: model.workspace, fixedCourse: course.id)
+            if !phone { QuickAddField(workspace: model.workspace, fixedCourse: course.id) }
             if course.file.assignments.isEmpty {
-                Card { CardRow(last: true) { EmptyLine(String(localized: .assignmentsEmpty)) } }
+                if phone {
+                    EmptyCard(
+                        systemImage: "checklist", title: String(localized: .courseNoAssignments),
+                        detail: String(localized: .assignmentsEmptyPhone))
+                } else {
+                    Card { CardRow(last: true) { EmptyLine(String(localized: .assignmentsEmpty)) } }
+                }
             }
             ForEach(model.groups(now: now), id: \.group) { g, items in
                 Block(g.label, note: "\(items.count)") {
                     Card {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
                             // Button으로 두면 안의 상태 메뉴와 제출 제안이 클릭을 빼앗긴다.
-                            CardRow(last: i == items.count - 1) { row(a, now: now) }
-                                .linkTarget(a.id)
-                                .opens { model.editing = a }
-                                .accessibilityAction(named: Text(.commonEdit)) { model.editing = a }
-                                .contextMenu { AssignmentMenu(courseId: model.course.id, assignmentId: a.id, host: .own) }
-                                .fileDrop { model.drop($0, on: a) }
+                            CardRow(last: i == items.count - 1) {
+                                if phone { phoneRow(a, now: now) } else { row(a, now: now) }
+                            }
+                            .linkTarget(a.id)
+                            .opens { model.editing = a }
+                            .accessibilityAction(named: Text(.commonEdit)) { model.editing = a }
+                            .contextMenu { AssignmentMenu(courseId: model.course.id, assignmentId: a.id, host: .own) }
+                            .fileDrop { model.drop($0, on: a) }
                         }
                     }
                 }
@@ -41,6 +51,20 @@ struct AssignmentsView: View {
             }
         }
         .confirming($model.pending)
+    }
+
+    @ViewBuilder func phoneRow(_ a: Assignment, now: Date) -> some View {
+        let row = model.row(a)
+        let trailing = model.trailing(a, row: row, now: now)
+        AssignmentStatusMenu(status: a.status, tint: a.status.isOpen ? accent.color : nil, size: Theme.Size.tile) {
+            model.setStatus(a, $0)
+        }
+        RowTitle(title: a.title, detail: model.line(a, row: row))
+        Spacer(minLength: Theme.Space.s)
+        Text(trailing.text).font(Theme.Typeface.caption.weight(trailing.tone == .plain ? .regular : .semibold)).monospacedDigit()
+            .foregroundStyle(trailing.tone == .plain ? Theme.Palette.textTertiary : trailing.tone.foreground)
+            .lineLimit(1).fixedSize()
+            .sensitive(row.score == nil ? nil : .inline)
     }
 
     @ViewBuilder func row(_ a: Assignment, now: Date) -> some View {

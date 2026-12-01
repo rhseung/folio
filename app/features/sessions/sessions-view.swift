@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SessionsView: View {
     @Environment(\.linkFocus) private var focus
+    @Environment(\.phoneShell) private var phone
     @State private var model: SessionsModel
     let course: LoadedCourse
     @State private var editingTimes = false
@@ -17,23 +18,11 @@ struct SessionsView: View {
     var body: some View {
         let file = course.file
         let table = model.table(file)
-        Page(anchor: model.anchor) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text(.sessionsTitle).font(Theme.Typeface.pageTitle)
-                    (Text(model.subtitle(file)).foregroundStyle(Theme.Palette.textTertiary)
-                        + (model.nextExam(file).map {
-                            Text(" · ").foregroundStyle(Theme.Palette.textTertiary)
-                                + Text($0).fontWeight(.semibold).foregroundStyle(Theme.Palette.danger)
-                        } ?? Text("")))
-                }
-                Spacer()
-                if !table.weeks.isEmpty {
-                    Button(.sessionsTableToday) { model.showThisWeek(table) }.buttonStyle(.ghost)
-                        .help(Text(.sessionsTableTodayHelp))
-                }
-                Button(.sessionsAdd, systemImage: "plus") { adding = true }.buttonStyle(.ghost)
-                    .help(Text(.sessionsAddHelp))
+        Page(anchor: phone && focus == nil ? nil : model.anchor) {
+            if phone {
+                PageHeader(title: String(localized: .sessionsTitle), subtitle: model.subtitle(file))
+            } else {
+                header(file, table: table)
             }
 
             if file.course.schedule.isEmpty { schedule }
@@ -72,6 +61,26 @@ struct SessionsView: View {
         .task(id: file.sessions) { model.loadUntouched(course) }
         .onChange(of: focus, initial: true) { model.follow(focus, in: table) }
         .confirming($model.pending)
+    }
+
+    func header(_ file: CourseFile, table: SessionTable) -> some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Text(.sessionsTitle).font(Theme.Typeface.pageTitle)
+                (Text(model.subtitle(file)).foregroundStyle(Theme.Palette.textTertiary)
+                    + (model.nextExam(file).map {
+                        Text(" · ").foregroundStyle(Theme.Palette.textTertiary)
+                            + Text($0).fontWeight(.semibold).foregroundStyle(Theme.Palette.danger)
+                    } ?? Text("")))
+            }
+            Spacer()
+            if !table.weeks.isEmpty {
+                Button(.sessionsTableToday) { model.showThisWeek(table) }.buttonStyle(.ghost)
+                    .help(Text(.sessionsTableTodayHelp))
+            }
+            Button(.sessionsAdd, systemImage: "plus") { adding = true }.buttonStyle(.ghost)
+                .help(Text(.sessionsAddHelp))
+        }
     }
 
     var schedule: some View {

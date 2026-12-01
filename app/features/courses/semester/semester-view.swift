@@ -6,8 +6,8 @@ import SwiftUI
 struct SemesterView: View {
     @State private var model: SemesterModel
     @Environment(\.openLink) private var openLink
+    @Environment(\.phoneShell) private var phone
     @State private var addingCourse = false
-    @State private var confirmingTrim = false
     @State private var confirmingSource = false
     @State private var viewingFile: AdminFile?
 
@@ -18,14 +18,16 @@ struct SemesterView: View {
     func openCourse(_ id: UUID) { openLink(.course(id)) }
 
     var body: some View {
-        if let semester = model.semester {
+        if let semester = model.semester, phone {
+            SemesterCourseList(model: model, semester: semester)
+        } else if let semester = model.semester {
             let courses = model.courses(in: semester)
             Page {
                 PageHeader(title: semester.title, subtitle: model.subtitle(semester))
 
                 StatGroup(items: model.stats(semester))
 
-                if let audio = model.audio { audioCard(audio) }
+                if let audio = model.audio { AudioTrimNotice(model: model, audio: audio) }
 
                 Block(
                     title: String(localized: .semesterCourses), note: String(localized: .semesterCoursesNote),
@@ -65,21 +67,8 @@ struct SemesterView: View {
 
                     Fold(wideFrom: 704, stackSpacing: Theme.Space.xl) {
                         examsBlock(courses).frame(maxWidth: .infinity, alignment: .topLeading)
-                        Block(String(localized: .semesterPeriod)) {
-                            Card {
-                                FormRow(label: String(localized: .semesterStart)) { dateChip(semester, \.start) }
-                                FormRow(label: String(localized: .semesterEnd)) { dateChip(semester, \.end) }
-                                FormRow(
-                                    label: String(localized: .semesterMidtermWeek), detail: String(localized: .semesterMidtermWeekDetail)
-                                ) {
-                                    examWeek(semester, \.midtermWeek, fallback: semester.defaultExamWeeks?.midterm)
-                                }
-                                FormRow(label: String(localized: .semesterFinalWeek), last: true) {
-                                    examWeek(semester, \.finalWeek, fallback: semester.defaultExamWeeks?.final)
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        SemesterPeriod(model: model, semester: semester)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
                 }
 
@@ -161,30 +150,6 @@ struct SemesterView: View {
         openLink(.course(course, page: .exams), course: course)
     }
 
-    func audioCard(_ audio: SemesterModel.AudioNotice) -> some View {
-        NoticeCard(
-            title: String(localized: .semesterAudioTitle(audio.count, audio.bytes.formatted(.byteCount(style: .file)))),
-            detail: audio.kept > 0 ? String(localized: .semesterAudioDetailKept(audio.kept)) : String(localized: .semesterAudioDetail),
-            systemImage: "waveform.badge.minus"
-        ) {
-            Button(.semesterAudioTrimEllipsis) { confirmingTrim = true }.buttonStyle(.pointing(.bordered))
-        } rows: {
-            ForEach(Array(audio.items.enumerated()), id: \.element.id) { i, item in
-                CardRow(last: i == audio.items.count - 1) {
-                    Text(item.course.title).lineLimit(1)
-                    Spacer()
-                    Text(.semesterAudioRow(item.count, item.bytes.formatted(.byteCount(style: .file))))
-                        .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).monospacedDigit()
-                }
-            }
-        }
-        .confirmationDialog(model.trimConfirmation(), isPresented: $confirmingTrim) {
-            Button(.semesterAudioTrim, role: .destructive) { Task { await model.trim() } }
-        } message: {
-            Text(.semesterAudioConfirmMessage)
-        }
-    }
-
     func examsBlock(_ courses: [LoadedCourse]) -> some View {
         let exams = model.exams(of: courses)
         let now = model.workspace.now
@@ -240,45 +205,4 @@ struct SemesterView: View {
             .sensitive()
         }
     }
-
-    func examWeek(_ semester: Semester, _ key: WritableKeyPath<Semester, Int?>, fallback: Int?) -> some View {
-        Select(
-            selection: Binding(get: { semester[keyPath: key] ?? fallback }, set: { model.setWeek(semester, key, to: $0) }),
-            options: model.weekOptions(semester, fallback: fallback))
-    }
-
-    func dateChip(_ semester: Semester, _ key: WritableKeyPath<Semester, LocalDate?>) -> some View {
-        let binding = Binding<Date>(get: { model.date(semester, key) }, set: { model.setDate(semester, key, to: $0) })
-        return Group {
-            if semester[keyPath: key] == nil {
-                Button(.semesterDateSet) { binding.wrappedValue = .now }.buttonStyle(.ghost)
-            } else {
-                DateChip(selection: binding, showsTime: false)
-            }
-        }
-    }
-}
-
-private struct AdminFileSheet: View {
-    let workspace: Workspace
-    let url: URL
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            FileView(workspace: workspace, url: url)
-                .environment(nil as CrumbTrail?)
-                .navigationTitle(url.lastPathComponent)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(.commonClose) { dismiss() } } }
-        }
-        .frame(
-            minWidth: Theme.Size.sheetWindowMin.width, idealWidth: Theme.Size.sheetWindow.width,
-            minHeight: Theme.Size.sheetWindowMin.height,
-            idealHeight: Theme.Size.sheetWindow.height)
-    }
-}
-
-private struct AdminFile: Identifiable {
-    let url: URL
-    var id: URL { url }
 }

@@ -9,21 +9,42 @@ struct SessionAgendaView: View {
     @Bindable var model: SessionsModel
     let course: LoadedCourse
     let table: SessionTable
+    @Environment(\.phoneShell) private var phone
+    @State private var showsPast = false
 
     var body: some View {
+        let past = phone && !showsPast ? model.pastWeeks(table) : []
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(table.weeks) { week in
+            if let first = past.first, let last = past.last { fold(first, last, count: model.sessionCount(past)) }
+            ForEach(phone ? model.phoneWeeks(table, past: past) : table.weeks) { week in
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     head(week)
                     ForEach(week.agenda) { day in self.day(day) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, Theme.Space.l)
+                .padding(.vertical, phone ? Theme.Space.s : Theme.Space.l)
                 // 주 사이에 선을 그어, 일정 없는 주가 이어져도 어느 줄이 어느 주인지 갈린다.
-                .overlay(alignment: .top) { if week.id != table.weeks.first?.id { Theme.Palette.lineSoft.frame(height: 1) } }
+                .overlay(alignment: .top) { if !phone, week.id != table.weeks.first?.id { Theme.Palette.lineSoft.frame(height: 1) } }
                 .id(week.id)
             }
         }
+    }
+
+    func fold(_ first: SessionTable.Week, _ last: SessionTable.Week, count: Int) -> some View {
+        Button {
+            withAnimation(Theme.Motion.quick) { showsPast = true }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Text(first.id == last.id ? .sessionsWeek(first.number) : .sessionsPastWeeks(String(first.number), String(last.number)))
+                    .font(Theme.Typeface.bodyStrong).foregroundStyle(Theme.Palette.textSecondary)
+                Text(.sessionsPastCount(count)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                RowChevron()
+                Spacer(minLength: 0)
+            }
+            .contentShape(TouchTarget())
+        }
+        .buttonStyle(.pointing(.plain))
+        .padding(.bottom, Theme.Space.s)
     }
 
     func head(_ week: SessionTable.Week) -> some View {
@@ -35,7 +56,7 @@ struct SessionAgendaView: View {
             if week.agenda.isEmpty { Text(.sessionsTableEmpty).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary) }
         }
         .lineLimit(1)
-        .padding(.horizontal, Theme.Space.xs)
+        .padding(.horizontal, phone ? 0 : Theme.Space.xs)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityValue(week.isThisWeek ? String(localized: .sessionsThisWeek) : "")
