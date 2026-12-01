@@ -22,10 +22,88 @@ struct SheetForm<Rows: View>: View {
     let onConfirm: () -> Void
     @Environment(\.sheetRoom) private var room
     @Environment(\.sheetWidthRoom) private var widthRoom
+    @Environment(\.accent) private var accent
+    @Environment(\.phoneShell) private var phone
     @State private var rowsHeight: CGFloat = 0
     @State private var chrome: CGFloat = 0
+    @State private var settled = false
 
     var body: some View {
+        // 화면에 둔 폼은 시트가 아니므로 iPhone에서도 그 화면의 배치를 따른다.
+        if phone, onCancel == nil { phoneSheet } else { window }
+    }
+
+    private var phoneSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                form
+                if let note {
+                    Text(note).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                        .padding(.horizontal, Theme.Space.l)
+                }
+                if let deleteTitle, let onDelete {
+                    Button(role: .destructive, action: onDelete) {
+                        Card {
+                            CardRow(last: true) {
+                                Text(deleteTitle).foregroundStyle(Theme.Palette.danger).frame(maxWidth: .infinity)
+                            }
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pointing(.plain))
+                }
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.s)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                rowsHeight = $0
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollEdgeEffectHidden(true, for: .top)
+        .foregroundStyle(Theme.Palette.text)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            SheetHeader(title: title) {
+                if cancellable { Button(cancel ?? String(localized: .commonCancel)) { dismiss() }.buttonStyle(.glass) }
+            } trailing: {
+                Button(confirm, action: onConfirm).buttonStyle(.glassProminent)
+                    .tint(accent == .gray ? Color.accentColor : accent.fill).disabled(isDisabled)
+            }
+            .font(Theme.Typeface.body)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.l)
+            // 시트 안에서는 시스템의 가장자리 흐림이 그려지지 않아 지나가는 글자가 제목과 겹친다.
+            .background {
+                LinearGradient(
+                    stops: [
+                        .init(color: Theme.Palette.page, location: 0), .init(color: Theme.Palette.page, location: 0.7),
+                        .init(color: Theme.Palette.page.opacity(0), location: 1),
+                    ], startPoint: .top, endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .top)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                chrome = $0
+            }
+        }
+        .keyboardDismissal()
+        .font(Theme.Typeface.body)
+        .environment(\.sheetRoom, nil)
+        .presentationDetents([.height(max(rowsHeight + chrome, Theme.Size.rowHeight * 4) + (settled ? 1 : 0))])
+        // 시트가 올라오는 동안 바뀐 높이는 무시될 때가 있어, 다 올라온 뒤에 다른 값으로 한 번 더 준다.
+        .task {
+            try? await Task.sleep(for: .milliseconds(450))
+            settled = true
+        }
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.Palette.page)
+    }
+
+    private var window: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             HStack(spacing: Theme.Space.s) {
                 if let mark { mark }

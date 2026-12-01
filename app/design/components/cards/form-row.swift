@@ -8,23 +8,42 @@ struct FormRow<Control: View>: View {
     var warns = false
     var last = false
     @ViewBuilder var control: Control
+    @Environment(\.phoneShell) var phone
 
     var body: some View {
         CardRow(last: last) {
-            FoldingRow {
+            if phone {
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    HStack(spacing: Theme.Space.tight) {
-                        Text(label).lineLimit(1)
-                        if device { DeviceTag() }
+                    FoldingRow(labelRoom: nil) {
+                        name
+                    } control: {
+                        control.environment(\.flatControls, true)
                     }
-                    if let detail {
-                        Text(detail).font(Theme.Typeface.caption).foregroundStyle(
-                            warns ? Theme.Palette.warning : Theme.Palette.textTertiary)
-                    }
+                    note
                 }
-            } control: {
-                control
+            } else {
+                FoldingRow {
+                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                        name
+                        note
+                    }
+                } control: {
+                    control
+                }
             }
+        }
+    }
+
+    private var name: some View {
+        HStack(spacing: Theme.Space.tight) {
+            Text(label).lineLimit(1)
+            if device { DeviceTag() }
+        }
+    }
+
+    @ViewBuilder private var note: some View {
+        if let detail {
+            Text(detail).font(Theme.Typeface.caption).foregroundStyle(warns ? Theme.Palette.warning : Theme.Palette.textTertiary)
         }
     }
 }

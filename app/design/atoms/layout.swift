@@ -65,15 +65,28 @@ extension View {
         textFieldStyle(.plain)
             .multilineTextAlignment(alignment)
             .monospacedDigit()
-            .padding(Theme.Inset.control)
-            .frame(width: width)
-            .background(Theme.Palette.fill, in: .capsule)
+            .modifier(PillSurface(width: width))
     }
 
 }
 
 extension EnvironmentValues {
     @Entry var onGlass = false
+    // iPhone의 폼 행에서는 값을 알약 없이 둔다. 알약의 여백까지 더하면 값이 길 때 이름 아래로 밀린다.
+    @Entry var flatControls = false
+}
+
+private struct PillSurface: ViewModifier {
+    let width: CGFloat?
+    @Environment(\.flatControls) private var flat
+
+    func body(content: Content) -> some View {
+        if flat {
+            content.frame(maxWidth: width, minHeight: Theme.Size.tile).fixedSize(horizontal: false, vertical: true)
+        } else {
+            content.padding(Theme.Inset.control).frame(width: width).background(Theme.Palette.fill, in: .capsule)
+        }
+    }
 }
 
 private struct Surface<S: Shape>: ViewModifier {

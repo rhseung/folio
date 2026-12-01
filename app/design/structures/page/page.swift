@@ -33,6 +33,7 @@ struct Page<Content: View, Backdrop: View>: View {
                     .pageScrollWithoutBounce()
             }
             .modifier(PageEdges())
+            .keyboardDismissal()
             .task(id: focus) {
                 guard let focus else { return }
                 try? await Task.sleep(for: .milliseconds(100))

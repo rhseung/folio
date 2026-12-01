@@ -54,7 +54,7 @@ struct InputGuideSheet: View {
             .overflowFade(.vertical)
         }
         #if os(macOS)
-        .frame(width: Self.width, height: Self.height)
+        .sheetWidth(Self.width, height: Self.height)
         #endif
         .background(Theme.Palette.page)
         .font(Theme.Typeface.body)

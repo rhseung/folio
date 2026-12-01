@@ -74,7 +74,11 @@ extension RootView {
             } label: {
                 phoneLabel(.more)
             }
-            Tab(value: PhoneTab.search, role: .search) { phoneSearch }
+            Tab(value: PhoneTab.search, role: searchRole) {
+                phoneSearch
+            } label: {
+                Label(.commonSearch, systemImage: "magnifyingglass")
+            }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .onAppear { settlePhoneTabs() }
@@ -130,14 +134,17 @@ extension RootView {
         Menu(content: items) { Label(.menuMore, systemImage: "ellipsis") }
     }
 
+    // iOS 27부터 검색 탭은 다른 탭과 한 묶음이 되고, 따로 선 원은 prominent만 만든다.
+    private var searchRole: TabRole {
+        if #available(iOS 27, *) { .prominent } else { .search }
+    }
+
+    private var phoneHome: PhoneTab { tabs.phone.first { $0.value == tabs.selected }?.key ?? .today }
+
     var phoneSearch: some View {
-        SearchPalette(
-            workspace: workspace, close: { showPhoneTab(.today) }, choose: { link, course in open(link, course: course) }
-        )
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.top, Theme.Space.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Theme.Palette.page.ignoresSafeArea())
+        PhoneSearch(
+            workspace: workspace, close: { showPhoneTab(phoneHome) },
+            choose: { link, course in open(link, course: course) })
     }
 }
 #endif

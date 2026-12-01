@@ -2,6 +2,7 @@ import FolioDomain
 import FolioIndex
 import Foundation
 import Observation
+import SwiftUI
 
 @MainActor @Observable
 final class SearchModel {
@@ -111,6 +112,13 @@ final class SearchModel {
     var words: [String] {
         query.precomposedStringWithCanonicalMapping.split(whereSeparator: \.isWhitespace).map(String.init)
     }
+
+    var indexingText: String? { indexing.map { String(localized: .searchIndexing($0.done, $0.total)) } }
+
+    func accent(_ hit: SearchHit) -> Color { workspace.accent(hit.item.courseId).color }
+    func courseTitle(_ hit: SearchHit) -> String { workspace.course(hit.item.courseId)?.title ?? "" }
+
+    static func math(_ text: String) -> String { text.replacingOccurrences(of: "$", with: "") }
 
     static func plain(_ snippet: String) -> String {
         snippet

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ExamEditor: View {
     @State private var model: ExamEditorModel
+    @Environment(\.phoneShell) private var phone
     @Environment(\.dismiss) private var dismiss
 
     init(workspace: Workspace, course: LoadedCourse, exam: Exam) {
@@ -28,26 +29,20 @@ struct ExamEditor: View {
             }
             Block(String(localized: .examsEditorWhenWhere)) {
                 Card {
-                    FormRow(
-                        label: String(localized: .examsEditorWhen),
-                        detail: model.endsBeforeStart ? String(localized: .examsEditorEndsBeforeStart) : nil
-                    ) {
-                        if model.draft.start == nil {
-                            Button(.examsEditorSetDate) { model.setDefaultStart() }
-                                .buttonStyle(.ghost)
-                        } else {
-                            DateChip(selection: Binding(get: { model.draft.start ?? .now }, set: model.setStart))
-                            Text("–").foregroundStyle(Theme.Palette.textTertiary)
-                            if let end = model.endMinute {
-                                TimePicker(selection: Binding(get: { end }, set: model.setEnd))
-                                Button {
-                                    model.setEnd(nil)
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                }
-                                .buttonStyle(.pointing(.plain)).foregroundStyle(Theme.Palette.textTertiary).help(Text(.examsEditorClearEnd))
+                    if phone, model.draft.start != nil {
+                        FormRow(label: String(localized: .examsEditorStart)) { start }
+                        FormRow(label: String(localized: .examsEditorEnd), detail: timesNote, warns: true) { end }
+                    } else {
+                        FormRow(label: String(localized: .examsEditorWhen), detail: timesNote) {
+                            if model.draft.start == nil {
+                                Button(.examsEditorSetDate) { model.setDefaultStart() }
+                                    .buttonStyle(.ghost)
                             } else {
-                                Button(.examsEditorAddEnd) { model.addEnd() }.buttonStyle(.ghost)
+                                HStack(spacing: Theme.Space.m) {
+                                    start
+                                    Text("–").foregroundStyle(Theme.Palette.textTertiary)
+                                    end
+                                }
                             }
                         }
                     }
@@ -79,6 +74,29 @@ struct ExamEditor: View {
             TextArea(label: String(localized: .examsEditorMemo), text: $model.draft.memo)
         } onConfirm: {
             if model.apply() { dismiss() }
+        }
+    }
+
+    private var timesNote: String? { model.endsBeforeStart ? String(localized: .examsEditorEndsBeforeStart) : nil }
+
+    private var start: some View {
+        DateChip(selection: Binding(get: { model.draft.start ?? .now }, set: model.setStart))
+    }
+
+    @ViewBuilder private var end: some View {
+        if let end = model.endMinute {
+            HStack(spacing: Theme.Space.m) {
+                TimePicker(selection: Binding(get: { end }, set: model.setEnd))
+                Button {
+                    model.setEnd(nil)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.pointing(.plain)).foregroundStyle(Theme.Palette.textTertiary)
+                .help(Text(.examsEditorClearEnd)).accessibilityLabel(Text(.examsEditorClearEnd))
+            }
+        } else {
+            Button(.examsEditorAddEnd) { model.addEnd() }.buttonStyle(.ghost)
         }
     }
 }

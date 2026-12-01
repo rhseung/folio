@@ -302,6 +302,9 @@ struct RootView: View {
                 #endif
             }
         }
+        #if os(iOS)
+        .environment(\.phoneShell, sizeClass == .compact)
+        #endif
         .onOpenURL { url in if let link = AppLink(url: url) { openFromOutside(link) } }
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         #if os(macOS) && (DEBUG || RESIZE_PROBE)

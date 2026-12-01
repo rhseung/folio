@@ -3,7 +3,7 @@ import SwiftUI
 
 struct FoldingRow<Title: View, Control: View>: View {
     // 나란히 둘 때 이름이 가져야 하는 폭이다. 이름 아래에 마감 같은 긴 설명 줄이 있으면 더 넓게 준다.
-    var labelRoom: CGFloat = Theme.Size.foldingLabel
+    var labelRoom: CGFloat? = Theme.Size.foldingLabel
     @ViewBuilder var title: Title
     @ViewBuilder var control: Control
 

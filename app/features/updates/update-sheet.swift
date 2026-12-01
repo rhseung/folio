@@ -34,7 +34,7 @@ struct UpdateSheet: View {
         }
         .padding(Theme.Space.xl)
         #if os(macOS)
-        .frame(width: Self.width)
+        .sheetWidth(Self.width)
         .onExitCommand { dismiss() }
         #else
         .presentationSizing(.form)

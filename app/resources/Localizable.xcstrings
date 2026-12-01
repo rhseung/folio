@@ -3912,7 +3912,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld개 · %2$@"
+            "value": "%2$@ 외 %1$lld개"
           }
         }
       }
@@ -13141,7 +13141,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "강의 코드, 번호(예: 4207-01), 이름을 넣으면 폴더 이름이 정해집니다"
+            "value": "위 값으로 폴더 이름을 정합니다"
           }
         }
       }
@@ -25957,6 +25957,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "아직 없음"
+          }
+        }
+      }
+    },
+    "common.hide-keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키보드 내리기"
+          }
+        }
+      }
+    },
+    "design.date": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날짜"
+          }
+        }
+      }
+    },
+    "design.date-time": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날짜와 시각"
+          }
+        }
+      }
+    },
+    "exams.editor.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작"
+          }
+        }
+      }
+    },
+    "exams.editor.end": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끝"
           }
         }
       }

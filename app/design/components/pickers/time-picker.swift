@@ -4,6 +4,7 @@ import SwiftUI
 struct TimePicker: View {
     @Binding var selection: Int
     var hours: ClosedRange<Int> = 0...23
+    @Environment(\.phoneShell) private var phone
     @State private var dial: TimeDial.Mode?
 
     var body: some View {
@@ -28,8 +29,9 @@ struct TimePicker: View {
             // 시 범위가 하루 전체가 아니면(하루 경계 0–8시) 넘어가지 않고 멈춘다. 넘어간 값은 저장 검사가 거절한다.
             selection = hours == 0...23 ? (next + 1440) % 1440 : min(max(next, hours.lowerBound * 60), hours.upperBound * 60 + 59)
         }
-        .popover(item: $dial, arrowEdge: .bottom) { mode in
+        .popover(item: $dial, arrowEdge: phone ? nil : .bottom) { mode in
             TimeDial(minute: $selection, hours: hours, mode: mode) { dial = nil }
+                .environment(\.flatControls, false).presentationCompactAdaptation(.popover)
         }
     }
 
