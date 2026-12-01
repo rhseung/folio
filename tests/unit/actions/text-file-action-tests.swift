@@ -273,7 +273,7 @@ struct MaterialNewTests {
     }
 
     @Test func receivedFoldersAndOtherFormatsAreRefused() throws {
-        #expect(throws: ActionError.rule("새 파일은 과제·시험 폴더나 Study, Archive에만 만듭니다: Lectures")) {
+        #expect(throws: ActionError.rule("새 파일은 과제, 시험 폴더나 Study, Archive에만 만듭니다: Lectures")) {
             try run(MaterialNew(course: Self.course, folder: "Lectures", name: "a.tex"))
         }
         #expect(throws: ActionError.rule("Folio에서 편집하는 형식(.tex, 코드, .txt 등)만 만듭니다: a.pdf")) {

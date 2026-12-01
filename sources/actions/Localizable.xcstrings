@@ -392,7 +392,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "새 파일은 과제·시험 폴더나 Study, Archive에만 만듭니다: %@"
+            "value": "새 파일은 과제, 시험 폴더나 Study, Archive에만 만듭니다: %@"
           }
         }
       }
@@ -1767,7 +1767,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "결석 %lld회 · 한 번 더 결석하면 최대 %@"
+            "value": "결석 %lld회, 한 번 더 결석하면 최대 %@"
           }
         }
       }
