@@ -19,10 +19,10 @@ struct OverdueAssignmentsModelTests {
         let rows = model.rows(now: now)
         #expect(rows.map(\.id).filter { [late, lost].contains($0) } == [lost, late])
         let row = try #require(rows.first { $0.id == late })
-        // 마감은 과제 목록과 같은 표기다. 한 시간 전은 시각이고, 5일 전은 공부일로 센 요일과 시각이다.
+        // 마감은 과제 목록과 같은 표기다. 한 시간 전은 시각이고, 5일 전은 지난 날이라 요일이 아니라 날짜와 시각이다.
         #expect(row.due.contains(":"))
         let gone = try #require(rows.first { $0.id == lost })
-        #expect(gone.due.contains("요일 ") && gone.trailing == gone.due)
+        #expect(gone.due.hasPrefix(CourseFile.day(now - 5 * 86_400, calendar: workspace.calendar) + " ") && gone.trailing == gone.due)
 
         model.set(row, .submitted)
         model.set(gone, .missed)
