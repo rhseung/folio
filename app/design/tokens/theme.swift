@@ -101,6 +101,13 @@ enum Theme {
         static let tucked = Shadow(opacity: 0.06, radius: 3, y: -2)
     }
 
+    // iPhone의 글자와 행은 시안의 크기(제목 15, 보조 13, 행 52)다. 첫 화면의 body가 main actor에서 가장 먼저 읽는다.
+    #if os(iOS)
+    static let phone = MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .phone }
+    #else
+    static let phone = false
+    #endif
+
     enum Space {
         static let xxs: CGFloat = 2
         static let xs: CGFloat = 4
@@ -114,7 +121,7 @@ enum Theme {
     }
 
     enum Inset {
-        static let row = EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
+        static let row = EdgeInsets(top: phone ? 8 : 10, leading: 16, bottom: phone ? 8 : 10, trailing: 16)
         static let listRow = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
         static let toggle = EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
         static let tag = EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
@@ -172,9 +179,9 @@ enum Theme {
         static let optionTile: CGFloat = 40
         static let radio: CGFloat = 20
         static let pageThumbnail = CGSize(width: 152, height: 84)
-        static let rowHeight: CGFloat = 44
+        static let rowHeight: CGFloat = phone ? 52 : 44
         static let touchTarget: CGFloat = 44
-        static let tile: CGFloat = 22
+        static let tile: CGFloat = phone ? 24 : 22
         static let toolbarButton: CGFloat = chrome(32)
         #if os(iOS)
         static let toolbarRow: CGFloat = toolbarButton + Space.xs * 2
@@ -353,7 +360,7 @@ enum Theme {
     enum Typeface {
         static let pageTitle = Font.system(size: 28, weight: .bold)
         static let columnTitle = Font.system(size: 19, weight: .bold)
-        static let sectionTitle = Font.system(size: 13, weight: .semibold)
+        static let sectionTitle = Font.system(size: phone ? 15 : 13, weight: .semibold)
         static let figure = Font.system(size: 26, weight: .bold).monospacedDigit()
         static let figureCompact = Font.system(size: 22, weight: .bold).monospacedDigit()
         static let figureMedium = Font.system(size: 17, weight: .bold)
@@ -362,15 +369,15 @@ enum Theme {
         static let bodyLarge = Font.system(size: bodyLargeSize)
         static let bodyLargeSize = CGFloat(15)
         static let body = Font.system(size: bodySize)
-        static let bodySize = CGFloat(13)
-        static let bodyStrong = Font.system(size: 13, weight: .semibold)
+        static let bodySize = CGFloat(phone ? 15 : 13)
+        static let bodyStrong = Font.system(size: bodySize, weight: .semibold)
         static let sidebar = Font.system(size: (bodySize * Size.chromeScale).rounded())
-        static let caption = Font.system(size: 12)
+        static let caption = Font.system(size: phone ? 13 : 12)
         // 문제, 보기, 풀이의 글이다. Computer Modern은 같은 점 크기에서 SF보다 작아 보여 한 단계 키운다.
         static let study = StudyFont.font(size: studySize)
         static let studySize = CGFloat(15)
         static let mono = Font.system(size: 12, design: .monospaced)
-        static let label = Font.system(size: 11, weight: .semibold)
+        static let label = Font.system(size: phone ? 12 : 11, weight: .semibold)
     }
 
     enum Glyph {

@@ -136,13 +136,39 @@ final class LMSModel {
     // 기억한 과목에 모두 받기는 새 항목만 받는다. 고칠 것(Folio와 다른 것)은 하나씩 처리한다.
     var remembered: [Proposal] { board.remembered }
 
-    func addRemembered() async {
-        let proposals = remembered
+    func remembered(_ room: ProposalBoard.Room) -> [Proposal] { room.remembered }
+
+    func addRemembered() async { await addRemembered(remembered) }
+
+    func addRemembered(_ proposals: [Proposal]) async {
         let ids = Set(proposals.map(\.id))
         adding.formUnion(ids)
         defer { adding.subtract(ids) }
         await workspace.approveRemembered(proposals)
     }
+
+    struct Fact: Identifiable {
+        var label: String
+        var value: String
+        var id: String { label }
+    }
+
+    func facts(_ p: Proposal) -> [Fact] {
+        guard case .lms(let item) = p.source else { return [] }
+        var facts = [Fact(label: String(localized: .lmsFactRoom), value: item.classroom.title)]
+        if let due = due(p) { facts.append(Fact(label: String(localized: .quickAddChipDue), value: due.text)) }
+        if let files = attachmentSummary(item.attachments) { facts.append(Fact(label: String(localized: .lmsFactFiles), value: files)) }
+        if case .difference = item.item, let change = lmsDetail(item, flag: nil), item.attachments.isEmpty {
+            facts.append(Fact(label: String(localized: .lmsFactChange), value: change))
+        }
+        if case .notice(let n) = item.item, let author = n.author {
+            facts.append(Fact(label: String(localized: .lmsFactAuthor), value: author))
+        }
+        if let flag = p.flag { facts.append(Fact(label: String(localized: .lmsFactNote), value: flag.label)) }
+        return facts
+    }
+
+    func dismissLabel(_ p: Proposal) -> LocalizedStringResource { p.kind == .lmsNotice ? .lmsMarkRead : .lmsDismiss }
 
     // MARK: Rows
 
@@ -168,7 +194,7 @@ final class LMSModel {
     }
 
     private func join(_ parts: [String?]) -> String? {
-        let text = parts.compactMap { $0 }.joined(separator: " · ")
+        let text = parts.compactMap { $0 }.joined(separator: ", ")
         return text.isEmpty ? nil : text
     }
 

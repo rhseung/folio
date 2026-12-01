@@ -21,7 +21,7 @@ struct PhoneQuickAdd: View {
     }
 
     private var header: some View {
-        SheetHeader(title: .rootQuickAdd) {
+        SheetHeader(title: String(localized: .rootQuickAdd)) {
             Button(.commonClose, systemImage: "xmark") { dismiss() }.buttonStyle(.glassCircle)
         } trailing: {
             Button(.commonAdd, systemImage: "arrow.up") { if model.submit() { dismiss() } }

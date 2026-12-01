@@ -9,7 +9,7 @@ struct QuickAddDueSheet: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.l) {
-            SheetHeader(title: .quickAddChipDue) {
+            SheetHeader(title: String(localized: .quickAddChipDue)) {
                 if date != nil {
                     Button(.quickAddClearDue, systemImage: "trash", role: .destructive) {
                         model.pickDue(nil)

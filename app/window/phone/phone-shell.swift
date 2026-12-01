@@ -53,16 +53,26 @@ extension RootView {
 
     var phoneShell: some View {
         TabView(selection: phoneSelection) {
-            Tab(AppLink.Kind.today.place?.title ?? "", systemImage: AppLink.Kind.today.place?.symbol ?? "", value: PhoneTab.today) {
+            Tab(value: PhoneTab.today) {
                 phonePage(.today)
+            } label: {
+                phoneLabel(.today)
             }
-            Tab(AppLink.Kind.lms.place?.title ?? "", systemImage: AppLink.Kind.lms.place?.symbol ?? "", value: PhoneTab.lms) {
+            Tab(value: PhoneTab.lms) {
                 phonePage(.lms)
+            } label: {
+                phoneLabel(.lms)
             }
             .badge(workspace.lms.isConnected ? workspace.proposalBoard.count : 0)
-            Tab(String(localized: .rootNavCourses), systemImage: "book.closed", value: PhoneTab.courses) { phonePage(.courses) }
-            Tab(AppLink.Kind.more.place?.title ?? "", systemImage: AppLink.Kind.more.place?.symbol ?? "", value: PhoneTab.more) {
+            Tab(value: PhoneTab.courses) {
+                phonePage(.courses)
+            } label: {
+                Label(.rootNavCourses, systemImage: "book.closed").environment(\.symbolVariants, .none)
+            }
+            Tab(value: PhoneTab.more) {
                 phonePage(.more)
+            } label: {
+                phoneLabel(.more)
             }
             Tab(value: PhoneTab.search, role: .search) { phoneSearch }
         }
@@ -81,6 +91,10 @@ extension RootView {
             .fittedSheet()
         }
         .onChange(of: workspace.recorder.isActive) { _, active in if !active { showingRecording = false } }
+    }
+
+    func phoneLabel(_ kind: AppLink.Kind) -> some View {
+        Label(kind.place?.title ?? "", systemImage: kind.place?.symbol ?? "").environment(\.symbolVariants, .none)
     }
 
     @ViewBuilder func phonePage(_ tab: PhoneTab) -> some View {

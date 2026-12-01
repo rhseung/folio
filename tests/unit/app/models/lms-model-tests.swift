@@ -61,7 +61,7 @@ struct LMSModelTests {
         #expect(details[0] == "slow_problem_2.pdf")
         #expect(details[1]?.contains("slow_problem_2.pdf") == true && details[1]?.contains("1") == true)
         #expect(details[2] == nil)
-        #expect(model.detail(proposals(model)[0], source: true) == "그래프 이론[01] · slow_problem_2.pdf")
+        #expect(model.detail(proposals(model)[0], source: true) == "그래프 이론[01], slow_problem_2.pdf")
 
         // 내려받지 못한 첨부(뷰어 전용)는 건너뛰고 과제는 받는다.
         await model.add([proposals(model)[0]], into: graphTheory)
