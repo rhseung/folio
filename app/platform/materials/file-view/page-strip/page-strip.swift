@@ -6,11 +6,14 @@ import SwiftUI
 struct PageStrip: View {
     let controller: PDFController
     @State private var model: PageStripModel
+    private let fills: Bool
     @Environment(\.accent) private var accent
     @Environment(\.screenRequests) private var requests
 
-    init(controller: PDFController, model: PageStripModel) {
+    // iPhone의 쪽 목록 시트는 열이 아니므로 시트의 폭을 채운다.
+    init(controller: PDFController, model: PageStripModel, fills: Bool = false) {
         self.controller = controller
+        self.fills = fills
         _model = State(initialValue: model)
     }
 
@@ -48,7 +51,8 @@ struct PageStrip: View {
             }
         }
         .animation(Theme.Motion.quick, value: model.items)
-        .frame(width: isLecture ? Self.lectureColumn : Self.column)
+        .frame(width: fills ? nil : isLecture ? Self.lectureColumn : Self.column)
+        .frame(maxWidth: fills ? .infinity : nil)
         #if os(iOS)
         .sensoryFeedback(.selection, trigger: model.selection)
         #endif

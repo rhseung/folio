@@ -26125,6 +26125,17 @@
           }
         }
       }
+    },
+    "materials.viewer.pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쪽 목록"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
