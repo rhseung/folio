@@ -341,7 +341,7 @@ import UIKit
         guard let image = await picture(rect) else { return .failed }
         let taken = NoteMath.Picture(image: image, size: rect.size)
         guard room != nil else { return .picture(taken) }
-        return Self.inked(image, size: rect.size).map(Drawn.picture) ?? .failed
+        return .picture(Self.inked(image, size: rect.size) ?? taken)
     }
 
     #if os(macOS)
