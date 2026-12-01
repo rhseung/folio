@@ -13,7 +13,9 @@ struct CardMenuSource: ItemMenuSource {
     // Claude 패널을 여는 길이다. 패널이 없는 자리(시트)의 메뉴에서는 이의 제기가 꺼진다.
     var ask: (@MainActor (ContextAsk) -> Void)?
 
-    var commands: [CardMenuCommand] { CardMenuCommand.commands(hasNote: card.noteId != nil) }
+    var commands: [CardMenuCommand] {
+        CardMenuCommand.commands(hasNote: workspace.course(courseId)?.file.hasSource(card) ?? false)
+    }
 
     func row(_ command: CardMenuCommand) -> MenuRow {
         switch command {

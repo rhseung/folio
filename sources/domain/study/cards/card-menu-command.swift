@@ -15,7 +15,7 @@ public enum CardMenuCommand: ItemCommand {
         }
     }
 
-    // 노트에 잇지 않은 카드에는 열 출처가 없다.
+    // 노트에 잇지 않았거나 그 노트를 지운 카드에는 열 출처가 없다(`CourseFile.hasSource`).
     public static func commands(hasNote: Bool) -> [CardMenuCommand] {
         (hasNote ? [.source] : []) + [.flip, .edit, .dispute, .share, .remove]
     }

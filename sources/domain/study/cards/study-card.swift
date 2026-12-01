@@ -88,3 +88,12 @@ extension StudyCard {
         return block.map { Self.blockHash($0) != noteBlockHash } ?? true
     }
 }
+
+extension CourseFile {
+    // 카드를 이은 노트가 지금 과목에 있는지다. 노트를 지워도 카드의 `noteId`는 남으므로, 열 출처가 있는지는 카드가 아니라 노트
+    // 목록으로 판단한다. 카드만 보면 지운 노트를 여는, 눌러도 아무 일이 없는 항목이 뜬다.
+    public func hasSource(_ card: StudyCard) -> Bool {
+        guard let note = card.noteId else { return false }
+        return notes.contains { $0.id == note }
+    }
+}
