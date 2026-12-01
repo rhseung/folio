@@ -26,7 +26,8 @@ struct SheetForm<Rows: View>: View {
     @Environment(\.phoneShell) private var phone
     @State private var rowsHeight: CGFloat = 0
     @State private var chrome: CGFloat = 0
-    @State private var settled = false
+    @State private var sheetHeight: CGFloat = 0
+    @State private var nudge: CGFloat = 0
 
     var body: some View {
         // 화면에 둔 폼은 시트가 아니므로 iPhone에서도 그 화면의 배치를 따른다.
@@ -93,15 +94,25 @@ struct SheetForm<Rows: View>: View {
         .keyboardDismissal()
         .font(Theme.Typeface.body)
         .environment(\.sheetRoom, nil)
-        .presentationDetents([.height(max(rowsHeight + chrome, Theme.Size.rowHeight * 4) + (settled ? 1 : 0))])
-        // 시트가 올라오는 동안 바뀐 높이는 무시될 때가 있어, 다 올라온 뒤에 다른 값으로 한 번 더 준다.
-        .task {
-            try? await Task.sleep(for: .milliseconds(450))
-            settled = true
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height + $0.safeAreaInsets.top
+        } action: {
+            sheetHeight = $0
+        }
+        .presentationDetents([.height(wanted + nudge)])
+        // 시트가 올라오는 동안 바뀐 높이는 무시될 때가 있고 언제 다 올라오는지 알 수 없어, 원하는 높이가 될 때까지 다른 값으로 다시 준다.
+        .task(id: wanted) {
+            for delay in [450, 450, 700, 1200] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard !Task.isCancelled, sheetHeight < wanted - Theme.Space.xl * 2 else { continue }
+                nudge = nudge == 0 ? 1 : 0
+            }
         }
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.Palette.page)
     }
+
+    private var wanted: CGFloat { max(rowsHeight + chrome, Theme.Size.rowHeight * 4) }
 
     private var window: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
