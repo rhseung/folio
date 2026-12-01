@@ -15,6 +15,7 @@ struct WindowClaude: View {
     @State private var models = ClaudeModels()
     @State private var width = Theme.Size.claudePanel
     @State private var dragBase: CGFloat?
+    @Environment(\.phoneShell) private var phone
 
     static let maxHeight: CGFloat = 720
 
@@ -22,31 +23,67 @@ struct WindowClaude: View {
         // 과목을 보는 칸이 없으면 과목 밖 대화다. 색은 과목의 것이 아니라는 표시로 무채색을 쓴다.
         let target = Self.target(panes: panes, folded: folded, workspace: workspace)
         let accent = target.course.map { workspace.accent($0) } ?? .neutral
+        Group {
+            if phone { sheet(target, accent) } else { floating(target, accent) }
+        }
+        .courseAccent(accent)
+    }
+
+    // iPhone은 위 막대의 단추가 여는 시트다. 링크를 따라가면 시트가 화면을 가리므로 닫는다.
+    func sheet(_ target: Target, _ accent: CourseAccent) -> some View {
+        Color.clear.frame(width: 0, height: 0)
+            .sheet(isPresented: $shown) {
+                VStack(spacing: 0) {
+                    ZStack {
+                        Text(verbatim: "Claude").font(Theme.Typeface.sectionTitle)
+                        HStack {
+                            Button(.commonClose, systemImage: "xmark") { shown = false }.buttonStyle(.glassCircle)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    .padding(.horizontal, Theme.Space.l)
+                    .frame(height: Theme.Size.phoneBar)
+                    .padding(.top, Theme.Space.s)
+                    panel(target, model: models.model(for: target.course, workspace: workspace))
+                }
+                .courseAccent(accent)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.Palette.page)
+            }
+            .onChange(of: panes.focused.current) { shown = false }
+    }
+
+    func panel(_ target: Target, model: ClaudeModel) -> some View {
+        ClaudePanel(
+            model: model,
+            course: target.course.flatMap { workspace.course($0) }, openNote: target.note,
+            alsoOpen: target.alsoOpen, panes: Self.context(panes: panes, folded: folded, workspace: workspace),
+            selection: selection, incoming: $incoming,
+            showNote: { id in
+                if let course = target.course { openLink(panes.focused)(AppLink(.note, id), course: course) }
+            },
+            close: { shown = false }
+        )
+        // 과목마다 패널을 따로 둔다. 초점을 옮겨도 패널 하나를 유지하면 한 과목에서 더한 맥락(`added`,
+        // `removed`)이 다음 과목의 대화로 넘어갔다.
+        .id(target.course)
+    }
+
+    func floating(_ target: Target, _ accent: CourseAccent) -> some View {
         VStack(alignment: .trailing, spacing: Theme.Space.m) {
             if shown {
                 let model = models.model(for: target.course, workspace: workspace)
-                ClaudePanel(
-                    model: model,
-                    course: target.course.flatMap { workspace.course($0) }, openNote: target.note,
-                    alsoOpen: target.alsoOpen, panes: Self.context(panes: panes, folded: folded, workspace: workspace),
-                    selection: selection, incoming: $incoming,
-                    showNote: { id in
-                        if let course = target.course { openLink(panes.focused)(AppLink(.note, id), course: course) }
-                    },
-                    close: { shown = false }
-                )
-                // 과목마다 패널을 따로 둔다. 초점을 옮겨도 패널 하나를 유지하면 한 과목에서 더한 맥락(`added`,
-                // `removed`)이 다음 과목의 대화로 넘어갔다.
-                .id(target.course)
-                // 유리 안에서는 컨트롤을 단색 채움이 아니라 옅은 색으로 그린다. `floatingGlass()` 안에서 설정해야
-                // 하고, 밖에서 설정하면 유리 대신 옅은 색을 그린다.
-                // 접으면 바깥 패널 없이 입력 칸만 남는다. 입력 칸이 제 유리를 그리도록 유리 위 표시를 끄고, 높이도 입력 칸에 맞춘다.
-                .environment(\.onGlass, !model.compact)
-                // 고정 폭은 좁은 창의 가장자리를 넘었으므로, 칸들이 좁으면 이보다 좁게 둔다.
-                .frame(maxWidth: width, maxHeight: model.compact ? nil : Self.maxHeight)
-                .modifier(PanelGlass(shown: !model.compact))
-                .overlay(alignment: .leading) { resizeHandle }
-                .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
+                panel(target, model: model)
+                    // 유리 안에서는 컨트롤을 단색 채움이 아니라 옅은 색으로 그린다. `floatingGlass()` 안에서 설정해야
+                    // 하고, 밖에서 설정하면 유리 대신 옅은 색을 그린다.
+                    // 접으면 바깥 패널 없이 입력 칸만 남는다. 입력 칸이 제 유리를 그리도록 유리 위 표시를 끄고, 높이도 입력 칸에 맞춘다.
+                    .environment(\.onGlass, !model.compact)
+                    // 고정 폭은 좁은 창의 가장자리를 넘었으므로, 칸들이 좁으면 이보다 좁게 둔다.
+                    .frame(maxWidth: width, maxHeight: model.compact ? nil : Self.maxHeight)
+                    .modifier(PanelGlass(shown: !model.compact))
+                    .overlay(alignment: .leading) { resizeHandle }
+                    .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
             }
             Button {
                 shown.toggle()
@@ -75,7 +112,6 @@ struct WindowClaude: View {
             .accessibilityLabel(shown ? String(localized: .courseClaudeClose) : "Claude")
         }
         .padding(Theme.Space.l)
-        .courseAccent(accent)
         .animation(Theme.Motion.standard, value: shown)
     }
 

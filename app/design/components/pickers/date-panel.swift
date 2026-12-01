@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DatePanel: View {
     @Environment(Workspace.self) private var workspace
+    @Environment(\.phoneShell) private var phone
     @Binding var date: Date
     var showsTime = true
     var picked: () -> Void = {}
@@ -40,6 +41,8 @@ struct DatePanel: View {
                             .background(m == minuteOfDay ? Theme.Palette.fill : .clear, in: .capsule)
                     }
                 }
+                // 고르지 않은 시각은 배경이 없어, 글자가 위 행의 글자와 같은 선에서 시작해야 한다.
+                .padding(.leading, phone ? -Theme.Space.s : 0)
             }
         }
     }

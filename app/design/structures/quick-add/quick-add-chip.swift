@@ -5,6 +5,7 @@ struct QuickAddChip: View {
     static let inset = Theme.Inset.control.leading
     let model: QuickAddModel
     let chip: QuickAddModel.Chip
+    var row = false
     @State private var pickingDue = false
     @State private var pickingRepeat = false
     @State private var rule = AssignmentRepeat.weekly
@@ -44,7 +45,9 @@ struct QuickAddChip: View {
                 }
             }
         } label: {
-            if let id, let title = model.courseTitle(id) {
+            if row {
+                value(id.flatMap { model.courseTitle($0) }) { if let id { CourseMark(model.workspace, id, inline: true) } }
+            } else if let id, let title = model.courseTitle(id) {
                 let accent = model.accent(id)
                 label(fill: accent.read) {
                     CourseMark(model.workspace, id, inline: true)
@@ -68,38 +71,50 @@ struct QuickAddChip: View {
         Button {
             pickingDue = true
         } label: {
-            if model.isDimmed(chip) {
+            if row {
+                value(date == nil ? nil : model.due(model.read))
+            } else if model.isDimmed(chip) {
                 dimmed("clock", .quickAddChipDue)
             } else {
                 dueLabel(date)
             }
         }
         .buttonStyle(.pointing(.plain))
-        .popover(isPresented: $pickingDue, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                DatePanel(date: Binding(get: { date ?? model.newDue }, set: { model.pickDue($0) }))
-                Divider()
-                Toggle(
-                    String(localized: .quickAddRepeatToggle),
-                    isOn: Binding(
-                        get: { model.parsed?.repeats != nil },
-                        set: { on in
-                            if on, model.parsed?.due == nil { model.pickDue(model.newDue) }
-                            model.pickRepeats(on ? .weekly : nil)
-                        }))
-                if date != nil {
-                    Button(String(localized: .quickAddClearDue), role: .destructive) {
-                        model.pickDue(nil)
-                        pickingDue = false
-                    }
-                    .buttonStyle(.ghost)
-                }
-            }
-            .padding(Theme.Space.l)
-            .frame(width: 280)
-            // popover는 열릴 때의 높이를 제안하므로, 첫 날짜를 골라 아래에 지우기 버튼이 생기면 높이가 모자란다.
-            .fixedSize(horizontal: false, vertical: true)
+        .popover(isPresented: Binding(get: { pickingDue && !row }, set: { pickingDue = $0 }), arrowEdge: .bottom) {
+            duePanel(date)
+                .frame(width: 280)
+                // popover는 열릴 때의 높이를 제안하므로, 첫 날짜를 골라 아래에 지우기 버튼이 생기면 높이가 모자란다.
+                .fixedSize(horizontal: false, vertical: true)
         }
+        // 좁은 창의 popover는 시트로 바뀌지만 뒤늦게 잰 높이를 따라 커지지 않아 달력 아래가 잘린다.
+        .sheet(isPresented: Binding(get: { pickingDue && row }, set: { pickingDue = $0 })) {
+            QuickAddDueSheet(model: model, date: date, repeats: repeating)
+        }
+    }
+
+    private var repeating: Binding<Bool> {
+        Binding(
+            get: { model.parsed?.repeats != nil },
+            set: { on in
+                if on, model.parsed?.due == nil { model.pickDue(model.newDue) }
+                model.pickRepeats(on ? .weekly : nil)
+            })
+    }
+
+    private func duePanel(_ date: Date?) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            DatePanel(date: Binding(get: { date ?? model.newDue }, set: { model.pickDue($0) }))
+            Divider()
+            Toggle(String(localized: .quickAddRepeatToggle), isOn: repeating)
+            if date != nil {
+                Button(String(localized: .quickAddClearDue), role: .destructive) {
+                    model.pickDue(nil)
+                    pickingDue = false
+                }
+                .buttonStyle(.ghost)
+            }
+        }
+        .padding(Theme.Space.l)
     }
 
     private func dueLabel(_ date: Date?) -> some View {
@@ -126,7 +141,9 @@ struct QuickAddChip: View {
                     pickingRepeat = true
                 })
         } label: {
-            if model.isDimmed(chip) {
+            if row {
+                value(repeats?.label)
+            } else if model.isDimmed(chip) {
                 dimmed("repeat", .quickAddChipRepeat)
             } else {
                 label(fill: Theme.Palette.readDue) {
@@ -177,7 +194,9 @@ struct QuickAddChip: View {
                 }
             }
         } label: {
-            if let name {
+            if row {
+                value(name)
+            } else if let name {
                 label(fill: Theme.Palette.readFolder) {
                     Image(systemName: "folder")
                     Text(verbatim: name)
@@ -189,6 +208,19 @@ struct QuickAddChip: View {
         }
         .menuButton(indicator: .hidden)
         .fixedSize()
+    }
+
+    private func value<Mark: View>(_ text: String?, @ViewBuilder mark: () -> Mark = { EmptyView() }) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            mark()
+            if let text {
+                Text(text).foregroundStyle(Theme.Palette.text)
+            } else {
+                Text(.componentSheetUnset).foregroundStyle(Theme.Palette.textTertiary)
+            }
+        }
+        .lineLimit(1)
+        .contentShape(TouchTarget())
     }
 
     private func dimmed(_ icon: String, _ title: LocalizedStringResource) -> some View {

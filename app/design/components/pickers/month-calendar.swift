@@ -5,6 +5,7 @@ struct MonthCalendar: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.accent) private var accent
     @Binding var date: Date
+    @Environment(\.phoneShell) private var phone
     @State private var month: Date?
 
     var body: some View {
@@ -12,7 +13,7 @@ struct MonthCalendar: View {
         let shown = month ?? calendar.dateInterval(of: .month, for: date)!.start
         let lead = (calendar.component(.weekday, from: shown) - calendar.firstWeekday + 7) % 7
         let days = (0..<42).compactMap { calendar.date(byAdding: .day, value: $0 - lead, to: shown) }
-        let columns = Array(repeating: GridItem(.fixed(34), spacing: Theme.Space.xxs), count: 7)
+        let columns = Array(repeating: GridItem(phone ? .flexible() : .fixed(34), spacing: phone ? 0 : Theme.Space.xxs), count: 7)
         VStack(spacing: Theme.Space.s) {
             HStack {
                 Text(shown.formatted(.dateTime.year().month(.wide))).font(Theme.Typeface.bodyStrong)
@@ -56,7 +57,8 @@ struct MonthCalendar: View {
                             .frame(width: 32, height: 32)
                             .background(selected ? accent.color : .clear, in: .circle)
                             .overlay { if calendar.isDateInToday(day) && !selected { Circle().strokeBorder(accent.color, lineWidth: 1.5) } }
-                            .contentShape(.circle)
+                            .frame(maxWidth: phone ? .infinity : nil, minHeight: phone ? Theme.Space.l * 2.5 : nil)
+                            .contentShape(phone ? AnyShape(.rect) : AnyShape(.circle))
                     }
                     .buttonStyle(.pointing(.plain))
                 }

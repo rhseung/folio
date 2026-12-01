@@ -12,7 +12,9 @@ struct PaneRow: View {
     @State private var sizes = PaneSizes()
     @State private var drag = PaneDrag()
     @GestureState private var dragging = false
-    @State private var claude = false
+    // iPhone은 위 막대의 단추가 패널을 열어, 여닫힘을 칸 줄 밖에서 들고 있다.
+    var claudeShown: Binding<Bool>?
+    @State private var claudeHere = false
     @State private var claudeAsk: ContextAsk?
     @State private var claudeSelection: PaneSelection?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,6 +22,11 @@ struct PaneRow: View {
 
     static let gap = Theme.Size.panelInset
     static let space = "panes"
+
+    private var claude: Bool {
+        get { claudeShown?.wrappedValue ?? claudeHere }
+        nonmutating set { if let claudeShown { claudeShown.wrappedValue = newValue } else { claudeHere = newValue } }
+    }
 
     var askClaude: (@MainActor (ContextAsk) -> Void)? {
         guard panes.navigators.contains(where: { $0.current.course != nil }) else { return nil }
@@ -66,7 +73,7 @@ struct PaneRow: View {
         .onChange(of: dragging) { _, now in if !now { dropped() } }
         .overlay(alignment: .bottomTrailing) {
             WindowClaude(
-                workspace: workspace, panes: panes, folded: folded, front: front, shown: $claude, incoming: $claudeAsk,
+                workspace: workspace, panes: panes, folded: folded, front: front, shown: claudeShown ?? $claudeHere, incoming: $claudeAsk,
                 selection: claudeSelection?.item, openLink: openLink)
         }
         .onChange(of: requests.contains(.claude), initial: true) { old, new in if old || new { claude = new } }
@@ -505,20 +512,21 @@ private extension View {
 
 private struct PanePanel: ViewModifier {
     let ring: Color?
-    @Environment(\.barePanes) private var bare
+    @Environment(\.phoneShell) private var phone
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: bare ? 0 : Theme.Radius.floating)
-        content
-            .background(Theme.Palette.page, in: shape)
-            .clipShape(shape)
-            .overlay { if !bare { shape.strokeBorder(Theme.Palette.lineSoft) } }
-            .overlay { if let ring { shape.strokeBorder(ring, lineWidth: 1) } }
+        if phone {
+            // 모양으로 자르면 본문이 상태 막대와 탭 막대 밑으로 지나가지 못하고 그 앞에서 잘린다.
+            content.background(Theme.Palette.page)
+        } else {
+            let shape = RoundedRectangle(cornerRadius: Theme.Radius.floating)
+            content
+                .background(Theme.Palette.page, in: shape)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(Theme.Palette.lineSoft) }
+                .overlay { if let ring { shape.strokeBorder(ring, lineWidth: 1) } }
+        }
     }
-}
-
-extension EnvironmentValues {
-    @Entry var barePanes = false
 }
 
 private struct PaneSelection: Equatable {

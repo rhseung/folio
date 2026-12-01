@@ -51,6 +51,7 @@ struct ColumnSplit<Column: View, Content: View>: View {
     @Environment(CrumbTrail.self) private var trail: CrumbTrail?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.screenRequests) private var requests
+    @Environment(\.phoneShell) private var phone
     @State private var roomy = true
     @State private var paneWidth: CGFloat = 0
     @State private var opened = false
@@ -62,7 +63,8 @@ struct ColumnSplit<Column: View, Content: View>: View {
 
     var prefs: ColumnPrefs { givenPrefs ?? .loose }
     var fit: ColumnFit { ColumnFit(roomy: roomy, collapsed: prefs.isCollapsed(kind), fold: fold) }
-    var buttons: Int { outerButtons + 1 }
+    // iPhone은 위 막대의 제목이 열을 연다.
+    var buttons: Int { phone ? outerButtons : outerButtons + 1 }
 
     var open: Bool {
         (opened || requests.contains(.column)) && !fit.docked && !fit.listAlone
@@ -112,9 +114,11 @@ struct ColumnSplit<Column: View, Content: View>: View {
                 scrim
                 panel
             }
-            button(fit)
-                .padding(.leading, Theme.Space.s + CGFloat(outerButtons) * (Theme.Size.toolbarButton + Theme.Space.s))
-                .padding(.top, Theme.Space.s)
+            if !phone {
+                button(fit)
+                    .padding(.leading, Theme.Space.s + CGFloat(outerButtons) * (Theme.Size.toolbarButton + Theme.Space.s))
+                    .padding(.top, Theme.Space.s)
+            }
         }
         .animation(Theme.Motion.standard, value: open)
     }

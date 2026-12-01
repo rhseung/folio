@@ -32,7 +32,7 @@ struct ScreenFitTests {
         for kind in AppLink.Kind.allCases {
             let link: AppLink
             switch kind {
-            case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: link = .place(kind)
+            case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .more: link = .place(kind)
             case .semester: link = AppLink(.semester, try #require(workspace.currentSemester).id)
             case .course: link = .course(course.id)
             case .session: link = try first(.session, file.sessions.map(\.id))

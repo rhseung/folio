@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct FolioApp: App {
-    @State private var workspace = Workspace()
+    @State private var workspace = Self.launchWorkspace()
     @State private var paneMemory = Self.hostingTests ? nil : PaneMemoryStore.forThisRun()
     // 앱에서 읽으면 모든 창을 합친 값이다. 창 하나가 뒤로 가도 다른 창이 보이면 `.background`가 아니다.
     @Environment(\.scenePhase) private var scenePhase
@@ -17,6 +17,13 @@ struct FolioApp: App {
         // 항목도 함께 생긴다.
         NSWindow.allowsAutomaticWindowTabbing = false
         #endif
+    }
+
+    private static func launchWorkspace() -> Workspace {
+        #if DEBUG
+        if let scenario = Workspace.launchScenario { return scenario }
+        #endif
+        return Workspace()
     }
 
     var body: some Scene {

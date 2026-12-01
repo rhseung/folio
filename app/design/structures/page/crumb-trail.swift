@@ -23,6 +23,21 @@ import SwiftUI
         column = nil
     }
 
+    // 페이지 첫 줄의 큰 제목이 보이는 동안 iPhone의 위 막대는 제목을 비운다. 큰 제목이 없는 화면은 늘 막대에 제목을 둔다.
+    private(set) var headerVisible = false
+    @ObservationIgnored private var headerOwner: UUID?
+
+    func setHeader(visible: Bool, owner: UUID) {
+        headerOwner = owner
+        if headerVisible != visible { headerVisible = visible }
+    }
+
+    func clearHeader(owner: UUID) {
+        guard headerOwner == owner else { return }
+        headerOwner = nil
+        headerVisible = false
+    }
+
     private(set) var outline: OutlineCommand?
     @ObservationIgnored private var outlineOwner: UUID?
 

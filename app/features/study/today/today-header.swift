@@ -6,6 +6,7 @@ struct TodayHeader: View {
     let summary: TodaySummary
     let classes: [TodayModel.RibbonClass]
     let study: TodayModel.Study
+    @Environment(\.phoneShell) private var phone
 
     var body: some View {
         let now = model.workspace.liveNow
@@ -20,12 +21,12 @@ struct TodayHeader: View {
                 week
             }
         }
-        .padding(.top, Theme.Space.l)
-        .padding(.bottom, Theme.Space.m)
+        .padding(.top, phone ? 0 : Theme.Space.l)
+        .padding(.bottom, phone ? 0 : Theme.Space.m)
     }
 
     func heading(now: Date) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
+        VStack(alignment: .leading, spacing: phone ? Theme.Space.xs : Theme.Space.s) {
             Text(model.heading(summary, now: now)).font(Theme.Typeface.pageTitle)
             let pieces = model.summaryLine(classes: classes, summary: summary, study: study, now: now)
             ViewThatFits(in: .horizontal) {

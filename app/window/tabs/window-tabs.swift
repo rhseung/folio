@@ -20,6 +20,7 @@ final class WindowTabs {
     @ObservationIgnored var policy = WindowTabs.keep
     @ObservationIgnored var contentFrame: CGRect = .zero
     var drop: MergeDrop?
+    private(set) var phone: [PhoneTab: UUID] = [:]
     @ObservationIgnored private(set) lazy var dragging = TabDrag(tabs: self)
 
     enum MergeEdge: Equatable {
@@ -180,6 +181,25 @@ final class WindowTabs {
         return TabPanes(navigator, columns: columns)
     }
 
+    // 넓은 창에서 열어 둔 탭은 제자리에 맞는 것부터 쓴다. 차례로 맞추면 LMS 자리에 노트가 들어간다.
+    func settlePhone(root: (PhoneTab) -> Navigator.Entry) {
+        var found = phone.filter { strip.tabs.contains($0.value) }
+        for tab in PhoneTab.places where found[tab] == nil {
+            let taken = Set(found.values)
+            found[tab] =
+                ([selected] + ids).first { id in
+                    !taken.contains(id) && navigator(id).map { PhoneTab.home(of: $0.screen) } == tab
+                }
+                ?? {
+                    let before = Set(ids)
+                    openBehind(TabPanes(Navigator(root(tab))))
+                    return ids.first { !before.contains($0) }
+                }()
+        }
+        if found != phone { phone = found }
+        if !found.values.contains(selected), let id = found[PhoneTab.home(of: current.screen)] { select(id) }
+    }
+
     func tick() { settle() }
 
     func dropBackground() { settle(pressure: true) }
@@ -218,6 +238,7 @@ extension Workspace {
         case .settings: crumb(.settings)
         case .whatsNew: crumb(.whatsNew)
         case .lms: crumb(.lms)
+        case .more: crumb(.more)
         case .today: crumb(.today)
         case .plan: crumb(.plan)
         case .missing: Crumb(title: entry.link.string, symbol: "questionmark.folder")

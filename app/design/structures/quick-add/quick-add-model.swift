@@ -122,9 +122,10 @@ final class QuickAddModel {
 
     func renumber(kind: AssignmentKind, number: Int) { set(.kind(kind, number)) }
 
-    func submit() {
-        if let parsed, canAdd(parsed) { add(parsed) }
-    }
+    var canSubmit: Bool { parsed.map(canAdd) ?? false }
+
+    @discardableResult
+    func submit() -> Bool { parsed.map { canAdd($0) && add($0) } ?? false }
 
     @discardableResult
     func add(_ parsed: QuickAdd) -> Bool {
