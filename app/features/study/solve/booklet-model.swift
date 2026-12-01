@@ -75,13 +75,15 @@ final class BookletModel {
     var accent: CourseAccent { workspace.accent(courseId) }
 
     var title: String { String(localized: .bookletTitle(kind.stage.label)) }
-    var subtitle: String { [course?.title, entry?.title].compactMap { $0 }.joined(separator: " · ") }
+    var subtitle: String {
+        [course?.title, course?.file.bookletTitle(note: noteId, kind: kind)].compactMap { $0 }.joined(separator: " · ")
+    }
 
     var booklet: Booklet? { course?.file.booklet(note: noteId, kind: kind) }
 
     // 문제집의 페이지다. 문제집을 다시 만들면 문제가 바뀌므로 페이지도 새로 만든다. 채점은 기록에서 다시 읽는다.
     var sheet: SolveSheetModel? {
-        guard !editing, let booklet else { return nil }
+        guard !editing, let booklet, booklet.isMade else { return nil }
         if let page, page.booklet == booklet { return page.model }
         let model = SolveSheetModel(workspace: workspace, course: courseId, booklet: booklet)
         model.claudeStandIn = claudeStandIn

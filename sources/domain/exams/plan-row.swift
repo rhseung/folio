@@ -8,18 +8,26 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
         case wrong(PlanProgress)
         case makeNote(unit: UUID)
         case note(UUID)
+        // 묶은 문제풀이다. ID는 묶음의 첫 노트다.
+        case joined(UUID)
         case mock
         case custom
 
         public var isMakeNote: Bool { if case .makeNote = self { true } else { false } }
-        public var isNote: Bool { if case .note = self { true } else { false } }
+        public var isNote: Bool {
+            switch self {
+            case .note, .joined: true
+            case .wrong, .makeNote, .mock, .custom: false
+            }
+        }
+        public var isJoined: Bool { if case .joined = self { true } else { false } }
 
         // 오늘의 차례다. 어제 오답을 고친 뒤에 새 것을 하고, 정리 노트가 있어야 그 노트를 공부한다.
         var rank: Int {
             switch self {
             case .wrong: 0
             case .makeNote: 1
-            case .note: 2
+            case .note, .joined: 2
             case .mock: 3
             case .custom: 4
             }
@@ -76,7 +84,13 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
     // 미루기, 앞당기기, 날짜 고르기가 옮기는 항목이다. 끝낸 단계는 그날에 두고, 하다 만 단계는 한 만큼 찬 채로 옮긴다.
     public var open: [UUID] { steps.filter { !$0.isDone }.map(\.item) }
 
-    public var doneSteps: Int { steps.count(where: \.isDone) }
+    public var doneSteps: Int { shownSteps.count(where: \.isDone) }
+
+    // 그릴 단계다. 묶은 문제풀이의 항목은 한 문제집이라 하나로 그린다. 하나만 손으로 체크했으면 남은 항목의 진행을 보인다.
+    public var shownSteps: [Step] {
+        guard kind.isJoined else { return steps }
+        return (steps.first { !$0.isDone } ?? steps.first).map { [$0] } ?? []
+    }
 
     // 단계를 누르면 여는 곳이다. 모의고사와 어제 오답은 풀기를 열므로 여기서 정하지 않는다.
     public func link(for stage: PlanStage?) -> AppLink? {
@@ -85,6 +99,7 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
             // 증명과 문제풀이는 그 노트의 문제집으로 푼다. 문제집이 없으면 그 주소가 만들기를 연다. 줄의 이름을 누르면 노트를 연다.
             if let kind = stage.flatMap(ProblemKind.init(stage:)) { return .booklet(note, kind) }
             return AppLink(.note, note)
+        case .joined(let note): return .booklet(note, .solve)
         case .makeNote(let unit): return AppLink(.unit, unit)
         case .wrong, .mock, .custom: return nil
         }
@@ -103,6 +118,8 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
             if day > today { commands.append(.advance) }
             commands += [.postpone, .pickDay]
         }
+        // 끝낸 묶음을 풀면 노트마다의 진행으로 돌아가 끝낸 단계가 다시 남으므로, 남은 것이 있을 때만 고친다.
+        if steps.contains(where: { $0.stage == .solve && !$0.isDone }) { commands += kind.isJoined ? [.join, .split] : [.join] }
         commands += [.done(isDone), .remove]
         return commands.inMenuOrder()
     }

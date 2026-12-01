@@ -28,7 +28,7 @@ struct PlanRowMenuSource: ItemMenuSource {
                     }))
         case .done(let on):
             // 단계가 여럿이면 단계마다 따로 체크한다. 정독만 끝낸 날이 있기 때문이다.
-            if row.steps.count > 1 {
+            if row.shownSteps.count > 1 {
                 MenuRow(
                     command, .menuDone, "checkmark.circle",
                     .submenu(
@@ -41,6 +41,12 @@ struct PlanRowMenuSource: ItemMenuSource {
             } else {
                 MenuRow(command, .menuDone, "checkmark.circle", .check(on) { model.setDone(row.steps.map(\.item), $0, in: row) })
             }
+        case .join:
+            MenuRow(
+                command, row.kind.isJoined ? .planMenuJoinEdit : .planMenuJoin, "square.stack", disabled: !model.canJoin(row),
+                .action { model.join(row) })
+        case .split:
+            MenuRow(command, .planMenuSplit, "square.split.2x1", .action { model.split(row) })
         case .remove:
             MenuRow(command, .planMenuRemove, "xmark", role: .destructive, .action { model.remove(row) })
         }

@@ -1992,6 +1992,39 @@
         }
       }
     },
+    "error.plan-join-not-solve": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 노트의 문제풀이 단계만 묶을 수 있습니다"
+          }
+        }
+      }
+    },
+    "error.plan-join-too-few": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제풀이를 둘 이상 골라야 묶을 수 있습니다"
+          }
+        }
+      }
+    },
+    "error.plan-split-not-joined": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "묶은 문제풀이가 아닙니다"
+          }
+        }
+      }
+    },
     "error.plan-move-day": {
       "extractionState": "manual",
       "localizations": {

@@ -50,7 +50,7 @@ private struct PlanDots: View {
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
             // 점은 단계의 진행만큼 왼쪽부터 과목 색으로 찬다.
-            ForEach(row.steps) { step in
+            ForEach(row.shownSteps) { step in
                 Circle().fill(Theme.Palette.lineStrong)
                     .overlay(alignment: .leading) { accent.color.frame(width: Theme.Size.dot * step.progress.fraction) }
                     .clipShape(.circle)
@@ -58,6 +58,6 @@ private struct PlanDots: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(Text(.planDots(row.doneSteps, row.steps.count)))
+        .accessibilityLabel(Text(.planDots(row.doneSteps, row.shownSteps.count)))
     }
 }

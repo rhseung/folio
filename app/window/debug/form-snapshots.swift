@@ -191,6 +191,11 @@ enum FormSnapshots {
                 let model = RecordingPlayerModel(workspace: workspace, courseId: id, store: course.store, recording: recording)
                 add("menu-recording", RecordingMenuSource(model: model, host: .own, remove: {}, openLink: link))
             }
+            let plan = PlanModel(workspace: workspace, scope: .course(id))
+            if let row = (plan.board.today + plan.board.next.flatMap(\.rows)).first(where: plan.canJoin) {
+                forms.append(("plan-join", AnyView(PlanJoinSheet(model: PlanJoinModel(workspace: workspace, row: row)))))
+                add("menu-plan-row", PlanRowMenuSource(model: plan, row: row))
+            }
             let cards = workspace.study(of: id)?.allCards.map(\.card) ?? []
             if let card = cards.first(where: { $0.noteId != nil }) ?? cards.first {
                 add(

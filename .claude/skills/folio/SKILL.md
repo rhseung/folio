@@ -95,6 +95,9 @@ folio card unflip EC4207/매칭 "모든 정규 이분 그래프에는 완전 매
 folio study show EC4207 --dry-run
 # 시험 공부 계획은 시험 범위의 정리 노트(topic)를 공부 기간에 이름 순서로 놓는다. 항목은 "<노트> <단계>"(정독, 증명, 문제풀이)이고
 # exam show로 본다. 기간을 바꾸면 다시 놓이고, 끝낸 항목과 사용자가 옮긴 항목은 그대로다
+# 여러 노트의 문제풀이를 한 번에 풀려면 묶는다. booklet make는 묶인 노트 하나를 주면 합친 문제집을 만들고, 그 채점이 묶인 단계를
+# 모두 채운다. 묶음은 exam plan split으로 푼다
+folio exam plan join EC4207/기말고사 "기말 01 Hall의 정리 문제풀이" "기말 02 증가 경로 문제풀이" --dry-run
 folio exam plan make EC4207/기말고사 --start 2026-11-28 --end 2026-12-04 --dry-run
 # 미루기는 그 항목만 다음 날로 옮기고, 앞당기기는 오늘로 가져온다. 끝낸 항목은 plan-check로 표시한다
 folio exam plan postpone EC4207/기말고사 "교재 3장 다시 읽기" --dry-run

@@ -39,6 +39,14 @@ struct HelpExampleTests {
         ["exam", "add", "EC4207", "기말고사", "--start", "2026-12-14 09:00"],
         ["exam", "plan", "add", "EC4207/기말고사", "--day", "2026-12-03", "교재 3장 다시 읽기"],
         ["unit", "add", "EC4321", "기구학"],
+        ["unit", "add", "EC4207", "정리 노트 단원"],
+        ["note", "add", "EC4207", "기말 01 Hall의 정리", "--kind", "topic", "--unit", "정리 노트 단원"],
+        ["note", "add", "EC4207", "기말 02 증가 경로", "--kind", "topic", "--unit", "정리 노트 단원"],
+        ["note", "add", "EC4207", "기말 03 트리", "--kind", "topic", "--unit", "정리 노트 단원"],
+        ["note", "add", "EC4207", "기말 04 채색", "--kind", "topic", "--unit", "정리 노트 단원"],
+        ["exam", "scope", "EC4207/기말고사", "--unit", "정리 노트 단원"],
+        ["exam", "plan", "make", "EC4207/기말고사"],
+        ["exam", "plan", "join", "EC4207/기말고사", "기말 03 트리 문제풀이", "기말 04 채색 문제풀이"],
     ]
 
     func prepare(_ gist: URL) throws {

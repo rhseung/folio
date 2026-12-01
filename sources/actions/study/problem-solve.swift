@@ -45,7 +45,9 @@ public struct ProblemSolve {
         // 계획의 증명과 문제풀이 단계는 문제집의 ID가 적힌 채점만 센다. 명령줄과 패널은 ID 대신 노트로 문제집을 가리킨다.
         var run = run
         if let booklet, run == nil {
-            guard let made = try ctx.file(course).booklets.first(where: { $0.noteId == booklet && $0.problems.contains(problem) }) else {
+            let file = try ctx.file(course)
+            let booklets = ProblemKind.allCases.compactMap { file.booklet(note: booklet, kind: $0) }
+            guard let made = booklets.first(where: { $0.problems.contains(problem) }) else {
                 throw ActionError.rule(String(localized: .errorSolveNotInBooklet))
             }
             run = made.id

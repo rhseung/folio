@@ -59,6 +59,17 @@ extension Exam {
         }
     }
 
+    // 묶은 항목은 함께 풀므로 가장 늦은 항목의 날로 모은다. 앞 날에 두면 뒤 노트를 정독하기 전에 푼다. 다시 놓을 때 흩어지지 않도록
+    // 옮긴 항목으로 남긴다.
+    public mutating func gatherPlan(_ items: [UUID], today: LocalDate) {
+        guard let day = plan.filter({ items.contains($0.id) }).map(\.day).max() else { return }
+        for i in plan.indices where items.contains(plan[i].id) {
+            if plan[i].day < today, day >= today { plan[i].postponedFrom = plan[i].postponedFrom ?? plan[i].day }
+            plan[i].day = day
+            plan[i].edited = true
+        }
+    }
+
     // 날짜를 직접 고른 항목은 그 날이 제날이다.
     public mutating func movePlan(_ items: [UUID], to day: LocalDate) {
         for i in plan.indices where items.contains(plan[i].id) {
@@ -103,9 +114,10 @@ extension CourseStudy {
             return (cards.compactMap { card in card.flips.first { counts($0.day) }?.day }, cards.count)
         }
         guard let booklet = file.booklet(note: note, kind: kind) else { return nil }
+        let runs = file.gradingRuns(of: booklet)
         // 묶음에서 지워진 문제는 세지 않는다(`progress(of:since:)`).
         let listed = booklet.problems.compactMap { problems[$0] }
-        return (listed.compactMap { record in record.attempts.first { $0.runId == booklet.id && counts($0.day) }?.day }, listed.count)
+        return (listed.compactMap { record in record.attempts.first { runs.contains($0.runId) && counts($0.day) }?.day }, listed.count)
     }
 
     // 어제까지 틀려 오늘 다시 풀 문제다. 틀린 문제는 다음 공부일에 해설 없이 다시 푼다. 오늘 틀린 문제는 오늘 다시 맞혀도 오답에서
@@ -162,7 +174,9 @@ extension CourseStudy {
             let done = progress.isDone
             let day = item.shownDay(today: today, done: done)
             // 노트의 단계는 노트로 묶고, 그 밖의 항목은 항목마다 한 줄이다.
-            let key = Key(target: item.target.kind == .note ? item.target.id ?? item.id : item.id, day: day)
+            // 묶은 문제풀이는 노트를 넘어 한 줄이고, 정독은 노트마다의 줄에 남는다.
+            let joined = joinedBooklet(of: item)
+            let key = Key(target: joined?.id ?? (item.target.kind == .note ? item.target.id ?? item.id : item.id), day: day)
             let step = PlanRow.Step(item: item.id, stage: item.target.stage, progress: progress)
             let late = item.lateFrom(today: today, done: done)
             if var row = rows[key] {
@@ -173,18 +187,24 @@ extension CourseStudy {
             }
             let kind: PlanRow.Kind =
                 switch item.target.kind {
-                case .note: .note(item.target.id ?? item.id)
+                case .note: joined.map { .joined($0.noteId) } ?? .note(item.target.id ?? item.id)
                 case .makeNote: .makeNote(unit: item.target.id ?? item.id)
                 case .mock: .mock
                 case .custom: .custom
                 }
             let unit = item.target.kind == .makeNote ? item.target.id.flatMap { id in file.units.first { $0.id == id } } : nil
             rows[key] = PlanRow(
-                id: "\(exam.id)-\(key.target)-\(day)", courseId: file.course.id, examId: exam.id, kind: kind, title: rowTitle(of: item),
+                id: "\(exam.id)-\(key.target)-\(day)", courseId: file.course.id, examId: exam.id, kind: kind,
+                title: joined.map { file.bookletTitle(note: $0.noteId, kind: $0.kind) } ?? rowTitle(of: item),
                 subject: unit?.title, day: day, lateFrom: late, steps: [step])
             keys.append(key)
         }
-        func position(_ row: PlanRow) -> Int { if case .note(let id) = row.kind { order[id] ?? Int.max } else { 0 } }
+        func position(_ row: PlanRow) -> Int {
+            switch row.kind {
+            case .note(let id), .joined(let id): order[id] ?? Int.max
+            case .wrong, .makeNote, .mock, .custom: 0
+            }
+        }
         return keys.compactMap { rows[$0] }.map { row in
             var row = row
             row.steps.sort { ($0.stage ?? .read) < ($1.stage ?? .read) }
@@ -196,6 +216,26 @@ extension CourseStudy {
             )
         }
         .map(\.element)
+    }
+
+    func joinedBooklet(of item: ExamPlanItem) -> Booklet? {
+        guard item.target.kind == .note, let note = item.target.id, let kind = item.target.stage.flatMap(ProblemKind.init(stage:)) else {
+            return nil
+        }
+        return file.joinedBooklet(of: note, kind: kind)
+    }
+
+    // 묶을 수 있는 문제풀이다. 이 시험의 끝내지 않은 문제풀이와 `row`에 이미 묶인 것이고, 정리 노트의 차례다.
+    public func joinable(_ row: PlanRow, in exam: Exam) -> [ExamPlanItem] {
+        guard row.steps.contains(where: { $0.stage == .solve && !$0.isDone }) else { return [] }
+        let order = file.planOrder(of: exam)
+        return exam.plan.filter { item in
+            !item.isRemoved && item.target.kind == .note && item.target.stage == .solve
+                && (row.steps.contains { $0.item == item.id } || !isDone(item))
+        }
+        .sorted { a, b in
+            (a.target.id.flatMap(order.firstIndex) ?? Int.max) < (b.target.id.flatMap(order.firstIndex) ?? Int.max)
+        }
     }
 
     private func rowTitle(of item: ExamPlanItem) -> String {
@@ -235,6 +275,15 @@ extension CourseStudy {
 }
 
 extension CourseFile {
+    // 계획에 선 노트의 차례다. 범위의 정리 노트가 이름 차례로 앞에 오고, 범위에서 빠졌지만 계획에 남은 노트가 같은 차례로 뒤에 온다.
+    public func planOrder(of exam: Exam) -> [UUID] {
+        let scoped = examNotes(of: exam).map(\.id)
+        let planned = Set(exam.plan.filter { $0.target.kind == .note && !$0.isRemoved }.compactMap(\.target.id))
+        let rest = notes.filter { planned.contains($0.id) && !scoped.contains($0.id) }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        return scoped + rest.map(\.id)
+    }
+
     // 앱이 놓은 항목은 제목을 저장하지 않고 대상에서 이름을 만든다. 노트 이름을 바꾸면 계획에도 바로 보인다.
     public func title(of item: ExamPlanItem) -> String {
         if !item.title.isEmpty { return item.title }
