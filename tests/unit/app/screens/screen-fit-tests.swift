@@ -68,11 +68,15 @@ struct ScreenFitTests {
     }
 
     func measure(_ screens: [(name: String, entry: Navigator.Entry)], _ workspace: Workspace) async throws -> [(String, CGFloat, CGFloat)] {
+        // 390에서는 iPad의 좁은 칸과 iPhone의 배치를 모두 본다.
+        let frames = Self.widths.map { (width: $0, phone: false) } + [(width: 390, phone: true)]
         let jobs = screens.flatMap { name, entry in
-            Self.widths.map { width in
+            frames.map { width, phone in
                 // 열 옆의 페이지는 들어가지 않는 부분을 잘라 창을 밀어내지 않는다. 여기서는 그 제한을 풀어서, 넘치는 페이지가 측정하는 창을 키우게 한다.
                 let screen = ScreenView(workspace: workspace, entry: entry).environment(workspace).environment(\.revealsOverflow, true)
-                return RenderJob(name: name, view: AnyView(screen), width: width, height: nil, scheme: .light)
+                    .environment(\.phoneShell, phone)
+                    .environment(\.pageGutter, phone ? Theme.Space.l : Theme.Space.xxl)
+                return RenderJob(name: phone ? "\(name), phone" : name, view: AnyView(screen), width: width, height: nil, scheme: .light)
             }
         }
         let drawn = try await measureOffscreen(jobs)

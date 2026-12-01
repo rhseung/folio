@@ -179,10 +179,11 @@ FolioGen  ->  FolioActions   (액션 목록과 CLI 명령, 명령 트리를 쓴�
 - **화면 계약**: 화면은 앱 링크 하나를 그린다. 링크에서 화면을 고르는 곳은 `app/window/screen.swift`의 `Screen(entry)` 하나다. 창의 본문, 칸, iPhone이 모두 이것으로 그린다.
     - 화면은 `init(workspace:)`와 링크의 ID만 받는다. 링크가 가리키는 안쪽(과목의 구역, 연 파일·단원·노트, 사람)은 `\.place`로 읽는다. 다른 화면은 `\.openLink`로 열고, 여는 클로저를 인자로 받지 않는다.
     - 화면은 창 틀에 기대지 않는다. 툴바에 항목을 넣지 않고(`screen-toolbar`. 도구는 `PageBar`, 보조 패널은 FAB), 창 크기가 아니라 자기 폭으로 배치를 고르며, 칸 마디의 아이콘을 위해 `.crumb`로 자기 단계를 알리기만 한다.
+    - iPhone의 창 틀은 `\.phoneShell`을 내려 준다. 화면과 구성 요소는 이 값으로 열 대신 제목 메뉴나 push를 쓰고, 행과 머리의 줄 수를 고르고, 시트와 팝오버를 고를 수 있다. 보이는 데이터와 규칙은 이 값으로 바꾸지 않는다. 폭만으로 고르지 않는 것은 iPad의 좁은 칸도 같은 390pt이지만 열 버튼과 포인터가 있기 때문이다.
     - 화면은 받은 폭 안에 그린다. 옆으로 넘치거나 행을 자르지 않고 접는다. 나란한 블록은 `Fold(wideFrom:)`, 행은 `FormRow`와 `FoldingRow`로 접는다. 하루가 한 칸인 계획의 타임라인처럼 접을 수 없는 판만 제 카드 안에서 가로로 스크롤한다(`docs/design/patterns-classes.md` "계획").
     - 목록 열과 본문이 나란한 화면은 `ColumnSplit`으로 둔다. 본문이 `ColumnSplit.pageRoom`보다 좁아지거나 사용자가 손으로 접으면 열은 열 버튼 뒤로 접히고, 버튼을 누르면 같은 열이 본문 위에 유리 판으로 뜬다. 칸이 하나든 여럿이든 같다. 항목이 늘어나는 목록(사람)은 자리가 없고 본문에 보일 것이 없으면 목록이 본문이 된다(`.list(showingPage:)`). 링크를 가진 고르기는 `\.openLink`로 가서 창의 기록에 남고, 주소가 그대로인 고르기는 `ColumnPick`으로 떠 있는 열을 닫는다. 탭 없는 `folio://settings`는 `Workspace.entry(for:)`가 마지막으로 고른 탭으로 채우므로 기록의 모든 칸이 탭을 가진다.
     - 화면 안의 상태(목록 열 펼치기, 빠른 추가에 넣은 줄, 쪽 열의 범위, 펼친 학기)를 바깥에서 정할 때는 `ScreenRequest`를 `\.screenRequests`로 내려 준다. 화면은 아는 요청에만 답하고 누가 요청했는지 보지 않는다. 화면 파일에 `SnapshotDriver`를 읽는 `#if DEBUG` 분기를 두지 않는다.
-    - `ScreenFitTests`(`mise run test-app`)가 모든 화면을 세 폭으로 그려 넘치는지 본다. `ColumnSplit`의 본문은 평소 0까지 줄어들어 넘친 것을 자르므로, 검사는 `\.revealsOverflow`로 이를 풀어 본다. 바뀐 화면은 `FOLIO_RENDER_SIZES=1440x900,720,390 mise run render`로 그려 눈으로 본다.
+    - `ScreenFitTests`(`mise run test-app`)가 모든 화면을 세 폭과 iPhone의 배치(390pt, `phoneShell`)로 그려 넘치는지 본다. `ColumnSplit`의 본문은 평소 0까지 줄어들어 넘친 것을 자르므로, 검사는 `\.revealsOverflow`로 이를 풀어 본다. 바뀐 화면은 `FOLIO_RENDER_SIZES=1440x900,720,390 mise run render`로 그려 눈으로 본다.
 - 모델 테스트는 `tests/unit/app/models/<화면>-model-tests.swift`(과목 화면은 `models/course/`)에 Swift Testing으로 쓰고, `fixtureWorkspace()`로 가짜 GIST 폴더를 연다.
 - `mise run check-code`(`mise run test`에 포함)가 이 절과 아래 규칙 중 구문 트리로 보이는 것을 잡는다. 규칙 이름은 `sources/tools/lint`에 있고 규칙마다 단위 테스트가 있다(`tests/unit/tools/lint`). 규칙이 보는 경로는 `repo-path.swift`의 표 하나에 있다. 검사가 생기기 전부터 있던 곳은 `.folio-lint-baseline.txt`에 있어 통과하고 새로 생긴 곳은 실패한다. 고친 곳이 목록에 남아 있어도 실패하므로 `mise run check-code -- --update`로 목록을 줄인다. 새 위반을 목록에 넣어 통과시키지 않는다. 처음부터 위반이 없던 규칙(디자인 값, `local-folders`, `one-type-per-file`, `doc-comment`)은 기준선이 없어 `--update`로도 통과하지 않는다.
 
