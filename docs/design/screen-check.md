@@ -35,3 +35,4 @@
 
 - `FOLIO_GIST`로 연 앱은 배치 기억을 사용자의 것과 따로 둔다(`PaneMemoryStore.forThisRun`).
 - iPad는 시뮬레이터에서 `SIMCTL_CHILD_`를 붙인 같은 변수로 돌리고, 폴더는 앱 컨테이너 안에 둔다. 칸 묶음에서 iPad의 렉처 자리에는 자료 페이지를 연다. 첫 실행은 `SIMCTL_CHILD_FOLIO_FIRST_RUN_STEP=<단계>`로 그 단계에서 열고 시뮬레이터 화면을 찍는다.
+- iPhone은 앱 인자 `-FOLIO_SCENARIO busyDay`로 연다. 시뮬레이터 안의 임시 폴더에 그 상황을 만들어 LMS의 예시까지 보인다.

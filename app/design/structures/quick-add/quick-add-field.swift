@@ -7,9 +7,13 @@ struct QuickAddField: View {
     @State private var lineSize = CGSize.zero
     @State private var lineHeights = (one: CGFloat(0), three: CGFloat(0))
     @Environment(\.screenRequests) private var requests
+    @Environment(\.phoneShell) private var phone
 
     private let focusOnAppear: Bool
     private let floating: Bool
+    private let sheet: Bool
+    private let added: () -> Void
+    @FocusState private var focused: Bool
 
     init(
         workspace: Workspace, fixedCourse: UUID? = nil, defaultCourse: UUID? = nil, showsEmptyChips: Bool = false,
@@ -21,6 +25,17 @@ struct QuickAddField: View {
                 showsEmptyChips: showsEmptyChips))
         self.focusOnAppear = focusOnAppear
         self.floating = floating
+        sheet = false
+        added = {}
+    }
+
+    // 시트는 읽은 값을 행으로 따로 그리므로 모델을 함께 쓰고 칩을 그리지 않는다.
+    init(sheet model: QuickAddModel, added: @escaping () -> Void) {
+        _model = State(initialValue: model)
+        focusOnAppear = true
+        floating = false
+        sheet = true
+        self.added = added
     }
 
     private let font = Theme.Typeface.bodyLarge
@@ -31,7 +46,12 @@ struct QuickAddField: View {
     private let leading = Theme.Space.l
     #endif
 
+    // iPhone의 빠른 추가는 위 막대의 + 하나라, 페이지 안에는 칸을 두지 않는다.
     var body: some View {
+        if floating || sheet || !phone { field }
+    }
+
+    @ViewBuilder private var field: some View {
         let parsed = model.parsed
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Group {
@@ -39,10 +59,10 @@ struct QuickAddField: View {
                 QuickAddTextView(
                     text: $model.text, prompt: String(localized: .quickAddPrompt), marks: textMarks(parsed),
                     focusOnAppear: focusOnAppear
-                ) { model.submit() }
+                ) { submit() }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 #else
-                TextField(String(localized: .quickAddPrompt), text: $model.text, axis: .vertical)
+                TextField(String(localized: sheet ? .quickAddExample : .quickAddPrompt), text: $model.text, axis: .vertical)
                     .lineLimit(1...3)
                     .textFieldStyle(.plain)
                     .font(font)
@@ -89,12 +109,14 @@ struct QuickAddField: View {
                         .hidden()
                     }
                     .submitLabel(.done)
-                    .onSubmit { model.submit() }
+                    .onSubmit { submit() }
+                    .focused($focused)
+                    .onAppear { if focusOnAppear { focused = true } }
                     .onChange(of: model.text) { _, text in
                         guard text.contains(where: \.isNewline) else { return }
                         let returned = text.last?.isNewline == true
                         model.text = text.split(whereSeparator: \.isNewline).joined(separator: " ")
-                        if returned { model.submit() }
+                        if returned { submit() }
                     }
                 #endif
             }
@@ -103,7 +125,7 @@ struct QuickAddField: View {
             .padding(.vertical, inset)
             .frame(minHeight: 52)
             .modifier(QuickAddSurface(floating: floating))
-            let chips = model.chips
+            let chips = sheet ? [] : model.chips
             if !chips.isEmpty {
                 FlowLayout(spacing: Theme.Space.s, centered: true) {
                     ForEach(chips, id: \.kind) { chip in QuickAddChip(model: model, chip: chip) }
@@ -125,6 +147,10 @@ struct QuickAddField: View {
                 model.pickCourse(pick)
             }
         }
+    }
+
+    private func submit() {
+        if model.submit() { added() } else if sheet { focused = true }
     }
 
     #if os(macOS)

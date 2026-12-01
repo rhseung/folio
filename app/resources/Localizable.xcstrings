@@ -12530,6 +12530,17 @@
         }
       }
     },
+    "root.nav.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더보기"
+          }
+        }
+      }
+    },
     "root.nav.people": {
       "extractionState": "manual",
       "localizations": {
@@ -15980,6 +15991,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "마감 지우기"
+          }
+        }
+      }
+    },
+    "quick-add.example": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선대 HW5 금 23:59"
           }
         }
       }

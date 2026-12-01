@@ -334,7 +334,7 @@ extension CourseFile {
         switch link.kind {
         case .note: return sessions.first { $0.roughNoteId == id || $0.reviewNoteId == id }?.id
         case .recording: return recordings.first { $0.id == id }?.sessionId
-        case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .semester, .course, .session,
+        case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .more, .semester, .course, .session,
             .unit, .noteCards, .booklet, .material, .assignment, .exam, .card, .problemSet, .person:
             return nil
         }

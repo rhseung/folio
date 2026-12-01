@@ -4,29 +4,58 @@ import SwiftUI
 struct LMSView: View {
     @State private var model: LMSModel
     @Environment(\.place) private var place
+    @Environment(\.phoneShell) private var phone
 
     init(workspace: Workspace) { _model = State(initialValue: LMSModel(workspace: workspace)) }
 
     var body: some View {
         let board = model.board
         let shown = model.shown(in: board)
-        ColumnSplit(kind: .lms) {
-            LMSColumn(model: model, board: board)
-        } content: {
-            Page(maxWidth: 760) {
-                PageHeader(title: model.title(of: shown), subtitle: model.subtitle(of: shown)) {
-                    if case .room(let room) = shown {
-                        RoomCourseMenu(model: model, room: room)
-                        OpenButton(url: room.classroom.url)
-                    }
-                    if let chip = model.statusChip { Badge(chip.text, tone: chip.tone) }
+        Group {
+            if phone {
+                page(shown, board: board)
+            } else {
+                ColumnSplit(kind: .lms) {
+                    LMSColumn(model: model, board: board)
+                } content: {
+                    page(shown, board: board)
                 }
-                if model.needsLogin { LoginEndedNotice() }
-                content(shown)
             }
-            .id(model.page)
         }
         .onChange(of: place, initial: true) { _, entry in if let entry { model.follow(entry.link) } }
+    }
+
+    func page(_ shown: LMSModel.Shown, board: ProposalBoard) -> some View {
+        Page(maxWidth: 760) {
+            if phone { phoneHeader(shown, board: board) } else { header(shown) }
+            if model.needsLogin { LoginEndedNotice() }
+            content(shown)
+        }
+        .id(model.page)
+    }
+
+    func header(_ shown: LMSModel.Shown) -> some View {
+        PageHeader(title: model.title(of: shown), subtitle: model.subtitle(of: shown)) { chips(shown) }
+    }
+
+    func phoneHeader(_ shown: LMSModel.Shown, board: ProposalBoard) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            if board.rooms.isEmpty {
+                Text(model.title(of: shown)).font(Theme.Typeface.pageTitle)
+            } else {
+                TitleMenu(title: model.title(of: shown)) { RoomPicker(model: model, board: board) }
+            }
+            if let line = model.subtitle(of: shown) ?? model.syncNote { Text(line).foregroundStyle(Theme.Palette.textTertiary) }
+            HStack(spacing: Theme.Space.tight) { chips(shown) }
+        }
+    }
+
+    @ViewBuilder func chips(_ shown: LMSModel.Shown) -> some View {
+        if case .room(let room) = shown {
+            RoomCourseMenu(model: model, room: room)
+            OpenButton(url: room.classroom.url)
+        }
+        if let chip = model.statusChip { Badge(chip.text, tone: chip.tone) }
     }
 
     @ViewBuilder func content(_ shown: LMSModel.Shown) -> some View {
@@ -43,6 +72,28 @@ struct LMSView: View {
             RoomPage(model: model, room: room).crumb(room.classroom.title, level: 1, symbol: LMSColumn.roomSymbol)
         case .gone:
             EmptyCard(systemImage: "tray", tone: .success, title: String(localized: .lmsEmpty))
+        }
+    }
+}
+
+private struct RoomPicker: View {
+    let model: LMSModel
+    let board: ProposalBoard
+    @Environment(\.openLink) private var openLink
+
+    var body: some View {
+        choice(String(localized: .lmsAll), symbol: "tray", page: nil)
+        Divider()
+        ForEach(board.rooms) { room in
+            choice(room.classroom.title, symbol: LMSColumn.roomSymbol, page: .classroom(room.id))
+        }
+    }
+
+    func choice(_ title: String, symbol: String, page: AppLink.LMSPage?) -> some View {
+        Button {
+            openLink(.lms(page))
+        } label: {
+            Label(title, systemImage: model.page == page ? "checkmark" : symbol)
         }
     }
 }

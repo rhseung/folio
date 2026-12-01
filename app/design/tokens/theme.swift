@@ -154,6 +154,9 @@ enum Theme {
         static let claudePanel: CGFloat = 380
         static let fab: CGFloat = 44
         static let panelInset: CGFloat = 4
+        // iPhone의 위 막대와 그 위의 유리 단추, 탭 막대 위의 녹음 띠다.
+        static let phoneBar: CGFloat = 52
+        static let phoneButton: CGFloat = 36
         static let paneMin: CGFloat = 360
         #if os(iOS)
         static let paneStrip: CGFloat = 44

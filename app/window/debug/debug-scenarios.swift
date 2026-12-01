@@ -7,6 +7,11 @@ import FolioStorage
 import Foundation
 
 extension Workspace {
+    // 시뮬레이터 도구는 환경 변수를 주지 못하고 앱 인자만 준다(`-FOLIO_SCENARIO busyDay`).
+    static var launchScenario: Workspace? {
+        UserDefaults.standard.string(forKey: "FOLIO_SCENARIO").flatMap(Scenario.init).flatMap { try? scenario($0) }
+    }
+
     static func scenario(_ scenario: Scenario) throws -> Workspace {
         let url = try scenario.copyToTemp()
         setenv(environmentKey, url.path(percentEncoded: false), 1)

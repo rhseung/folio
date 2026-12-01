@@ -32,7 +32,7 @@ import Foundation
         case .assignment: return file.assignments.first.map { AppLink(.assignment, $0.id) }
         case .recording: return file.recordings.first.map { AppLink(.recording, $0.id) }
         case .problemSet: return file.problemSets.first.map { AppLink(.problemSet, $0.id) }
-        case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms: return .place(kind)
+        case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .more: return .place(kind)
         case .semester, .card, .person: return nil
         }
     }

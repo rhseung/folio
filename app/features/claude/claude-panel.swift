@@ -19,6 +19,7 @@ struct ClaudePanel: View {
     @Environment(\.accent) private var accent
     @Environment(\.showSettings) private var showSettings
     @Environment(\.screenRequests) private var requests
+    @Environment(\.phoneShell) private var phone
     @FocusState private var renaming: Bool
     // 과목이 없으면 과목 밖 대화다(오늘, 성적 같은 화면에서 연 패널).
     let course: LoadedCourse?
@@ -32,8 +33,10 @@ struct ClaudePanel: View {
 
     var body: some View {
         let built = model.built(course)
+        // 시트에는 접어서 남길 자리가 없다. 다른 폭에서 접어 둔 대화도 펼쳐 보인다.
+        let compact = model.compact && !phone
         VStack(spacing: 0) {
-            if !model.compact {
+            if !compact {
                 header
                 contextList(built)
                     .padding(.horizontal, Theme.Space.m)
@@ -41,7 +44,7 @@ struct ClaudePanel: View {
                 Theme.Palette.lineSoft.frame(height: 1)
                 conversation
             }
-            if !model.compact, model.sending || model.status != nil { statusLine }
+            if !compact, model.sending || model.status != nil { statusLine }
             ChatComposer(model: model, course: course, close: close)
         }
         .font(Theme.Typeface.body)
@@ -105,13 +108,15 @@ struct ClaudePanel: View {
         }
         .buttonStyle(.ghost)
         .help(Text(.claudeNewChat))
-        Button {
-            model.compact = true
-        } label: {
-            Image(systemName: "chevron.down").accessibilityLabel(Text(.claudeCollapse))
+        if !phone {
+            Button {
+                model.compact = true
+            } label: {
+                Image(systemName: "chevron.down").accessibilityLabel(Text(.claudeCollapse))
+            }
+            .buttonStyle(.ghost)
+            .help(Text(.claudeCollapse))
         }
-        .buttonStyle(.ghost)
-        .help(Text(.claudeCollapse))
     }
 
     // 이름은 머리 줄의 그 자리에서 고친다. Return이나 체크로 저장하고, Esc나 ×로 그만둔다.
