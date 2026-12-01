@@ -40,11 +40,13 @@ final class PeopleModel {
             .sorted { ($0.semester?.order ?? 0, $1.course.title) > ($1.semester?.order ?? 0, $0.course.title) }
     }
 
+    func mail(_ p: Person) -> URL? { workspace.mailURL(to: p.email) }
+
     func name(_ p: Person) -> String { p.name.isEmpty ? String(localized: .peopleUnnamed) : p.name }
 
     func subtitle(_ p: Person) -> String {
         let n = taught(by: p.id).count
-        return ([p.role.label] + (n == 0 ? [] : [String(localized: .peopleTaughtCount(n))])).joined(separator: " · ")
+        return ([p.role.label] + (n == 0 ? [] : [String(localized: .peopleTaughtCount(n))])).joined(separator: ", ")
     }
 
     func removalMessage(_ p: Person) -> String {

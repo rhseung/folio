@@ -21,7 +21,7 @@ struct SessionUnits {
 
     var offered: Bool { !file.units.isEmpty && (!linked.isEmpty || !session.skipsReview) }
 
-    var titles: String { shown.map(\.title).joined(separator: " · ") }
+    var titles: String { shown.map(\.title).joined(separator: ", ") }
 
     var symbol: String { missing ? "exclamationmark.triangle.fill" : linked.isEmpty ? "plus" : "link" }
 

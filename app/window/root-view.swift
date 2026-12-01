@@ -70,8 +70,17 @@ struct RootView: View {
         }
     }
 
+    // iPhone의 설정은 목록이 첫 화면이라 마지막으로 고른 탭으로 채우지 않는다.
+    private func phoneSettings(_ link: AppLink) -> Navigator.Entry? {
+        #if os(iOS)
+        sizeClass == .compact && link == .place(.settings) ? Navigator.Entry(link: link) : nil
+        #else
+        nil
+        #endif
+    }
+
     func open(_ link: AppLink, in placement: LinkPlacement = .here, course hint: UUID? = nil, from pane: Navigator? = nil) {
-        guard let entry = workspace.entry(for: link, hint: hint) else {
+        guard let entry = phoneSettings(link) ?? workspace.entry(for: link, hint: hint) else {
             workspace.error = String(localized: .linkNotFound(link.string))
             return
         }
@@ -331,7 +340,7 @@ struct RootView: View {
                 let recording = Recording(device: workspace.device, at: .now, sessionId: session.id, file: "")
                 workspace.recorder.stage(
                     recording, course: course.id,
-                    title: "\(course.title) · \(course.file.title(of: session, calendar: workspace.calendar))",
+                    title: "\(course.title), \(course.file.title(of: session, calendar: workspace.calendar))",
                     paused: SnapshotDriver.recordingPaused, level: SnapshotDriver.recordingLevel)
             }
             if LayoutSnapshots.mode != nil { return await LayoutSnapshots.run(tabs: tabs, workspace: workspace) }

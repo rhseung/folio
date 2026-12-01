@@ -111,7 +111,7 @@ struct StudyTimeBlock: View {
 
     func tooltip(day: String, total: TimeInterval, segments: [StudyTimeModel.Segment]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text("\(day) · \(StudyTimeModel.duration(total))").fontWeight(.semibold)
+            Text("\(day), \(StudyTimeModel.duration(total))").fontWeight(.semibold)
             ForEach(segments.reversed()) { s in
                 HStack(spacing: Theme.Space.tight) {
                     CourseDot(color: model.workspace.accent(s.courseId).color)

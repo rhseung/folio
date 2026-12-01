@@ -44,12 +44,12 @@ extension Workspace {
         let link = entry.link
         let item = itemName(of: entry)
         if let loaded = entry.course.flatMap(course) {
-            return [loaded.title, item].compactMap { $0 }.joined(separator: " · ")
+            return [loaded.title, item].compactMap { $0 }.joined(separator: ", ")
         }
         switch link.kind {
         case .today, .plan, .grades, .requirements, .people, .codes, .whatsNew, .more: return link.kind.place?.title ?? ""
-        case .settings: return [link.kind.place?.title, link.settingsPage?.label].compactMap { $0 }.joined(separator: " · ")
-        case .lms: return [link.kind.place?.title, link.lmsPage.flatMap(lmsPageTitle)].compactMap { $0 }.joined(separator: " · ")
+        case .settings: return [link.kind.place?.title, link.settingsPage?.label].compactMap { $0 }.joined(separator: ", ")
+        case .lms: return [link.kind.place?.title, link.lmsPage.flatMap(lmsPageTitle)].compactMap { $0 }.joined(separator: ", ")
         case .semester: return transcript.semesters.first { $0.id == link.id }?.title ?? ""
         case .person: return item ?? String(localized: .rootNavPeople)
         case .course, .session, .unit, .note, .noteCards, .booklet, .material, .assignment, .exam, .problemSet, .card, .recording:

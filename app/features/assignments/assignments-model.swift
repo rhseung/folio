@@ -26,7 +26,7 @@ final class AssignmentsModel {
         return
             ([String(localized: .assignmentsCount(all.count))]
             + (open.isEmpty ? [] : [String(localized: .assignmentsOpenCount(open.count))])
-            + (undated == 0 ? [] : [String(localized: .assignmentsUndatedCount(undated))])).joined(separator: " · ")
+            + (undated == 0 ? [] : [String(localized: .assignmentsUndatedCount(undated))])).joined(separator: ", ")
     }
 
     func groups(now: Date) -> [(group: AssignmentGroup, items: [Assignment])] {

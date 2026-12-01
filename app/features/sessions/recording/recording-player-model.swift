@@ -68,7 +68,7 @@ final class RecordingPlayerModel {
     func lineIndex(at seconds: TimeInterval) -> Int? { transcript?.lineIndex(at: seconds) }
 
     var subtitle: String {
-        recording.startedAt.formatted(date: .abbreviated, time: .shortened) + " · "
+        recording.startedAt.formatted(date: .abbreviated, time: .shortened) + ", "
             + RecordingTime.label(recording.hasAudio ? player.duration : recording.duration)
     }
     var hasLines: Bool { !(transcript?.lines.isEmpty ?? true) }

@@ -19,6 +19,8 @@ final class CodesModel {
 
     func programs(in catalog: Catalog) -> [String] { Array(catalog.codes.map(\.program).uniqued()) }
 
+    func semesterTitle(_ course: Course) -> String? { workspace.semester(of: course)?.title }
+
     func subtitle(_ catalog: Catalog) -> String { String(localized: .codesSubtitle(catalog.codes.count)) }
 
     func shown(_ program: String, in catalog: Catalog) -> [CourseCode] {
@@ -64,7 +66,7 @@ final class CodesModel {
     static func programTitle(_ program: String) -> String { program.isEmpty ? String(localized: .codesNoProgram) : program }
 
     static func tileFooter(_ code: CourseCode, courses: Int) -> String {
-        courses == 0 ? code.source : String(localized: .codesCourseCount(courses)) + (code.source.isEmpty ? "" : " · \(code.source)")
+        courses == 0 ? code.source : String(localized: .codesCourseCount(courses)) + (code.source.isEmpty ? "" : ", \(code.source)")
     }
 
     private func matches(_ c: CourseCode) -> Bool {

@@ -48,7 +48,7 @@ extension Workspace {
             ask: ClassStartAsk(
                 course: loaded.id, session: id, front: setting.screen == .front,
                 stopAt: ClassStart.recordingStop(c, settings: setting),
-                title: "\(loaded.title) · \(loaded.file.title(of: session, calendar: calendar))"))
+                title: "\(loaded.title), \(loaded.file.title(of: session, calendar: calendar))"))
 
         if due.contains(.open) {
             let pages = classStartPages(for: session, in: loaded.id)

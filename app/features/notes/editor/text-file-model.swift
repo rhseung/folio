@@ -209,6 +209,6 @@ final class TextFileModel {
     func label(_ issue: TexIssue) -> String {
         guard let line = issue.line else { return issue.message }
         let place = isHere(issue) ? String(localized: .textFileLine(line)) : "\(issue.file ?? ""):\(line)"
-        return "\(place) · \(issue.message)"
+        return "\(place), \(issue.message)"
     }
 }

@@ -7,7 +7,42 @@ struct PlanPeriodRow: View {
     let period: PlanModel.Period
     var last = false
 
+    @Environment(\.phoneShell) private var phone
+
     var body: some View {
+        if phone { fields } else { line }
+    }
+
+    @ViewBuilder private var fields: some View {
+        CardRow {
+            if model.showsCourse { CourseMark(model.workspace, period.courseId) }
+            RowTitle(title: period.title, detail: period.detail)
+        }
+        FormRow(label: String(localized: .planPeriodStart)) { start }
+        FormRow(label: String(localized: .planPeriodEnd)) { end }
+        FormRow(label: String(localized: .planPeriodAfter), last: last) { after }
+    }
+
+    private var start: some View {
+        DateChip(selection: Binding(get: { period.start }, set: { model.setStart($0, of: period) }), showsTime: false, showsYear: false)
+            .fixedSize()
+    }
+
+    private var end: some View {
+        DateChip(selection: Binding(get: { period.end }, set: { model.setEnd($0, of: period) }), showsTime: false, showsYear: false)
+            .fixedSize()
+    }
+
+    private var after: some View {
+        SegmentedControl(
+            selection: Binding(get: { period.period.after }, set: { model.setAfter($0, of: period) }),
+            options: model.afterOptions, size: .small
+        )
+        .fixedSize()
+        .help(Text(.planAfterHelp))
+    }
+
+    private var line: some View {
         CardRow(last: last) {
             if model.showsCourse { CourseMark(model.workspace, period.courseId) }
             FoldingRow {
@@ -21,24 +56,11 @@ struct PlanPeriodRow: View {
                 // 좁은 칸에서는 기간 뒤 고르기가 날짜 아래로 내려간다. 날짜 둘은 한 쌍이라 함께 둔다.
                 FlowLayout(spacing: Theme.Space.m, centered: true) {
                     HStack(spacing: Theme.Space.s) {
-                        DateChip(
-                            selection: Binding(get: { period.start }, set: { model.setStart($0, of: period) }), showsTime: false,
-                            showsYear: false
-                        )
-                        .fixedSize()
+                        start
                         Text(verbatim: "–").foregroundStyle(Theme.Palette.textTertiary)
-                        DateChip(
-                            selection: Binding(get: { period.end }, set: { model.setEnd($0, of: period) }), showsTime: false,
-                            showsYear: false
-                        )
-                        .fixedSize()
+                        end
                     }
-                    SegmentedControl(
-                        selection: Binding(get: { period.period.after }, set: { model.setAfter($0, of: period) }),
-                        options: model.afterOptions, size: .small
-                    )
-                    .fixedSize()
-                    .help(Text(.planAfterHelp))
+                    after
                 }
                 .layoutPriority(1)
             }

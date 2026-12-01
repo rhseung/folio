@@ -6,6 +6,7 @@ struct RequirementLine: View {
     let credits: CategoryCredits
     let header: Bool
     var title: String?
+    @Environment(\.phoneShell) private var phone
 
     var body: some View {
         let s = RequirementStatus(category: category, credits: credits)
@@ -29,9 +30,9 @@ struct RequirementLine: View {
                     Text(Self.unit(s)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
                 }
                 .monospacedDigit()
-                ProgressRing(done: s.done, taking: s.taking, goal: s.goal, met: s.met, over: s.over)
+                if !phone { ProgressRing(done: s.done, taking: s.taking, goal: s.goal, met: s.met, over: s.over) }
             }
-            if header, s.goal != nil {
+            if header || phone, s.goal != nil {
                 CreditBar(credits: CategoryCredits(earned: s.done, inProgress: s.taking), goal: s.goal, met: s.met, height: 6)
             }
         }
@@ -51,6 +52,6 @@ struct RequirementLine: View {
         } else if let cap = category.maxCredits, cap > 0, cap != category.minCredits {
             parts.append(String(localized: .requirementsCap(cap.formatted())))
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 }

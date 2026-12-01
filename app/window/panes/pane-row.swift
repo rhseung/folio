@@ -373,7 +373,7 @@ private struct PaneStrip: View {
     var name: Text {
         let title = Text(mark.title).font(Theme.Typeface.bodyStrong).foregroundStyle(Theme.Palette.text)
         guard let page else { return title }
-        return title + Text(" · ").foregroundStyle(Theme.Palette.textTertiary)
+        return title + Text(", ").foregroundStyle(Theme.Palette.textTertiary)
             + Text(.panesPage(page)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
     }
 }

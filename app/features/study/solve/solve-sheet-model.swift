@@ -146,9 +146,9 @@ final class SolveSheetModel {
     }
 
     var subtitle: String {
-        if let noteTitle { return [noteTitle, String(localized: .problemsCount(rows.count))].joined(separator: " · ") }
+        if let noteTitle { return [noteTitle, String(localized: .problemsCount(rows.count))].joined(separator: ", ") }
         let parts = [mode.label, String(localized: .problemsCount(rows.count))]
-        return (isMock ? parts + [String(localized: .solveSheetUnitsHidden)] : parts).joined(separator: " · ")
+        return (isMock ? parts + [String(localized: .solveSheetUnitsHidden)] : parts).joined(separator: ", ")
     }
 
     // MARK: Collection
@@ -292,7 +292,7 @@ final class SolveSheetModel {
     var submittedLine: String? {
         guard let submitted, let submittedName else { return nil }
         let pages = PDFDocument(url: submitted)?.pageCount
-        return [submittedName, pages.map { String(localized: .solveSheetPages($0)) }].compactMap { $0 }.joined(separator: " · ")
+        return [submittedName, pages.map { String(localized: .solveSheetPages($0)) }].compactMap { $0 }.joined(separator: ", ")
     }
 
     var isGraded: Bool { rows.contains { $0.graded != nil } }
@@ -402,9 +402,9 @@ final class SolveSheetModel {
     func detail(_ row: Row) -> String {
         let units =
             isMock && !isGraded ? [] : row.record.problem.unitIds.compactMap { id in study?.file.units.first { $0.id == id }?.title }
-        guard let graded = row.graded else { return units.joined(separator: " · ") }
+        guard let graded = row.graded else { return units.joined(separator: ", ") }
         let basis = String(localized: .solveBasis(graded.basis.label))
-        return (units + [basis] + [row.page.map { String(localized: .solveSheetPages($0)) }].compactMap { $0 }).joined(separator: " · ")
+        return (units + [basis] + [row.page.map { String(localized: .solveSheetPages($0)) }].compactMap { $0 }).joined(separator: ", ")
     }
 
     var gradedNote: String { String(localized: .solveSheetGradedNote(outcomes.count, rows.count)) }

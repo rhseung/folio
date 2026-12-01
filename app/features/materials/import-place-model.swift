@@ -354,7 +354,7 @@ final class ImportPlaceModel {
                 case .titles: String(localized: .materialsImportSectionsFromTitles)
                 case .claude: String(localized: .materialsImportSectionsFromClaude)
                 }
-            return "\(count) · \(from)"
+            return "\(count), \(from)"
         case .nothing: return claudeFailures[row.id] ?? String(localized: .materialsImportSectionsNone)
         case .later: return String(localized: .materialsImportSectionsLater)
         case nil: return nil

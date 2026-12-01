@@ -31,7 +31,7 @@ final class SessionsModel {
         return
             ([String(localized: .sessionsCount(file.sessions.count))]
             + (remaining > 0 ? [String(localized: .sessionsRemaining(remaining))] : [])
-            + (missing > 0 ? [String(localized: .sessionsMissingNotes(missing))] : [])).joined(separator: " · ")
+            + (missing > 0 ? [String(localized: .sessionsMissingNotes(missing))] : [])).joined(separator: ", ")
     }
 
     func nextExam(_ file: CourseFile, now: Date? = nil) -> String? {
@@ -168,7 +168,7 @@ final class SessionsModel {
     func columnDetail(_ column: SessionTable.Column) -> String {
         let times = column.slots.map { TimePicker.range($0.startMinute, $0.endMinute) }
         let rooms = Array(Set(column.slots.map(\.room).filter { !$0.isEmpty })).sorted()
-        return (times + rooms).joined(separator: " · ")
+        return (times + rooms).joined(separator: ", ")
     }
 
     func weekLabel(_ week: SessionTable.Week) -> String { String(localized: .sessionsWeek(week.number)) }
@@ -216,7 +216,7 @@ final class SessionsModel {
         case .deadline:
             break
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     func deadline(_ entry: SessionTableEntry, other: Bool) -> String {
@@ -286,7 +286,7 @@ final class SessionsModel {
             ?? TimePicker.label(start)
         let room = session.slot(in: file.course.schedule, calendar: calendar)?.room ?? ""
         return ([week, session.date.formatted(.dateTime.weekday(.wide)) + " " + time].compactMap { $0 } + (room.isEmpty ? [] : [room]))
-            .joined(separator: " · ")
+            .joined(separator: ", ")
     }
 
     func asksWrapUp(_ session: Session, in table: SessionTable) -> Bool {

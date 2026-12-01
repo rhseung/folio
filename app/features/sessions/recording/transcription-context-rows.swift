@@ -33,7 +33,7 @@ struct TranscriptionContextRows: View {
         CardRow {
             Text(.recordingContextTopics)
             Spacer(minLength: Theme.Space.m)
-            Text(context.topics.isEmpty ? String(localized: .recordingContextNone) : context.topics.joined(separator: " · "))
+            Text(context.topics.isEmpty ? String(localized: .recordingContextNone) : context.topics.joined(separator: ", "))
                 .foregroundStyle(context.topics.isEmpty ? Theme.Palette.textTertiary : Theme.Palette.text)
                 .multilineTextAlignment(.trailing)
         }

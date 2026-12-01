@@ -23,7 +23,7 @@ extension Workspace {
             }
             try await recorder.start(
                 recording, at: pending.audioURL(of: recording.id), course: course.id,
-                title: "\(course.file.course.title) · \(course.file.title(of: session, calendar: calendar))",
+                title: "\(course.file.course.title), \(course.file.title(of: session, calendar: calendar))",
                 locale: captionLocale(of: course))
             editRecordings(course.id) { $0.append(recording) }
             await tellCaptions()

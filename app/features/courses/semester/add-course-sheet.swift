@@ -26,7 +26,7 @@ struct AddCourseSheet: View {
                     options: model.codes.map {
                         SelectOption(
                             id: Optional($0.id), label: $0.prefix,
-                            detail: [$0.department, $0.program].filter { !$0.isEmpty }.joined(separator: " · "))
+                            detail: [$0.department, $0.program].filter { !$0.isEmpty }.joined(separator: ", "))
                     })
                 TextField("4207-01", text: $model.number).pill(width: Theme.Size.codeField)
             }

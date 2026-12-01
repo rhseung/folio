@@ -76,7 +76,7 @@ final class BookletModel {
 
     var title: String { String(localized: .bookletTitle(kind.stage.label)) }
     var subtitle: String {
-        [course?.title, course?.file.bookletTitle(note: noteId, kind: kind)].compactMap { $0 }.joined(separator: " · ")
+        [course?.title, course?.file.bookletTitle(note: noteId, kind: kind)].compactMap { $0 }.joined(separator: ", ")
     }
 
     var booklet: Booklet? { course?.file.booklet(note: noteId, kind: kind) }
@@ -122,7 +122,7 @@ final class BookletModel {
             let firstLine = row.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
             return Row(
                 id: row.id, title: fromNote ? number : String(localized: .problemsNumbered(row.set, number)),
-                detail: [row.source.label, firstLine].filter { !$0.isEmpty }.joined(separator: " · "), picked: row.picked,
+                detail: [row.source.label, firstLine].filter { !$0.isEmpty }.joined(separator: ", "), picked: row.picked,
                 translates: row.picked && row.needsEnglish,
                 menu: fromNote || !written.contains(row.record.setId) ? nil : sets[row.record.setId].map { ($0, row.record.problem) })
         }

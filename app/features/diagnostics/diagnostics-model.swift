@@ -40,7 +40,7 @@ final class DiagnosticsModel {
         let title = event.count > 1 ? String(localized: .diagnosticsTimes(event.kind.label, event.count)) : event.kind.label
         let detail = [event.detail, event.appVersion.map { String(localized: .diagnosticsVersion($0)) }].compactMap(\.self)
         return Row(
-            id: id, kind: event.kind, title: title, detail: detail.isEmpty ? nil : detail.joined(separator: " · "),
+            id: id, kind: event.kind, title: title, detail: detail.isEmpty ? nil : detail.joined(separator: ", "),
             when: when(event.date), isNew: isNew)
     }
 

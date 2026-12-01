@@ -73,7 +73,7 @@ struct SessionsView: View {
                 Text(.sessionsTitle).font(Theme.Typeface.pageTitle)
                 (Text(model.subtitle(file)).foregroundStyle(Theme.Palette.textTertiary)
                     + (model.nextExam(file).map {
-                        Text(" · ").foregroundStyle(Theme.Palette.textTertiary)
+                        Text(", ").foregroundStyle(Theme.Palette.textTertiary)
                             + Text($0).fontWeight(.semibold).foregroundStyle(Theme.Palette.danger)
                     } ?? Text("")))
             }

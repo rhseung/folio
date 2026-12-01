@@ -22,7 +22,7 @@ enum TranscriptionContextText {
         var parts = [slides]
         if !context.topics.isEmpty { parts.append(String(localized: .recordingContextTopicsCount(context.topics.count))) }
         if !context.terms.isEmpty { parts.append(String(localized: .recordingContextTermsCount(context.terms.count))) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     static func fallback(_ context: TranscriptionContext) -> String {
