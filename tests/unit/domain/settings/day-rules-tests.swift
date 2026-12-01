@@ -68,8 +68,26 @@ struct DayRulesTests {
         #expect(read(at(16, 9)) == "월요일")
         #expect(read(at(20, 9)) == "금요일")
         #expect(read(at(21, 9)) == "11/21(토)")
-        #expect(read(at(8, 9)) == "일요일")
         #expect(read(at(7, 9)) == "11/7(토)")
+    }
+
+    // 지난 수요일과 다가올 수요일이 같은 말로 보이지 않게, 지난 날은 일주일 안이어도 날짜로 쓴다.
+    @Test func aPastDayWithinAWeekReadsAsADateNotAWeekday() {
+        let h12 = Locale(identifier: "ko_KR@hours=h12")
+        let read = { (date: Date) in DateTimeText.text(date, from: at(14, 12), settings: Settings(), calendar: calendar) }
+        #expect(read(at(12, 9)) == "11/12(목)")
+        #expect(read(at(8, 9)) == "11/8(일)")
+        #expect(read(at(16, 9)) == "월요일")
+        #expect(read(at(20, 9)) == "금요일")
+        // 13일 새벽 3시 59분은 하루 경계 전이라 12일의 공부일이고 이틀 전이다. 경계를 넘은 4시는 어제다.
+        #expect(read(at(13, 3, 59)) == "11/13(금)")
+        #expect(read(at(13, 4)) == "어제")
+        #expect(
+            DateTimeText.text(at(11, 13), from: at(14, 12), time: true, settings: Settings(), calendar: calendar, locale: h12)
+                == "11/11(수) 오후 1:00")
+        #expect(
+            DateTimeText.text(at(18, 13), from: at(14, 12), time: true, settings: Settings(), calendar: calendar, locale: h12)
+                == "수요일 오후 1:00")
     }
 
     @Test func withTheClockTodayIsOnlyTheClockAndTheLastHourCountsMinutes() {

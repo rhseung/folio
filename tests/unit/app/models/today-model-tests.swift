@@ -30,7 +30,8 @@ struct TodayModelTests {
 
         let (groups, more) = model.noteGroups(items, today: today)
         #expect(groups.map { $0.items.map(\.session.date) } == [[at(28, 13), at(28, 9)], [at(27, 10)], [at(26, 10)]])
-        #expect(groups[2].label == at(26, 10).formatted(.dateTime.weekday(.wide)))
+        // 이틀 전은 지난 날이라 요일이 아니라 날짜로 읽힌다.
+        #expect(groups[2].label == CourseFile.day(at(26, 10), calendar: c))
         #expect(more == 0)
 
         let many = items + items
