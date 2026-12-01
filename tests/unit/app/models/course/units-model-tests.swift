@@ -65,10 +65,10 @@ struct UnitsModelTests {
         let model = UnitsModel(workspace: workspace, courseId: graphTheory)
         workspace.run(UnitAdd(course: graphTheory, title: "매칭"))
         workspace.run(SessionAdd(course: graphTheory, date: Calendar.current.date(byAdding: .day, value: -1, to: .now)!))
-        #expect(model.subtitle(try file(workspace)) == "단원 1개 · 다 함 0 · 단원 없는 회차 1")
+        #expect(model.subtitle(try file(workspace)) == "단원 1개, 다 함 0, 단원 없는 회차 1")
         let unit = try #require(try file(workspace).units.first)
         model.toggleDone(unit)
-        #expect(model.subtitle(try file(workspace)).hasPrefix("단원 1개 · 다 함 1"))
+        #expect(model.subtitle(try file(workspace)).hasPrefix("단원 1개, 다 함 1"))
     }
 
     @Test func aClassNoteLeavesTheUnitWithItsClass() throws {
@@ -98,7 +98,7 @@ struct UnitsModelTests {
         let sections = model.otherSections(exam, rest: model.rows(in: exam).rest)
         #expect(sections.map(\.title) == ["중간고사 범위", "아직 안 배운 단원"])
         #expect(sections.map { $0.rows.map(\.unit.id) } == [[units[0]], [units[2]]])
-        #expect(model.otherSummary(sections) == "중간고사 범위 1 · 아직 안 배운 단원 1")
+        #expect(model.otherSummary(sections) == "중간고사 범위 1, 아직 안 배운 단원 1")
     }
 
     @Test func pastExamsWithTheSameTitleKeepTheirOwnSections() throws {

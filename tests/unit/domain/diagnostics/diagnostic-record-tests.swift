@@ -78,7 +78,7 @@ struct DiagnosticRecordTests {
     @Test func aDiagnosticPayloadListsEachCrashHangAndException() throws {
         let events = try record(Self.diagnostic).events
         #expect(events.map(\.kind) == [.crash, .crash, .hang, .cpu, .diskWrite])
-        #expect(events.map(\.detail) == ["EXC_BAD_ACCESS · SIGSEGV", "NSInvalidArgumentException", "3.2 sec", "92 sec", "2,048 MB"])
+        #expect(events.map(\.detail) == ["EXC_BAD_ACCESS, SIGSEGV", "NSInvalidArgumentException", "3.2 sec", "92 sec", "2,048 MB"])
         #expect(events.allSatisfy { $0.appVersion == "0.4.0" && $0.date == Self.end && $0.count == 1 })
     }
 

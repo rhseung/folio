@@ -27,7 +27,7 @@ struct SessionsModelTests {
         #expect(model.subtitle(try #require(workspace.course(graphTheory)).file) == "회차가 아직 없습니다")
         _ = try session(workspace, daysFromNow: -2)
         _ = try session(workspace, daysFromNow: 3)
-        #expect(model.subtitle(try #require(workspace.course(graphTheory)).file) == "회차 2개 · 남은 수업 1개 · 복습 노트 없음 1")
+        #expect(model.subtitle(try #require(workspace.course(graphTheory)).file) == "회차 2개, 남은 수업 1개, 복습 노트 없음 1")
     }
 
     @Test func aClassWithNoEndOffersJoinUntilTheEndTheFormShows() throws {

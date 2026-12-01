@@ -25,8 +25,8 @@ struct PlanTermTests {
         let lane = try #require(timeline.lanes.first)
         #expect(timeline.days == (0...10).map { today.adding(days: $0) } && timeline.lanes.count == 1 && lane.examId == p.exam)
         #expect(lane.cells.map(\.kind) == [.study, .study, .study, .study, .off, .off, .off, .off, .off, .off, .exam])
-        #expect(model.laneTitle(lane) == "그래프 이론" && model.laneDetail(lane) == "기말고사 \(examDay) · 노트 0/2")
-        #expect(model.summary(board, timeline) == "시험 1 · 오늘 노트 1")
+        #expect(model.laneTitle(lane) == "그래프 이론" && model.laneDetail(lane) == "기말고사 \(examDay), 노트 0/2")
+        #expect(model.summary(board, timeline) == "시험 1, 오늘 노트 1")
         #expect(model.timelineNote(timeline) == model.dayLabel(today) + " – " + examDay)
 
         // 머리는 달을 첫 칸에만 적는다. 11/4는 수요일이다.
@@ -73,7 +73,7 @@ struct PlanTermTests {
         // 엿새 뒤의 퀴즈가 열흘 뒤의 기말보다 위다. 기간 행도 같은 차례다.
         #expect(timeline.lanes.map(\.examId) == [quiz, p.exam])
         #expect(model.periods.map(\.exam.id) == [quiz, p.exam] && model.periods.map(\.title) == ["로봇공학", "그래프 이론"])
-        #expect(model.summary(model.board, timeline) == "시험 2 · 오늘 노트 1")
+        #expect(model.summary(model.board, timeline) == "시험 2, 오늘 노트 1")
         #expect(timeline.days.first == today && timeline.days.last == today.adding(days: 10))
         #expect(Array(timeline.lanes[0].cells.map(\.kind).prefix(7)) == [.off, .study, .study, .study, .study, .off, .exam])
         // 다음 날들의 카드는 두 과목의 줄을 함께 담는다.

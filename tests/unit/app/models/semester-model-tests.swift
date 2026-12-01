@@ -16,7 +16,7 @@ struct SemesterModelTests {
         // 2026-09-01은 화요일이므로 1주차는 08-31 월요일에 시작하고, 12-18은 16주차에 든다.
         let weeks = model.weekOptions(fall, fallback: 8)
         #expect(weeks.count == 16)
-        #expect(weeks.first?.1.hasPrefix("1주차 · ") == true)
+        #expect(weeks.first?.1.hasPrefix("1주차, ") == true)
         let open = model.weekOptions(fall, fallback: nil)
         #expect(open.count == 17 && open[0].0 == nil && open[0].1 == "없음")
         #expect(model.weekOptions(fall, fallback: 20).count == 20)

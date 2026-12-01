@@ -61,28 +61,28 @@ struct BookletModelTests {
     @Test func theBuilderListsTheSourcesAndTheNotesProblemsOfTheKind() throws {
         let m = try made()
         let proof = model(m, .proof)
-        #expect(proof.exists && proof.title == "증명 문제집" && proof.subtitle == "그래프 이론 · 기말 02 Hall의 정리")
+        #expect(proof.exists && proof.title == "증명 문제집" && proof.subtitle == "그래프 이론, 기말 02 Hall의 정리")
         #expect(proof.sheet == nil && proof.booklet == nil)
         // 노트의 정리가 맨 앞이고 묶음의 문제는 묶음과 번호로 부른다. 교재는 꺼져 있다.
-        #expect(proof.rows.map(\.title) == ["Theorem 1 Hall", "Corollary 1", "HW06 · 2번"])
+        #expect(proof.rows.map(\.title) == ["Theorem 1 Hall", "Corollary 1", "HW06, 2번"])
         #expect(proof.rows.allSatisfy(\.picked) && proof.rows.map { $0.menu != nil } == [false, false, true])
-        #expect(proof.rows[0].detail.hasPrefix("렉처 · 모든 $S") && proof.rows[2].detail == "과제 · Prove that $G$ has a perfect matching.")
+        #expect(proof.rows[0].detail.hasPrefix("렉처, 모든 $S") && proof.rows[2].detail == "과제, Prove that $G$ has a perfect matching.")
         // 노트의 정리는 만들 때 영어로 옮긴다. 과제의 문제는 뽑을 때 영어로 썼다.
         #expect(proof.rows.map(\.translates) == [true, true, false])
         #expect(proof.sources.map(\.title) == ["과제", "족보", "렉처"] && proof.sources.map(\.isOn) == [true, true, true])
         #expect(proof.sources.map(\.count) == ["문제 1", "문제 0", "문제 2"] && proof.sources[2].detail == "기말 02 Hall의 정리")
-        #expect(proof.problemsNote(proof.rows) == "3 · 고름 3" && proof.footer == "문제 3 · 풀이 1" && proof.canMake)
+        #expect(proof.problemsNote(proof.rows) == "3, 고름 3" && proof.footer == "문제 3, 풀이 1" && proof.canMake)
         // 목록을 보는 것만으로는 노트의 정리를 묶음으로 쓰지 않는다.
         #expect(m.workspace.course(graphTheory)?.file.theoremSet(of: m.note) == nil)
 
         let solve = model(m, .solve)
-        #expect(solve.title == "문제풀이 문제집" && solve.rows.map(\.title) == ["HW06 · 1번", "HW06 · 3번"])
+        #expect(solve.title == "문제풀이 문제집" && solve.rows.map(\.title) == ["HW06, 1번", "HW06, 3번"])
         #expect(solve.sources.map(\.title) == ["과제", "족보", "렉처", "교재 연습"] && solve.sources.last?.isOn == false)
         // 교재를 켜면 그 문제가 더해지고, 문제를 누르면 빠진다.
         solve.toggle(.textbook)
-        #expect(solve.rows.map(\.title) == ["HW06 · 1번", "HW06 · 3번", "교재 7.4 · 9번"] && solve.footer == "문제 3 · 풀이 1")
+        #expect(solve.rows.map(\.title) == ["HW06, 1번", "HW06, 3번", "교재 7.4, 9번"] && solve.footer == "문제 3, 풀이 1")
         solve.toggle(solve.rows[1])
-        #expect(solve.rows.map(\.picked) == [true, false, true] && solve.problemsNote(solve.rows) == "3 · 고름 2")
+        #expect(solve.rows.map(\.picked) == [true, false, true] && solve.problemsNote(solve.rows) == "3, 고름 2")
         solve.toggle(.assignment)
         solve.toggle(.textbook)
         #expect(solve.rows.isEmpty && !solve.canMake)
@@ -154,8 +154,8 @@ struct BookletModelTests {
         // 문제집이 생기면 같은 화면이 그 문제집의 페이지를 보인다. 문제는 문제집에 찍힌 차례다. 화면의 노트 제목과 정리 이름은
         // 노트에 쓴 그대로다.
         let sheet = try #require(proof.sheet)
-        #expect(sheet.title == "증명 문제집" && sheet.subtitle == "기말 02 Hall의 정리 · 문제 2")
-        #expect(sheet.rows.map(\.title) == ["Theorem 1 Hall", "HW06 · 2번"])
+        #expect(sheet.title == "증명 문제집" && sheet.subtitle == "기말 02 Hall의 정리, 문제 2")
+        #expect(sheet.rows.map(\.title) == ["Theorem 1 Hall", "HW06, 2번"])
         #expect(sheet.collection?.url.lastPathComponent == "EC4207-기말 02 Hall의 정리-Proofs.pdf" && !sheet.isGraded)
         #expect(proof.sheet === sheet)
 
@@ -201,9 +201,9 @@ struct BookletModelTests {
         #expect(m.workspace.course(graphTheory)?.file.notes.first { $0.id == m.note }?.currentEnglishTitle == "Final 02")
         #expect(proof.rows.map(\.translates).filter { $0 }.count == 1 && !proof.rows[2].translates)
         // 옮긴 정리의 행은 문제집에 찍힐 영어 글을 보이고, 옮기지 못한 정리의 행은 노트의 글을 보인다.
-        #expect(proof.rows.prefix(2).filter { !$0.translates }.map(\.detail) == ["렉처 · Statement."])
+        #expect(proof.rows.prefix(2).filter { !$0.translates }.map(\.detail) == ["렉처, Statement."])
         let left = try #require(proof.rows.first { $0.translates })
-        #expect(left.detail != "렉처 · Statement." && left.detail.hasPrefix("렉처 · "))
+        #expect(left.detail != "렉처, Statement." && left.detail.hasPrefix("렉처, "))
 
         // 옮기지 못한 정리를 빼면 Claude 없이 만든다.
         proof.claudeStandIn = nil
@@ -265,7 +265,7 @@ struct BookletModelTests {
             #expect(tex.contains(#"{\small Problems \quad "#) && !tex.contains("Hall의 정리") && !tex.contains("그래프 이론"))
         }
         // 화면의 제목은 그대로다.
-        #expect(solve.sheet?.subtitle == "기말 02 Hall의 정리 · 문제 2")
+        #expect(solve.sheet?.subtitle == "기말 02 Hall의 정리, 문제 2")
 
         // Claude가 답하지 못해도 제목 없이 만든다. 풀이가 없는 문제의 풀이 쓰기와 제목 옮기기를 맡긴다.
         solve.edit()
@@ -325,7 +325,7 @@ struct BookletModelTests {
         let stated = proved.replacingOccurrences(of: "모든 $S", with: "임의의 $S")
         m.workspace.run(NoteWrite(course: graphTheory, note: course.store.notePath(of: note.url), text: stated))
         proof.edit()
-        #expect(proof.rows.map(\.translates) == [true, false, false] && proof.rows[0].detail.hasPrefix("렉처 · 임의의 $S"))
+        #expect(proof.rows.map(\.translates) == [true, false, false] && proof.rows[0].detail.hasPrefix("렉처, 임의의 $S"))
         await proof.make()
         #expect(proof.failure?.hasPrefix("정리 1개를 영어로 옮기려면") == true)
         let again = FakeProvider(responses: [FakeProvider.reply(#"{"name":"Theorem 1 Hall","text":"Statement for any $S$."}"#)])

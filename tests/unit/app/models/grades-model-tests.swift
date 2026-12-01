@@ -84,7 +84,7 @@ struct GradesModelTests {
         ])
         #expect(points.map(\.series) == [.semester, .cumulative, .semester, .cumulative])
         #expect(GradesModel.floor(points) == 2.5)
-        #expect(GradesModel.legendValue(points, series: .semester, at: spring.shortTitle) == "3.800 · 18학점")
+        #expect(GradesModel.legendValue(points, series: .semester, at: spring.shortTitle) == "3.800, 18학점")
         #expect(GradesModel.legendValue(points, series: .cumulative, at: nil) == "")
 
         var cumulative = points.filter { $0.series == .cumulative }
@@ -117,7 +117,7 @@ struct RequirementsModelTests {
     @Test func noteSaysWhatTheFigureDoesNot() {
         let category = RequirementCategory(device: device, at: .now, name: "전공선택", minCredits: 18, maxCredits: 24)
         let status = { RequirementStatus(category: category, credits: $0) }
-        #expect(RequirementLine.note(category, status(CategoryCredits(earned: 15, inProgress: 6))) == "수강 중 6 · 3학점 남음")
+        #expect(RequirementLine.note(category, status(CategoryCredits(earned: 15, inProgress: 6))) == "수강 중 6, 3학점 남음")
         #expect(RequirementLine.note(category, status(CategoryCredits(earned: 27))) == "최대 24학점 초과")
         #expect(RequirementLine.note(category, status(CategoryCredits(earned: 20))) == "최대 24학점")
         let colloquium = RequirementCategory(device: device, at: .now, name: "콜로퀴움", minCount: 2)
@@ -180,7 +180,7 @@ struct RequirementsModelTests {
         model.addProgram(catalog.codes[1].id)
         #expect(model.rule.programs.map(\.kind) == [.major, .doubleMajor])
         #expect(model.addableOptions.isEmpty)
-        #expect(RequirementsModel(workspace: workspace).subtitle == "EC 주전공 · MA 복수전공")
+        #expect(RequirementsModel(workspace: workspace).subtitle == "EC 주전공, MA 복수전공")
     }
 }
 
@@ -198,7 +198,7 @@ struct CourseGradesModelTests {
         let model = CourseGradesModel(workspace: workspace, course: course.id)
         var file = course.file
         file.components = [component("Quiz", 40), component("Final", 50)]
-        #expect(model.componentsNote(file) == "비중 합계 90% · 100%가 아닙니다")
+        #expect(model.componentsNote(file) == "비중 합계 90%, 100%가 아닙니다")
         file.components = [component("Quiz", 40), component("Final", 60)]
         #expect(model.componentsNote(file) == "비중 합계 100%")
     }
@@ -214,7 +214,7 @@ struct CourseGradesModelTests {
             ScoreEntry(device: device, at: .now, componentId: quiz.id, title: "1", score: 8, max: 10),
             ScoreEntry(device: device, at: .now, componentId: quiz.id, title: "2", score: 0, max: 10, excused: true),
         ]
-        #expect(model.componentDetail(quiz, in: file) == "최저 1회 제외 · 1/4회")
+        #expect(model.componentDetail(quiz, in: file) == "최저 1회 제외, 1/4회")
     }
 
     @Test func attendanceCapsSayWhatTheNextAbsenceCosts() throws {
@@ -234,7 +234,7 @@ struct CourseGradesModelTests {
 
         let a = model.attendance(file)
         #expect(a.absences == 0 && a.cap == nil)
-        #expect(a.detail == "6회 B0 · 9회 F · 지각 3회를 결석 1회로 셈")
+        #expect(a.detail == "6회 B0, 9회 F, 지각 3회를 결석 1회로 셈")
         #expect(model.nextText(a) == "6회 더 결석하면 최대 B0")
         file.policy = GradePolicy()
         #expect(model.attendance(file).detail == "결석 상한 규칙이 없습니다")
@@ -294,16 +294,16 @@ struct GradeEditingModelTests {
         model.mean = "x"
         #expect(!model.valid)
         model.mean = "6"
-        #expect(model.meanDetail == "평균 +2점 · 표준편차는 없으면 비워 둡니다")
+        #expect(model.meanDetail == "평균 +2점, 표준편차는 없으면 비워 둡니다")
         model.stdDev = "2"
         #expect(model.meanDetail == "평균 +1.0σ")
         #expect(model.medianDetail == "공개되면 넣어 한쪽으로 기운 분포를 반영합니다")
         model.median = "y"
         #expect(!model.valid)
         model.median = "8"
-        #expect(model.valid && model.medianDetail == "중앙값 이상 · 상위 50% 안")
+        #expect(model.valid && model.medianDetail == "중앙값 이상, 상위 50% 안")
         model.median = "8.5"
-        #expect(model.medianDetail == "중앙값 아래 · 상위 50% 밖")
+        #expect(model.medianDetail == "중앙값 아래, 상위 50% 밖")
     }
 
     @Test func theCountMenuKeepsTheRule() throws {

@@ -37,7 +37,7 @@ struct DiagnosticsModelTests {
         #expect(model.newCount == 1)
         #expect(model.noticeDetail == DiagnosticEvent.Kind.hang.label)
         #expect(model.rows.map(\.isNew) == [true])
-        #expect(model.rows.first?.detail == "3.2 sec · " + String(localized: .diagnosticsVersion("0.4.0")))
+        #expect(model.rows.first?.detail == "3.2 sec, " + String(localized: .diagnosticsVersion("0.4.0")))
         model.markSeen()
         #expect(model.newCount == 0)
         #expect(model.rows.map(\.isNew) == [false])

@@ -47,16 +47,16 @@ struct PlanModelTests {
         #expect(board.today[1].steps.map(\.stage) == [.read, .proof, .solve])
         #expect(model.detail(board.today[0]) == "채색 단원" && model.detail(board.today[1]).isEmpty)
         #expect(model.badge(board.today[0])?.text == "노트 없음" && model.steps(board.today[0]).isEmpty)
-        #expect(model.todayNote(board) == model.dayLabel(p.workspace.today) + " · 노트 1")
+        #expect(model.todayNote(board) == model.dayLabel(p.workspace.today) + ", 노트 1")
         #expect(board.next.map(\.day) == [p.workspace.today.adding(days: 2)])
         #expect(model.daySummary(board.next[0]) == "노트 1")
-        #expect(model.nextNote(board) == model.dayLabel(p.workspace.today.adding(days: 2)) + "부터 · 남은 노트 1")
+        #expect(model.nextNote(board) == model.dayLabel(p.workspace.today.adding(days: 2)) + "부터, 남은 노트 1")
         #expect(model.showsNext && !model.showsCourse && !model.addsTasks)
 
         // 오늘 화면은 과목 이름을 줄에 적고 다음 날은 보이지 않는다.
         let today = PlanModel(workspace: p.workspace, scope: .today)
         #expect(today.board.today.map(\.title) == board.today.map(\.title))
-        #expect(today.detail(today.board.today[0]) == "그래프 이론 · 채색 단원" && today.showsCourse && !today.showsNext)
+        #expect(today.detail(today.board.today[0]) == "그래프 이론, 채색 단원" && today.showsCourse && !today.showsNext)
         #expect(today.periods.isEmpty)
     }
 

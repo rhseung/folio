@@ -44,7 +44,7 @@ struct AssetTrayModelTests {
         editor.body += link
         #expect(names(tray.shelf.used) == ["hall.svg"])
         #expect(!names(tray.shelf.unused).contains("hall.svg"))
-        #expect(tray.detail(hall) == "그림 · 이 노트에 있음")
+        #expect(tray.detail(hall) == "그림, 이 노트에 있음")
     }
 
     @Test func insertingAWidgetPutsABlockAndCollapsesTheSheet() throws {
