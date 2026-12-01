@@ -40,6 +40,10 @@ final class CardFlipModel {
 
     func flip() { flipped.toggle() }
 
+    // 지금 카드의 출처로 가는 노트 링크다. 노트에 잇지 않았거나 그 노트를 지운 카드에는 없다.
+    var hasSource: Bool { current.map { workspace.course(courseId)?.file.hasSource($0) ?? false } ?? false }
+    var source: AppLink? { current.flatMap { workspace.sourceLink(of: $0, in: courseId) } }
+
     func mark(known isKnown: Bool) {
         guard let card = current, card.kind == .flip else { return }
         workspace.run(CardFlip(course: courseId, unit: card.unitId, card: card.id, known: isKnown))

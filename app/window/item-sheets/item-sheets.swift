@@ -63,7 +63,7 @@ struct ItemSheets: ViewModifier {
                         SuggestCardsSheet(workspace: workspace, course: course, unit: unit, note: note)
                     }
                 case .flipCards(let course, let unit, let scope):
-                    CardFlipSheet(workspace: workspace, course: course, unit: unit, scope: scope)
+                    CardFlipSheet(workspace: workspace, course: course, unit: unit, scope: scope).environment(\.openLink, openLink)
                 case .makeProblems(let course, let ids, let count):
                     if let course = workspace.course(course) {
                         let units = UnitTree.outline(course.file.units).map(\.unit).filter { ids.contains($0.id) }

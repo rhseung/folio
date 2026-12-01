@@ -29,6 +29,7 @@ extension ClaudeClient {
                     title of the section the card comes from, copied exactly from the list, or null when none fits; \
                     otherwise null. Do not repeat a card the student already has.
                     """),
+                .text(CardWriting.rule),
                 .text(MathWriting.rule),
             ]
         let messages = [Message(role: .user, content: built.userBlocks + [.text(Self.ask(request))])]

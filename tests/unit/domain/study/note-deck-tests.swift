@@ -73,4 +73,24 @@ struct NoteDeckTests {
         // 앞뒤 카드는 답을 가지지 않는다.
         #expect(StudyCard(device: UUID(), at: .distantPast, unitId: unit, front: "a", back: "b", answer: true).answer == nil)
     }
+
+    // 카드를 누르면 가는 자리다. 카드를 만든 블록이 먼저이고, 그 블록이 노트에서 없어졌으면 카드를 이은 절이다.
+    @Test func aCardOpensItsBlockThenItsSectionThenTheNote() {
+        var course = PlanCourse()
+        let hall = course.noteId("기말 02 Hall의 정리")
+        var card = course.card("Hall의 조건", note: hall, section: "정리와 증명")
+        card.noteBlockId = "hall"
+        let sections = ["용어", "정리와 증명"]
+        #expect(card.sourceLink(blocks: ["hall"], sections: sections) == AppLink(.note, hall, anchor: .block("hall")))
+        #expect(card.sourceLink(blocks: [], sections: sections) == AppLink(.note, hall, anchor: .heading("정리와 증명")))
+        // 절의 제목도 바뀌었으면 가리킬 자리가 없으므로 노트의 처음을 연다.
+        #expect(card.sourceLink(blocks: [], sections: ["용어"]) == AppLink(.note, hall))
+        // 노트를 지워도 카드의 `noteId`는 남는다. 열 출처가 있는지는 그 노트가 지금 과목에 있는지로 본다.
+        #expect(course.file.hasSource(card))
+        var orphan = card
+        orphan.noteId = UUID()
+        #expect(!course.file.hasSource(orphan))
+        card.noteId = nil
+        #expect(card.sourceLink(blocks: ["hall"], sections: sections) == nil && !course.file.hasSource(card))
+    }
 }

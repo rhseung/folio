@@ -50,7 +50,8 @@ struct ItemCommandsTests {
         }
         ordered(ComponentMenuCommand.commands(addsScore: true, index: 1, count: 3))
         ordered(ScoreMenuCommand.commands(excused: false))
-        ordered(CardMenuCommand.all)
+        ordered(CardMenuCommand.commands(hasNote: true))
+        #expect(CardMenuCommand.commands(hasNote: false).first == .flip)
         ordered(ProblemSetMenuCommand.commands(hasSheet: true, hasSolution: true))
         ordered(ProblemMenuCommand.commands(hasPage: true))
         #expect(ProblemMenuCommand.commands(hasPage: false, fromNote: true) == [.solve])

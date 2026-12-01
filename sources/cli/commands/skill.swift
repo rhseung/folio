@@ -85,6 +85,9 @@ enum Skill {
         folio booklet title "EC4207/매칭 정리" "Final 01 Matchings" --dry-run
         # 개념 카드는 앞뒤(flip)와 참거짓(true_false) 둘이고 `folio card add <과목> --file <카드 JSON>`으로 넣는다. --note로 정리 노트에
         # 잇고 카드마다 noteSection에 그 노트의 절 제목을 적는다. 참거짓 카드는 front가 문장, answer가 답, back이 이유 한 줄이다
+        # 카드는 그 한 장만 보고 답할 수 있게 쓴다. 정의나 개념 한 가지를 짧게 묻는다. 구체적인 문법, 표, 코드에 대해 물을 때는 그
+        # 재료를 앞면에 싣고, 실을 수 없이 길면 카드가 아니라 문제로 낸다. 노트에서 붙인 이름("그 SDT", "위 표", "이 노트")이나
+        # 카드에 보이지 않는 것의 개수("production 여섯 개")를 앞면에 쓰지 않는다
         folio card list EC4207 --note "매칭 정리" --dry-run
         # 넘긴 결과를 남긴다. 참거짓 카드는 고른 답을 주면 카드의 답과 견주어 앎이나 모름으로 기록한다
         folio card flip EC4207/매칭 "모든 정규 이분 그래프에는 완전 매칭이 있다" --answer true --dry-run

@@ -8,14 +8,21 @@ struct CardMenuSource: ItemMenuSource {
     let workspace: Workspace
     let courseId: UUID
     let card: StudyCard
+    let openLink: OpenLinkAction
     let sheets: ItemSheetsAction
     // Claude 패널을 여는 길이다. 패널이 없는 자리(시트)의 메뉴에서는 이의 제기가 꺼진다.
     var ask: (@MainActor (ContextAsk) -> Void)?
 
-    var commands: [CardMenuCommand] { CardMenuCommand.all }
+    var commands: [CardMenuCommand] {
+        CardMenuCommand.commands(hasNote: workspace.course(courseId)?.file.hasSource(card) ?? false)
+    }
 
     func row(_ command: CardMenuCommand) -> MenuRow {
         switch command {
+        case .source:
+            MenuRow(
+                command, .noteCardsOpenSection, "arrow.up.forward",
+                .action { if let link = workspace.sourceLink(of: card, in: courseId) { openLink(link, in: .beside, course: courseId) } })
         case .flip:
             MenuRow(
                 command, .unitsFlip, "rectangle.on.rectangle", .action { sheets.present(.flipCards(course: courseId, unit: card.unitId)) })

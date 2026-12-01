@@ -7,6 +7,7 @@ struct CardFlipSheet: View {
     @State private var settling = false
     @State private var shakes = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openLink) private var openLink
     @Environment(\.screenRequests) private var requests
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -133,8 +134,16 @@ struct CardFlipSheet: View {
 
     // 왼쪽은 방금 답을 되돌리는 자리이고, 오른쪽은 답을 본 TF 카드에서 다음으로 넘어가는 자리다.
     var footer: some View {
-        HStack(spacing: Theme.Space.m) {
+        HStack(spacing: Theme.Space.l) {
             undo
+            if model.hasSource {
+                // 시트에서는 카드를 누르면 뒤집히므로, 출처로 가는 길은 이 단추다. 노트는 시트 뒤에 열리므로 시트를 닫는다.
+                AnswerCapsule(title: String(localized: .noteCardsOpenSection), systemImage: "arrow.up.forward", look: .quiet) {
+                    guard let link = model.source else { return }
+                    dismiss()
+                    openLink(link, in: .beside, course: model.courseId)
+                }
+            }
             Spacer(minLength: 0)
             if model.picked != nil, !settling {
                 Button(.cardsFlipNext) { model.next() }.buttonStyle(.prominent).keyboardShortcut(.defaultAction).controlSize(.large)

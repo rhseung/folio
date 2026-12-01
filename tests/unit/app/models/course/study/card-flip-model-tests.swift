@@ -15,6 +15,8 @@ struct CardFlipModelTests {
 
         let model = CardFlipModel(workspace: workspace, courseId: graphTheory, unitId: unit)
         #expect(model.title == "매칭")
+        // 노트에 잇지 않은 카드에는 열 출처가 없다.
+        #expect(!model.hasSource && model.source == nil)
         let order = model.deck.map(\.id)
         try #require(order.count == 3)
         model.flip()
@@ -95,5 +97,26 @@ struct CardFlipModelTests {
         // 다 넘긴 뒤에도 마지막 답을 무르면 그 카드로 돌아간다.
         model.undo()
         #expect(!model.isDone && model.current?.id == cards[2].id && model.picked == nil && model.known.count == 2)
+    }
+
+    // 노트를 지워도 카드에는 그 노트의 ID가 남는다. 지운 노트를 여는 "노트에서 보기"는 뜨지 않는다.
+    @Test func aCardOfARemovedNoteOffersNoSource() throws {
+        let workspace = try fixtureWorkspace()
+        let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
+        let note = try #require(
+            workspace.run(NoteAdd(course: graphTheory, title: "기말 02 Hall의 정리", kind: .unit, body: "# Hall의 정리\n", units: [unit]))?.made)
+        let card = StudyCard(device: workspace.device, at: .now, unitId: unit, front: "Hall의 조건", back: "뜻")
+        _ = try workspace.runThrowing(CardSave(course: graphTheory, cards: [card], note: note))
+
+        let tied = CardFlipModel(workspace: workspace, courseId: graphTheory, unitId: unit)
+        #expect(tied.current?.noteId == note && tied.hasSource && tied.source == AppLink(.note, note))
+
+        // 노트를 지운 뒤의 과목 문서다. 휴지통으로 옮기는 일까지 하지 않고 노트 목록에서만 뺀다.
+        try ActionContext(gist: try #require(workspace.gist), device: workspace.device).edit(graphTheory) { file in
+            file.notes.removeAll { $0.id == note }
+        }
+        workspace.reload()
+        let orphaned = CardFlipModel(workspace: workspace, courseId: graphTheory, unitId: unit)
+        #expect(orphaned.current?.noteId == note && !orphaned.hasSource && orphaned.source == nil)
     }
 }

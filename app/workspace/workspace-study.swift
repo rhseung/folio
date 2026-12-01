@@ -43,6 +43,16 @@ extension Workspace {
             .map(\.id))
     }
 
+    // 카드의 출처로 가는 노트 링크다. 카드를 만든 블록과 카드를 이은 절이 노트에 남아 있는지는 노트 파일을 읽어야 알 수 있어서,
+    // 누를 때 읽는다. 카드 칸의 카드와 카드 메뉴가 함께 쓴다.
+    func sourceLink(of card: StudyCard, in courseId: UUID) -> AppLink? {
+        guard let noteId = card.noteId, let course = course(courseId), let note = course.store.note(id: noteId, in: course.file)
+        else { return nil }
+        guard note.format == .markdown, let text = try? course.store.read(note) else { return card.sourceLink(blocks: [], sections: []) }
+        let parsed = ParsedNote(text)
+        return card.sourceLink(blocks: Set(parsed.blockIDs), sections: NoteOutline(parsed, text: text).entries.map(\.anchor))
+    }
+
     // 계획 체크와 단원의 준비가 `studyRevision`을 읽어야 기록이 바뀔 때 화면이 다시 그려진다.
     func study(of courseId: UUID, now: Date? = nil) -> CourseStudy? {
         guard let course = course(courseId) else { return nil }
