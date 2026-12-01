@@ -338,15 +338,40 @@ import UIKit
             .intersection(web.bounds)
         guard rect.width > 0, rect.height > 0 else { return .unreadable }
 
+        guard let image = await picture(rect) else { return .failed }
+        let taken = NoteMath.Picture(image: image, size: rect.size)
+        guard room != nil else { return .picture(taken) }
+        return Self.inked(image, size: rect.size).map(Drawn.picture) ?? .failed
+    }
+
+    #if os(macOS)
+    private func picture(_ rect: CGRect) async -> PlatformImage? {
         let snapshot = WKSnapshotConfiguration()
         snapshot.rect = rect
         // 그림을 위해 페이지를 새로 그린다. 화면 갱신을 기다리면 보이지 않을 수도 있는 창을 기다리게 된다.
         snapshot.afterScreenUpdates = false
-        guard let image = try? await web.takeSnapshot(configuration: snapshot) else { return .failed }
-        let taken = NoteMath.Picture(image: image, size: rect.size)
-        guard room != nil else { return .picture(taken) }
-        return .picture(Self.inked(image, size: rect.size) ?? taken)
+        return try? await web.takeSnapshot(configuration: snapshot)
     }
+    #else
+    // iOS의 스냅숏은 화면에 보이는 부분만 그려서, 1pt 틀에 숨긴 이 페이지는 늘 빈 그림이 된다. PDF는 보이는지와 상관없이 그린다.
+    private func picture(_ rect: CGRect) async -> PlatformImage? {
+        let config = WKPDFConfiguration()
+        config.rect = rect
+        guard let data = try? await web.pdf(configuration: config), let provider = CGDataProvider(data: data as CFData),
+            let page = CGPDFDocument(provider)?.page(at: 1)
+        else { return nil }
+        let box = page.getBoxRect(.mediaBox)
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: rect.size, format: format).image { renderer in
+            let context = renderer.cgContext
+            context.translateBy(x: 0, y: rect.height)
+            context.scaleBy(x: rect.width / max(box.width, 1), y: -rect.height / max(box.height, 1))
+            context.translateBy(x: -box.minX, y: -box.minY)
+            context.drawPDFPage(page)
+        }
+    }
+    #endif
 
     static func copied(_ image: CGImage) -> CGImage? {
         guard let space = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
