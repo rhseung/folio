@@ -1,7 +1,7 @@
 import FolioCore
 import Foundation
 
-// 날짜를 지금에 견줘 쓰는 표기는 여기 하나다. 오늘·내일·어제, 일주일 안이면 요일("수요일"), 그보다 멀면 날짜("12/2(수)")다.
+// 날짜를 지금에 견줘 쓰는 표기는 여기 하나다. 오늘·내일·어제, 다가올 일주일 안이면 요일("수요일"), 지난 날과 그보다 먼 날은 날짜("12/2(수)")다.
 // 시각을 함께 쓰면 오늘은 날 없이 시각만 쓰고, 한 시간 안이면 "45분 뒤"처럼 남은 때로 쓴다. 날 수는 공부일(하루 경계)로 센다.
 public enum DateTimeText {
     public struct Parts: Equatable, Sendable {
@@ -40,7 +40,8 @@ public enum DateTimeText {
             case 0 where timed: nil
             case 0: String(localized: .dateTimeToday)
             case 1: String(localized: days > 0 ? .dateTimeTomorrow : .dateTimeYesterday)
-            case ..<7: String(localized: .dateTimeWeekday(ClassTime.weekdayNames[calendar.isoWeekday(of: date) - 1]))
+            // 요일만 쓰면 엿새 전의 수요일과 내일의 수요일이 같은 말이 된다. 그래서 요일은 다가올 날에만 쓰고 지난 날은 날짜로 쓴다.
+            case ..<7 where days > 0: String(localized: .dateTimeWeekday(ClassTime.weekdayNames[calendar.isoWeekday(of: date) - 1]))
             default: CourseFile.day(date, calendar: calendar)
             }
         return Parts(day: day, time: timed ? clock(date, calendar: calendar, locale: locale) : nil)
