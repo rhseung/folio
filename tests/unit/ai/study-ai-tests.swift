@@ -58,6 +58,9 @@ struct StudyAITests {
         #expect(ask.contains("앞뒤 카드(flip)와 참거짓 카드(true_false)를 섞어") && ask.contains("- 정리와 증명"))
         let system = (sent.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
         #expect(system.contains(MathWriting.rule) && sent.output_config?.format?.schema == CardDrafts.schema)
+        // 카드는 그 한 장만 보고 답할 수 있어야 한다는 규칙이 함께 간다.
+        #expect(system.contains(CardWriting.rule) && CardWriting.rule.contains("stand on its own"))
+        #expect(CardWriting.rule.contains("put that material on the front") && CardWriting.rule.contains("problem sheet"))
 
         let unit = UUID(), note = UUID()
         let cards = drafts.compactMap { $0.card(unitId: unit, noteId: note, sections: sections, device: device, at: now) }

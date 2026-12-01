@@ -94,6 +94,12 @@ final class NoteCardsModel {
 
     func choose(_ group: Group) { focus = .some(group.section) }
 
+    // 카드를 누르면 여는 자리다. 카드를 만든 노트 블록이고, 블록이 없으면 카드를 이은 절이다. 그 카드의 절이 "이 절"이 된다.
+    func source(of card: StudyCard) -> AppLink? {
+        focus = .some(section(of: card))
+        return workspace.sourceLink(of: card, in: courseId)
+    }
+
     // MARK: A card
 
     func face(of card: StudyCard) -> Face { faces[card.id] ?? .front }

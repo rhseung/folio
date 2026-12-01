@@ -15,6 +15,8 @@ struct CardFlipModelTests {
 
         let model = CardFlipModel(workspace: workspace, courseId: graphTheory, unitId: unit)
         #expect(model.title == "매칭")
+        // 노트에 잇지 않은 카드에는 열 출처가 없다.
+        #expect(!model.hasSource && model.source == nil)
         let order = model.deck.map(\.id)
         try #require(order.count == 3)
         model.flip()

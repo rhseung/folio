@@ -243,10 +243,12 @@ import WebKit
         guard anchor != revealed else { return }
         revealed = anchor
         revealing = anchor
-        if ready, !rendering, wanted == shown { runReveal() }
+        // 이미 떠 있는 노트에서 다른 자리로 갈 때는 부드럽게 옮긴다. 어디서 어디로 가는지 보여야 읽던 자리를 잃지 않는다. 노트를
+        // 여는 중에는 그릴 것이 아직 없어, 그린 뒤에 그 자리에 바로 놓는다.
+        if ready, !rendering, wanted == shown { runReveal(smoothly: true) }
     }
 
-    private func runReveal() {
+    private func runReveal(smoothly: Bool = false) {
         guard let anchor = revealing else { return }
         revealing = nil
         let id: String
@@ -256,9 +258,12 @@ import WebKit
         case .page, .time: return
         }
         Task {
+            // 움직임 줄이기를 켠 기기에서는 바로 놓는다.
             _ = try? await view.callAsyncJavaScript(
-                "document.getElementById(id)?.scrollIntoView({block: 'start'})", arguments: ["id": id],
-                contentWorld: .defaultClient)
+                """
+                const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+                document.getElementById(id)?.scrollIntoView({block: 'start', behavior: smooth && !calm ? 'smooth' : 'auto'})
+                """, arguments: ["id": id, "smooth": smoothly], contentWorld: .defaultClient)
         }
     }
 

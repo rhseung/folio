@@ -69,6 +69,16 @@ extension StudyCard {
     // 넘긴 결과다. 참·거짓 카드는 고른 답이 맞으면 앎이고 틀리면 모름이다. 답이 없는 카드에 고른 답은 맞힌 것이 아니다.
     public func knows(picking picked: Bool) -> Bool { answer == picked }
 
+    // 카드의 출처로 가는 노트 링크다. 카드를 만든 블록이 노트에 남아 있으면 그 블록이고, 없으면 카드를 이은 절이다. 블록과 절은
+    // 노트 파일을 읽어야 알 수 있어서 부르는 쪽이 넘긴다. 지워지거나 이름이 바뀐 블록과 절을 가리키면 노트가 열리기만 하고 그
+    // 자리로 가지 않으므로, 찾지 못하면 노트의 처음을 연다. 노트에 잇지 않은 카드는 nil이다.
+    public func sourceLink(blocks: Set<String>, sections: [String]) -> AppLink? {
+        guard let noteId else { return nil }
+        if let noteBlockId, blocks.contains(noteBlockId) { return AppLink(.note, noteId, anchor: .block(noteBlockId)) }
+        if let noteSection, sections.contains(noteSection) { return AppLink(.note, noteId, anchor: .heading(noteSection)) }
+        return AppLink(.note, noteId)
+    }
+
     // 앞뒤 공백만 다른 블록은 같은 블록이다. 편집기가 줄 끝 공백을 지우거나 블록 뒤에 빈 줄을 더해도 "원본 변경됨"이 뜨지 않게 한다.
     public static func blockHash(_ source: String) -> String { ContentHash.of(source.trimmingCharacters(in: .whitespacesAndNewlines)) }
 

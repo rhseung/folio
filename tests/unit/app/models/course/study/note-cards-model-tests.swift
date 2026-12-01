@@ -124,6 +124,31 @@ struct NoteCardsModelTests {
         #expect(model.note(model.groups[1]) == "2/2")
     }
 
+    // 카드를 누르면 옆 칸의 노트가 그 카드의 출처로 간다. 블록에서 만든 카드는 그 블록이고, 아니면 카드를 이은 절이다.
+    @Test func aCardOpensItsSourceInTheNote() throws {
+        let m = try made()
+        let model = NoteCardsModel(workspace: m.workspace, courseId: graphTheory, noteId: m.note)
+        // 저장하면서 노트에 이은 카드다.
+        let saved = try m.cards.map { card in try #require(m.workspace.study(of: graphTheory)?.cards[card.id]?.card) }
+        #expect(model.source(of: saved[1]) == AppLink(.note, m.note, anchor: .heading("용어")))
+        // 누른 카드의 절이 "이 절"이 된다.
+        #expect(model.focused(in: model.groups)?.section == "용어")
+        #expect(model.source(of: saved[0]) == AppLink(.note, m.note, anchor: .heading("정리와 증명")))
+        #expect(model.focused(in: model.groups)?.section == "정리와 증명")
+        // 없어진 절의 카드는 노트의 처음을 연다.
+        #expect(model.source(of: saved[3]) == AppLink(.note, m.note))
+
+        // 블록이 노트에 있으면 블록으로 가고, 지워졌으면 절로 간다.
+        var fromBlock = saved[0]
+        fromBlock.noteBlockId = "hall"
+        #expect(m.workspace.sourceLink(of: fromBlock, in: graphTheory) == AppLink(.note, m.note, anchor: .heading("정리와 증명")))
+        let body = "# Hall의 정리\n\n## 용어\n\n이웃 집합\n\n## 정리와 증명\n\n> [!theorem] Hall\n> 조건 ^hall\n"
+        m.workspace.run(NoteWrite(course: graphTheory, note: "Notes/기말 02 Hall의 정리.md", text: body))
+        #expect(m.workspace.sourceLink(of: fromBlock, in: graphTheory) == AppLink(.note, m.note, anchor: .block("hall")))
+        fromBlock.noteId = nil
+        #expect(m.workspace.sourceLink(of: fromBlock, in: graphTheory) == nil)
+    }
+
     @Test func renamingASectionMovesItsCardsToTheNote() throws {
         let m = try made()
         let model = NoteCardsModel(workspace: m.workspace, courseId: graphTheory, noteId: m.note)

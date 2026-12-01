@@ -12,6 +12,7 @@ struct NoteCardTile: View {
     @State private var settling = false
     @State private var shakes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openLink) private var openLink
 
     var body: some View {
         let card = record.card
@@ -78,6 +79,14 @@ struct NoteCardTile: View {
                 }
             }
         }
+        // 카드의 몸을 누르면 옆 칸의 노트가 이 카드의 출처로 간다. 답 단추와 메뉴는 제 누름을 먼저 받는다. 누르지 않고 찾는 길은
+        // 카드 메뉴의 "노트에서 보기"다.
+        .opens { openSource(card) }
+        .accessibilityAction(named: Text(.noteCardsOpenSection)) { openSource(card) }
+    }
+
+    func openSource(_ card: StudyCard) {
+        if let link = model.source(of: card) { openLink(link, in: .beside, course: model.courseId) }
     }
 
     // 뒤집은 면의 틀림과 맞음이다. 답한 뒤에는 고른 쪽만 색으로 남긴다.
