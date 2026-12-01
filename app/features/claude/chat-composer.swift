@@ -12,7 +12,7 @@ struct ChatComposer: View {
     @Environment(\.accent) private var accent
     @FocusState private var focused: Bool
     #if os(macOS)
-    @State private var pasteMonitor: Any?
+    @State private var keyMonitor: Any?
     #endif
 
     var question: String { model.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -46,21 +46,24 @@ struct ChatComposer: View {
         }
         // iPad와 iPhone은 그림을 끌어다 놓아 더한다. 글 칸의 붙여넣기를 가로챌 길이 없다.
         #if os(macOS)
-        .onChange(of: focused, initial: true) { _, focused in watchPaste(focused) }
-        .onDisappear { watchPaste(false) }
+        .onChange(of: focused, initial: true) { _, focused in watchKeys(focused) }
+        .onDisappear { watchKeys(false) }
         #endif
     }
 
     #if os(macOS)
-    // 글 칸은 그림 붙여넣기를 받지 않고 버린다. 키가 글 칸에 닿기 전에 클립보드에 그림만 있는지 보고 맥락에 더한다.
-    func watchPaste(_ on: Bool) {
-        if let pasteMonitor { NSEvent.removeMonitor(pasteMonitor) }
-        pasteMonitor = nil
+    // 글 칸이 제대로 받지 못하는 키를 글 칸에 닿기 전에 받는다. 글 칸은 그림 붙여넣기를 받지 않고 버리므로, 클립보드에
+    // 그림만 있는지 보고 맥락에 더한다. ⇧Return은 줄을 바꾸는 키로 바꿔 보낸다.
+    func watchKeys(_ on: Bool) {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
         guard on else { return }
-        pasteMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [model] event in
-            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.charactersIgnoringModifiers == "v"
-            else { return event }
-            return MainActor.assumeIsolated { model.pasteImage() } ? nil : event
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [model] event in
+            switch ComposerKey(event) {
+            case .paste: return MainActor.assumeIsolated { model.pasteImage() } ? nil : event
+            case .lineBreak: return ComposerKey.lineBreak(from: event) ?? event
+            case nil: return event
+            }
         }
     }
     #endif
