@@ -380,6 +380,8 @@ enum Theme {
         static let loadingDelay = Duration.milliseconds(240)
         // 스켈레톤이 숨쉬는 주기다. 반짝이는 띠가 지나가는 움직임은 종이 위에서 눈을 끌어 천천히 옅어졌다 짙어지게만 한다.
         static let breathe = Animation.easeInOut(duration: 1.1).repeatForever(autoreverses: true)
+        // 오래 걸리는 일의 단추가 스피너를 보이기까지 기다리는 초다. 이보다 빨리 끝나는 일에서 스피너가 깜빡이지 않는다(`JobStage`).
+        static let spinnerDelay: TimeInterval = 0.3
     }
 
     enum Typeface {
