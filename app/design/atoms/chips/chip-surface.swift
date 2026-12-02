@@ -15,7 +15,7 @@ private struct ChipSurface: ViewModifier {
     @Environment(\.flatControls) private var flat
 
     @ViewBuilder func body(content: Content) -> some View {
-        if flat, fill == nil { content.contentShape(.rect) } else { capsule(content) }
+        if flat, fill == nil { content.contentShape(TouchTarget()) } else { capsule(content) }
     }
 
     private func capsule(_ content: Content) -> some View {

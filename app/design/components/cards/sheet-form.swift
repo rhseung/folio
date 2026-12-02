@@ -66,7 +66,7 @@ struct SheetForm<Rows: View>: View {
         .scrollEdgeEffectHidden(true, for: .top)
         .foregroundStyle(Theme.Palette.text)
         .safeAreaBar(edge: .top, spacing: 0) {
-            SheetHeader(title: title) {
+            SheetHeader(title: title, mark: mark, step: step) {
                 if cancellable { Button(cancel ?? String(localized: .commonCancel)) { dismiss() }.buttonStyle(.glass) }
             } trailing: {
                 Button(confirm, action: onConfirm).buttonStyle(.glassProminent)
