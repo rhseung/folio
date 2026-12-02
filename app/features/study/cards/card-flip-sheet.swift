@@ -42,7 +42,7 @@ struct CardFlipSheet: View {
             }
         }
         .padding(Theme.Space.xl)
-        .frame(width: Theme.Size.solveSetup)
+        .sheetWidth(Theme.Size.solveSetup)
         .background(Theme.Palette.page)
         .font(Theme.Typeface.body)
         .onChange(of: requests.cards, initial: true) { _, show in if let show { model.show(show) } }

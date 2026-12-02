@@ -22,10 +22,99 @@ struct SheetForm<Rows: View>: View {
     let onConfirm: () -> Void
     @Environment(\.sheetRoom) private var room
     @Environment(\.sheetWidthRoom) private var widthRoom
+    @Environment(\.accent) private var accent
+    @Environment(\.phoneShell) private var phone
     @State private var rowsHeight: CGFloat = 0
     @State private var chrome: CGFloat = 0
+    @State private var sheetHeight: CGFloat = 0
+    @State private var nudge: CGFloat = 0
 
     var body: some View {
+        // 화면에 둔 폼은 시트가 아니므로 iPhone에서도 그 화면의 배치를 따른다.
+        if phone, onCancel == nil { phoneSheet } else { window }
+    }
+
+    private var phoneSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                form
+                if let note {
+                    Text(note).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                        .padding(.horizontal, Theme.Space.l)
+                }
+                if let deleteTitle, let onDelete {
+                    Button(role: .destructive, action: onDelete) {
+                        Card {
+                            CardRow(last: true) {
+                                Text(deleteTitle).foregroundStyle(Theme.Palette.danger).frame(maxWidth: .infinity)
+                            }
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pointing(.plain))
+                }
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.s)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                rowsHeight = $0
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollEdgeEffectHidden(true, for: .top)
+        .foregroundStyle(Theme.Palette.text)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            SheetHeader(title: title, mark: mark, step: step) {
+                if cancellable { Button(cancel ?? String(localized: .commonCancel)) { dismiss() }.buttonStyle(.glass) }
+            } trailing: {
+                Button(confirm, action: onConfirm).buttonStyle(.glassProminent)
+                    .tint(accent == .gray ? Color.accentColor : accent.fill).disabled(isDisabled)
+            }
+            .font(Theme.Typeface.body)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.l)
+            // 시트 안에서는 시스템의 가장자리 흐림이 그려지지 않아 지나가는 글자가 제목과 겹친다.
+            .background {
+                LinearGradient(
+                    stops: [
+                        .init(color: Theme.Palette.page, location: 0), .init(color: Theme.Palette.page, location: 0.7),
+                        .init(color: Theme.Palette.page.opacity(0), location: 1),
+                    ], startPoint: .top, endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .top)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                chrome = $0
+            }
+        }
+        .keyboardDismissal()
+        .font(Theme.Typeface.body)
+        .environment(\.sheetRoom, nil)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height + $0.safeAreaInsets.top
+        } action: {
+            sheetHeight = $0
+        }
+        .presentationDetents([.height(wanted + nudge)])
+        // 시트가 올라오는 동안 바뀐 높이는 무시될 때가 있고 언제 다 올라오는지 알 수 없어, 원하는 높이가 될 때까지 다른 값으로 다시 준다.
+        .task(id: wanted) {
+            for delay in [450, 450, 700, 1200] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard !Task.isCancelled, sheetHeight < wanted - Theme.Space.xl * 2 else { continue }
+                nudge = nudge == 0 ? 1 : 0
+            }
+        }
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.Palette.page)
+    }
+
+    private var wanted: CGFloat { max(rowsHeight + chrome, Theme.Size.rowHeight * 4) }
+
+    private var window: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             HStack(spacing: Theme.Space.s) {
                 if let mark { mark }

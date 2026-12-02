@@ -22,7 +22,7 @@ struct MultiCombobox<Value: Hashable>: View {
         ) {
             let titles = selection.compactMap { id in options.first { $0.id == id }?.label }
             SelectTrigger(
-                summary ?? titles.first.map { titles.count > 1 ? String(localized: .designPickedMany(titles.count, $0)) : $0 }
+                summary ?? titles.first.map { titles.count > 1 ? String(localized: .designPickedMany(titles.count - 1, $0)) : $0 }
                     ?? prompt)
         }
     }

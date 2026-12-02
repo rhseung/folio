@@ -12,10 +12,15 @@ extension View {
 private struct ChipSurface: ViewModifier {
     let size: ControlSize
     let fill: Color?
+    @Environment(\.flatControls) private var flat
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        if flat, fill == nil { content.contentShape(TouchTarget()) } else { capsule(content) }
+    }
+
+    private func capsule(_ content: Content) -> some View {
         let padded = content.padding(size == .small || size == .mini ? Theme.Inset.tag : Theme.Inset.control)
-        Group {
+        return Group {
             if let fill { padded.background(fill, in: .capsule) } else { padded.surface(Theme.Palette.fill, in: .capsule) }
         }
         .contentShape(.capsule)

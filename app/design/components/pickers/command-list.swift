@@ -13,6 +13,8 @@ struct CommandList<ID: Hashable, Label: View>: View {
     // 바깥에서 여닫으면 `label`을 단추로 감싸지 않는다. 단추 모양(`.secondary`)을 부르는 쪽이 정하게 하려는 것이다.
     var isPresented: Binding<Bool>?
     @ViewBuilder let label: Label
+    @Environment(\.flatControls) private var flat
+    @Environment(\.phoneShell) private var phone
     @State private var open = false
     @State private var query = ""
     @State private var highlighted: ID?
@@ -36,7 +38,9 @@ struct CommandList<ID: Hashable, Label: View>: View {
 
     var body: some View {
         if let isPresented {
-            label.popover(isPresented: isPresented, arrowEdge: .bottom) { panel }
+            label.popover(isPresented: isPresented, arrowEdge: phone ? nil : .bottom) {
+                panel.environment(\.flatControls, false).presentationCompactAdaptation(.popover)
+            }
         } else {
             Button {
                 open.toggle()
@@ -44,8 +48,10 @@ struct CommandList<ID: Hashable, Label: View>: View {
                 label
             }
             .buttonStyle(.pointing(.plain))
-            .fixedSize(horizontal: !flexible, vertical: true)
-            .popover(isPresented: $open, arrowEdge: .bottom) { panel }
+            .fixedSize(horizontal: !flexible && !flat, vertical: true)
+            .popover(isPresented: $open, arrowEdge: phone ? nil : .bottom) {
+                panel.environment(\.flatControls, false).presentationCompactAdaptation(.popover)
+            }
         }
     }
 
