@@ -794,6 +794,15 @@ struct MaterialNoteStudyTests {
         }
     }
 
+    @Test func problemRemoveNamesTheProblemByNumber() throws {
+        let gist = try Harness.fixtureCopy()
+        #expect(h.cli(Self.addSet, gist: gist).code == 0)
+        let store = GISTStore(url: gist)
+        let action = ProblemRemove(course: course, set: Self.set, problem: try problemID(store, "3a"))
+        let ctx = ActionContext(gist: store, device: h.device, now: h.now)
+        #expect(ProblemRemove.spec.render(try #require(ProblemRemove.spec.confirm), action, ctx: ctx).contains("의 3a번을"))
+    }
+
     @Test func unitDone() throws {
         try h.expectSame(["unit", "done", "EC4207/매칭"], setup: [Self.addUnit]) { _ in UnitDone(course: course, unit: Self.unit) }
     }

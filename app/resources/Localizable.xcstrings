@@ -18217,6 +18217,17 @@
         }
       }
     },
+    "claude.proposal.confirm-more": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 밖의 제안 %lld개도 함께 적용합니다."
+          }
+        }
+      }
+    },
     "claude.proposal.waiting": {
       "extractionState": "manual",
       "localizations": {

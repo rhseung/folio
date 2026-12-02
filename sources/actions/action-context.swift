@@ -112,6 +112,8 @@ public final class ActionContext {
         for course in ((try? courseStores()) ?? [:]).keys {
             guard let f = try? file(course) else { continue }
             if let s = f.sessions.first(where: { $0.id == id }) { return f.title(of: s, calendar: calendar) }
+            // 문제는 묶음 안에 있어 모델의 항목 표(`name(of:)`)에 없다. 빼면 확인 문구에 UUID가 그대로 나온다.
+            if let p = f.problemSets.lazy.flatMap(\.problems).first(where: { $0.id == id }) { return p.number }
             if let n = f.name(of: id) { return n }
         }
         return nil

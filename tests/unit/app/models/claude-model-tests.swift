@@ -25,6 +25,12 @@ struct ClaudeModelTests {
         #expect(model.added.count == 2)
     }
 
+    @Test func applyAllQuestionCountsTheRestSoTheDialogFitsTheWindow() {
+        let lines = (1...30).map { "제안 \($0)" }
+        #expect(ClaudeModel.question(Array(lines.prefix(4))) == lines.prefix(4).joined(separator: "\n"))
+        #expect(ClaudeModel.question(lines) == ["제안 1", "제안 2", "제안 3", "그 밖의 제안 27개도 함께 적용합니다."].joined(separator: "\n"))
+    }
+
     @Test func switchingChatsClearsTheLastMessageAndRetry() throws {
         let model = ClaudeModel(workspace: try fixtureWorkspace())
         model.status = "복사했습니다"
