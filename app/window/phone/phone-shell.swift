@@ -107,7 +107,7 @@ extension RootView {
                 workspace: workspace, panes: panes, front: id == tabs.selected && !phoneSearching, openLink: openLink(from:),
                 play: { [tabs] pane, pause in tabs.play(id, pane: pane, pause: pause) },
                 openRecording: { showingRecording = true },
-                tools: { phoneTools(panes.focused) }
+                tools: { phoneTools(panes) }
             )
             .environment(\.showSettings) { showSettings($0) }
             .environment(\.showInputGuide) { showInputGuide($0) }
@@ -116,7 +116,9 @@ extension RootView {
         }
     }
 
-    @ViewBuilder func phoneTools(_ navigator: Navigator) -> some View {
+    @ViewBuilder func phoneTools(_ panes: TabPanes) -> some View {
+        let navigator = panes.focused
+        let course: UUID? = if case .course(let id) = navigator.screen { id } else { nil }
         switch navigator.screen {
         case .lms:
             if workspace.lms.isConnected {
@@ -126,7 +128,15 @@ extension RootView {
             EmptyView()
         case .today, .plan, .grades, .requirements, .people, .codes, .semester, .course, .missing:
             Button(.rootQuickAdd, systemImage: "plus") { quickAdding = true }
-            if case .course(let id) = navigator.screen { phoneMenu { CourseMenu(courseId: id, host: .own) } }
+        }
+        // 넓은 창은 칸의 오른쪽 클릭 메뉴로 칸을 닫는다. iPhone에서 열린 칸은 띠가 아니라 누를 메뉴가 없으므로 여기에 둔다.
+        if course != nil || panes.count > 1 {
+            phoneMenu {
+                if let course { CourseMenu(courseId: course, host: .own) }
+                if panes.count > 1 {
+                    Section { PaneMenu(panes: panes, index: panes.focus) }
+                }
+            }
         }
     }
 

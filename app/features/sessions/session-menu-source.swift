@@ -38,8 +38,11 @@ struct SessionMenuSource: ItemMenuSource {
                     }
                 })
         case .openNote(let kind):
+            // 노트가 아직 없으면 여는 동작이 만들므로 링크가 없다. `workspace.note`는 노트를 만드는 액션이라 그릴 때 부르지 않는다.
+            let note = session.note(of: kind).map { AppLink(.note, $0) }
             return row(
-                String(localized: kind == .rough ? .sessionsOpenRoughNote : .sessionsOpenReviewNote), "doc.text", .action { open(kind) })
+                String(localized: kind == .rough ? .sessionsOpenRoughNote : .sessionsOpenReviewNote), "doc.text",
+                .open(note, course: courseId) { open(kind) })
         case .makeReviewNote:
             return row(String(localized: .sessionsMakeReviewNote), "square.and.pencil", .action { open(.review) })
         case .play(let id):
