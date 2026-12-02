@@ -6,6 +6,7 @@ struct PeopleView: View {
     @Environment(\.place) private var place
     @Environment(\.phoneShell) private var phone
     @Environment(\.openLink) private var openLink
+    @Environment(\.goBack) private var goBack
     @Environment(\.openURL) private var openURL
 
     init(workspace: Workspace) {
@@ -19,7 +20,8 @@ struct PeopleView: View {
             let shown = model.shown(in: catalog)
             Group {
                 if phone {
-                    if place?.link.selection(of: .person).flatMap({ $0 }) == nil { cards($catalog) } else { page($catalog, shown: shown) }
+                    let picked = place?.link.selection(of: .person).flatMap { $0 }
+                    if picked == nil { cards($catalog) } else { page($catalog, shown: model.picked(picked, in: catalog)) }
                 } else {
                     ColumnSplit(kind: .people, fold: .list(showingPage: model.selection != nil)) {
                         list($catalog, shown: shown)
@@ -33,12 +35,20 @@ struct PeopleView: View {
                 isPresented: Binding(get: { model.removing != nil }, set: { if !$0 { model.removing = nil } }),
                 presenting: model.removing
             ) { person in
-                Button(.commonDelete, role: .destructive) { model.remove(person, from: &catalog) }
+                Button(.commonDelete, role: .destructive) {
+                    model.remove(person, from: &catalog)
+                    if phone { goBack() }
+                }
             } message: { person in
                 Text(model.removalMessage(person))
             }
         }
         .navigationTitle(.peopleTitle)
+        .onChange(of: model.openable) { _, id in
+            guard let id else { return }
+            model.opening = nil
+            openLink(AppLink(.person, id))
+        }
         .onChange(of: place, initial: true) { _, entry in
             guard let entry else { return }
             if let pick = entry.link.selection(of: .person) { model.selection = pick }
@@ -63,7 +73,7 @@ struct PeopleView: View {
             PageHead {
                 PageHeader(title: String(localized: .peopleTitle))
             } actions: {
-                Button(.peopleAdd) { model.add(to: &catalog.wrappedValue) }.buttonStyle(.capsule)
+                Button(.peopleAdd) { model.opening = model.add(to: &catalog.wrappedValue) }.buttonStyle(.capsule)
             }
             SearchField(prompt: String(localized: .peopleSearch), text: $model.query)
             ForEach(groups, id: \.role) { role, people in
