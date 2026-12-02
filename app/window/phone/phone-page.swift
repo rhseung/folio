@@ -27,7 +27,9 @@ struct PhonePage<Tools: View>: View {
             .environment(\.phoneShell, true)
             .environment(\.pageGutter, Theme.Space.l)
             .safeAreaBar(edge: .top, spacing: 0) {
-                PhoneBar(title: title, trail: panes.focusedTrail, back: back) {
+                PhoneBar(title: title, trail: panes.focusedTrail, back: back, showsTitle: panes.count < 2) {
+                    PhonePaneSwitcher(workspace: workspace, panes: panes)
+                } tools: {
                     Button(.courseClaudeAsk, systemImage: "sparkle") { claude = true }
                     tools
                 }
