@@ -41,6 +41,7 @@ final class PlanModel {
     let workspace: Workspace
     let scope: Scope
     var pending: PendingAction?
+    var joining: PlanJoinModel?
     var showsAll = false
     var editsPeriods = false
     var newTitle = ""
@@ -154,7 +155,7 @@ final class PlanModel {
         // 모두 다시 맞힌 줄은 끝낸 줄이라 꼬리표를 떼고, 한 만큼은 둘째 줄이 말한다.
         case .wrong(let progress): progress.isDone ? nil : (String(localized: .planNoteWrong(progress.left)), .danger)
         case .makeNote where !row.isDone: (String(localized: .planNoNote), .warning)
-        case .makeNote, .note, .mock, .custom: nil
+        case .makeNote, .note, .joined, .mock, .custom: nil
         }
     }
 
@@ -164,7 +165,7 @@ final class PlanModel {
         return switch row.kind {
         case .mock: String(localized: .planStepMock)
         case .makeNote: String(localized: .planStepMakeNote)
-        case .custom, .note, .wrong: String(localized: .menuDone)
+        case .custom, .note, .joined, .wrong: String(localized: .menuDone)
         }
     }
 
@@ -178,7 +179,7 @@ final class PlanModel {
     // 노트 만들기는 경고 꼬리표가 그 자리를 맡으므로, 끝낸 뒤에만 칩을 보인다.
     func steps(_ row: PlanRow) -> [PlanRow.Step] {
         if case .makeNote = row.kind, !row.isDone { return [] }
-        return row.steps
+        return row.shownSteps
     }
 
     private func study(_ row: PlanRow) -> CourseStudy? { workspace.study(of: row.courseId) }
@@ -245,6 +246,16 @@ final class PlanModel {
     func remove(_ row: PlanRow) {
         guard let exam = row.examId else { return }
         pending = workspace.ask(ExamPlanRemove(course: row.courseId, exam: exam, items: row.steps.map(\.item)))
+    }
+
+    // 묶을 다른 문제풀이가 없으면 메뉴의 행을 끈다.
+    func canJoin(_ row: PlanRow) -> Bool { (exam(of: row).flatMap { study(row)?.joinable(row, in: $0) } ?? []).count > 1 }
+
+    func join(_ row: PlanRow) { joining = PlanJoinModel(workspace: workspace, row: row) }
+
+    func split(_ row: PlanRow) {
+        guard let exam = row.examId, let item = row.steps.first?.item else { return }
+        workspace.run(ExamPlanSplit(course: row.courseId, exam: exam, item: item))
     }
 
     // MARK: Periods

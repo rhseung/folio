@@ -24344,6 +24344,72 @@
         }
       }
     },
+    "plan.menu.join": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제풀이 묶기…"
+          }
+        }
+      }
+    },
+    "plan.menu.join-edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "묶음 고치기…"
+          }
+        }
+      }
+    },
+    "plan.menu.split": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "묶음 풀기"
+          }
+        }
+      }
+    },
+    "plan.join.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제풀이 묶기"
+          }
+        }
+      }
+    },
+    "plan.join.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "묶기"
+          }
+        }
+      }
+    },
+    "plan.join.read": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, 정독 끝냄"
+          }
+        }
+      }
+    },
     "plan.menu.remove": {
       "extractionState": "manual",
       "localizations": {

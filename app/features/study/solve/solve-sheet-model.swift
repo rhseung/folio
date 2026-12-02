@@ -113,7 +113,7 @@ final class SolveSheetModel {
         return String(localized: isMock ? .solveModeMock : .solveSheetTitle)
     }
 
-    private var noteTitle: String? { booklet.flatMap { b in workspace.course(course)?.file.notes.first { $0.id == b.noteId }?.title } }
+    private var noteTitle: String? { booklet.flatMap { workspace.course(course)?.file.bookletTitle(note: $0.noteId, kind: $0.kind) } }
 
     // 낸 PDF를 Study에 들여올 때의 이름을 정한다. 노트의 문제집은 그 노트와 종류의 이름을 쓴다.
     private func files(_ loaded: LoadedCourse) -> ProblemCollectionFiles {

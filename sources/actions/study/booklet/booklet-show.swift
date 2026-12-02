@@ -62,7 +62,7 @@ public struct BookletShow {
         // 채점 기록은 문제의 ID로 이어지므로, 정리 묶음을 맞춘 문서로 다시 세어도 기록은 그대로다.
         let drafted = try ctx.study(course, file: synced)
         let pick = BookletPick(note: note, kind: kind)
-        let made = study.file.booklet(note: note, kind: kind)
+        let made = study.file.booklet(note: note, kind: kind).flatMap { $0.isMade ? $0 : nil }
         let kept = Set(made?.problems ?? [])
         let path = { (id: UUID?) in id.flatMap { id in study.file.materials.first { $0.id == id }?.path } }
         return Summary(

@@ -17,6 +17,8 @@ public struct Booklet: Entity {
     public var sources: [BookletSource]
     public var materialId: UUID?
     public var solutionMaterialId: UUID?
+    // 다른 노트의 문제풀이와 묶은 문제집이다. 없으면 이 노트만의 문제집이다.
+    public var joined: BookletJoined?
 
     public init(
         device: DeviceID, at date: Date, noteId: UUID, kind: ProblemKind, problems: [UUID] = [],
@@ -43,11 +45,14 @@ public struct Booklet: Entity {
 }
 
 extension CourseFile {
-    public func booklet(note: UUID, kind: ProblemKind) -> Booklet? { booklets.first { $0.noteId == note && $0.kind == kind } }
+    // 묶인 노트의 문제집은 그 묶음의 문제집이다.
+    public func booklet(note: UUID, kind: ProblemKind) -> Booklet? {
+        joinedBooklet(of: note, kind: kind) ?? booklets.first { $0.noteId == note && $0.kind == kind }
+    }
 
     // 문제집은 이름을 저장하지 않고 노트와 종류로 부른다("기말 02 Hall의 정리 증명 문제집").
     public func name(of booklet: Booklet) -> String {
-        String(localized: .bookletName(notes.first { $0.id == booklet.noteId }?.title ?? "", booklet.kind.stage.label))
+        String(localized: .bookletName(bookletTitle(note: booklet.noteId, kind: booklet.kind), booklet.kind.stage.label))
     }
 }
 
@@ -55,7 +60,8 @@ extension CourseStudy {
     // 문제가 이 문제집으로 받은 마지막 채점이다. 문제집 페이지는 한 벌을 채점할 때 풀이 기록의 `runId`에 문제집의 ID를 적는다.
     // `since`가 있으면 그 공부일부터 받은 채점만 본다. 지난 시험 때 받은 채점을 이 시험의 진행으로 세지 않기 위해서다.
     public func grade(of problem: UUID, in booklet: Booklet, since: LocalDate?) -> ProblemAttempt? {
-        problems[problem]?.attempts.last { attempt in attempt.runId == booklet.id && (since.map { attempt.day >= $0 } ?? true) }
+        let runs = file.gradingRuns(of: booklet)
+        return problems[problem]?.attempts.last { attempt in runs.contains(attempt.runId) && (since.map { attempt.day >= $0 } ?? true) }
     }
 
     // 문제집의 진행이다. 일부만 내면 낸 만큼만 찬다. 묶음에서 지워진 문제는 세지 않는다.

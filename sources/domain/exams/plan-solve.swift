@@ -40,7 +40,7 @@ extension CourseStudy {
             guard let exam = file.exams.first(where: { $0.id == row.examId }) else { return nil }
             let ids = mockProblems(for: exam, seed: seed)
             return ids.isEmpty ? nil : PlanSolve(problems: ids, mode: .mock, shuffled: true, minutes: mockMinutes(for: exam))
-        case .makeNote, .note, .custom:
+        case .makeNote, .note, .joined, .custom:
             return nil
         }
     }

@@ -22,6 +22,7 @@ struct PlanBlock: View {
                 blocks(board, periods)
             }
             .confirming($model.pending)
+            .sheet(item: $model.joining) { PlanJoinSheet(model: $0) }
         }
     }
 

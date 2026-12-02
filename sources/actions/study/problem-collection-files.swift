@@ -50,7 +50,9 @@ public struct ProblemCollectionFiles: Sendable {
         code = name.split(separator: " ").first.map(String.init) ?? name
         self.edition = edition
         let entry = edition.flatMap { e in file.notes.first { $0.id == e.note } }
-        noteTitle = entry?.title ?? ""
+        noteTitle = edition.map { file.bookletTitle(note: $0.note, kind: $0.kind) } ?? ""
+        // 묶은 문제집의 표지에는 노트 하나의 제목을 찍지 않는다.
+        let cover = edition.map { file.bookletNotes(of: $0.note, kind: $0.kind).count > 1 } == true ? nil : entry?.currentEnglishTitle
         var chosen = file.problemSets.filter { sets.isEmpty || sets.contains($0.id) }
         let picked = problems.isEmpty ? Set(chosen.flatMap(\.problems).map(\.id)) : Set(problems)
         // 노트의 문제집은 고른 차례가 재료의 차례다(`BookletPick`). 묶음을 그 차례로 찍는다. 연습 문제집은 묶음이 과목에 들어온 차례다.
@@ -105,7 +107,7 @@ public struct ProblemCollectionFiles: Sendable {
             course: ProblemCollection.courseName(code: code, english: file.course.titleEn),
             term: semester.flatMap { ProblemCollection.term(year: $0.year, $0.term) },
             author: author.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : author,
-            label: edition.map { ProblemCollection.label(note: entry?.currentEnglishTitle, word: $0.word) },
+            label: edition.map { ProblemCollection.label(note: cover, word: $0.word) },
             sections: ProblemCollection.sections(sets: chosen, picked: picked, sheets: names, notes: file.notes), art: arts,
             halfLines: halfLines)
         folder = TexOutput.folder(for: store.url.appending(path: CourseFolder.study.rawValue))

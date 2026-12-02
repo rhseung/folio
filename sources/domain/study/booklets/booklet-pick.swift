@@ -50,9 +50,11 @@ public struct BookletPick: Sendable, Equatable {
     // 모든 재료의 후보다. 노트의 정리가 맨 앞이고, 그 뒤는 재료의 차례와 묶음이 과목에 들어온 차례, 문제지의 차례다. 문제집 PDF도
     // 이 차례로 찍는다.
     public func candidates(in study: CourseStudy) -> [Row] {
-        guard let entry = study.file.notes.first(where: { $0.id == note }) else { return [] }
-        let scope = entry.unitIds.reduce(into: Set<UUID>()) { $0.formUnion(UnitTree.subtree(of: $1, in: study.file.units)) }
-        let sets = study.file.problemSets.enumerated().filter { _, set in set.source != .note || set.noteId == note }
+        let covered = study.file.bookletNotes(of: note, kind: kind)
+        let entries = study.file.notes.filter { covered.contains($0.id) }
+        guard !entries.isEmpty else { return [] }
+        let scope = entries.flatMap(\.unitIds).reduce(into: Set<UUID>()) { $0.formUnion(UnitTree.subtree(of: $1, in: study.file.units)) }
+        let sets = study.file.problemSets.enumerated().filter { _, set in set.source != .note || set.noteId.map(covered.contains) == true }
             .sorted { a, b in
                 let (ra, rb) = (rank(a.element), rank(b.element))
                 return ra != rb ? ra < rb : a.offset < b.offset

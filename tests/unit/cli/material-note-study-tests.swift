@@ -684,6 +684,37 @@ struct MaterialNoteStudyTests {
         }
     }
 
+    @Test func examPlanJoinAndSplit() throws {
+        let unit = uuid("A0000000-0000-4000-8000-0000000000E1")
+        let notes = ["기말 01 매칭", "기말 02 채색"].enumerated().map { (uuid("A0000000-0000-4000-8000-0000000000E\(2 + $0.offset)"), $0.element) }
+        let items = notes.indices.map { uuid("A0000000-0000-4000-8000-0000000000E\(5 + $0)") }
+        let planned: (URL) throws -> Void = { gist in
+            try Self.examWithScope(gist, h)
+            try h.direct(UnitAdd(id: unit, course: course, title: "정리 노트 단원"), gist: gist)
+            try h.direct(ExamScope(course: course, exam: Self.exam, unit: unit), gist: gist)
+            for (id, title) in notes {
+                try h.direct(NoteAdd(id: id, course: course, title: title, kind: .unit, units: [unit]), gist: gist)
+            }
+            let ctx = ActionContext(gist: GISTStore(url: gist), device: h.device, now: h.now)
+            try ctx.edit(course) { f in
+                guard let i = f.exams.firstIndex(where: { $0.id == Self.exam }) else { return }
+                f.exams[i].plan = zip(items, notes).map {
+                    ExamPlanItem(id: $0, day: ymd("2026-10-30"), target: .note($1.0, .solve), edited: true)
+                }
+            }
+        }
+        try h.expectSame(["exam", "plan", "join", "EC4207/Midterm"] + notes.map { $0.1 + " 문제풀이" }, prepare: planned) { _ in
+            ExamPlanJoin(course: course, exam: Self.exam, items: items)
+        }
+        let joined: (URL) throws -> Void = { gist in
+            try planned(gist)
+            try h.direct(ExamPlanJoin(course: course, exam: Self.exam, items: items), gist: gist)
+        }
+        try h.expectSame(["exam", "plan", "split", "EC4207/Midterm", "기말 02 채색 문제풀이"], prepare: joined) { _ in
+            ExamPlanSplit(course: course, exam: Self.exam, item: items[1])
+        }
+    }
+
     @Test func examPlanMakeWithAPeriod() throws {
         try h.expectSame(
             ["exam", "plan", "make", "EC4207/Midterm", "--start", "2026-10-29", "--end", "2026-11-02", "--after", "mock"],

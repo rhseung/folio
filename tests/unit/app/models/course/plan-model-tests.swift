@@ -105,6 +105,30 @@ struct PlanModelTests {
         #expect(try read().step.isDone && model.chip(try read().step, in: try read().row) == "정독")
     }
 
+    @Test func joiningSolveStepsMakesOneRow() throws {
+        let p = try planned()
+        let model = PlanModel(workspace: p.workspace, scope: .course(graphTheory))
+        let hall = try #require(model.board.today.last)
+        #expect(model.canJoin(hall))
+        model.join(hall)
+        let sheet = try #require(model.joining)
+        #expect(sheet.choices.map(\.isOn) == [true, false] && !sheet.canJoin)
+        sheet.toggle(sheet.choices[1])
+        #expect(sheet.canJoin && sheet.join())
+
+        let joined = try #require(model.board.next.flatMap(\.rows).first { $0.kind.isJoined })
+        #expect(joined.title == "기말 01 Hall의 정리 외 1" && model.steps(joined).map { model.chip($0, in: joined) } == ["문제풀이"])
+        // 칩은 아직 만들지 않은 묶음의 만들기를 연다.
+        let page = BookletModel(workspace: p.workspace, courseId: graphTheory, noteId: p.hall, kind: .solve)
+        #expect(page.sheet == nil && page.subtitle.hasSuffix("기말 01 Hall의 정리 외 1"))
+
+        model.setDone(joined.steps.map(\.item), true, in: joined)
+        #expect(model.board.today.allSatisfy { !$0.steps.contains { $0.stage == .solve && !$0.isDone } })
+        model.setDone(joined.steps.map(\.item), false, in: joined)
+        model.split(joined)
+        #expect(!model.board.next.flatMap(\.rows).contains { $0.kind.isJoined })
+    }
+
     @Test func postponingAdvancingAndPickingADayMoveOnlyThatRow() throws {
         let p = try planned()
         let model = PlanModel(workspace: p.workspace, scope: .course(graphTheory))
