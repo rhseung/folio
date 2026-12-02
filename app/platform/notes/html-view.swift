@@ -11,7 +11,7 @@ struct HTMLView {
     var onAction: (URL) -> Void = { _ in }
 
     func head(accent: CourseAccent, callouts: CalloutTable) -> String {
-        "<!doctype html><html><head><meta charset=utf-8><style>"
+        "<!doctype html><html><head><meta charset=utf-8>\(NoteStyle.viewport)<style>"
             + "\(NoteStyle.variables(accent: accent))\(NoteStyle.css)\(NoteStyle.callouts(callouts))</style></head>"
             + "<body class=\"note\" data-math=\"\(mathSyntax)\">"
     }

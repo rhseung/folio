@@ -41,7 +41,7 @@ import WebKit
         host.resize(CGSize(width: width, height: Theme.Space.xxs))
         files.root = LocalFileScheme.root(for: baseURL)
         let page =
-            "<!doctype html><html><head><meta charset=utf-8><style>\(NoteStyle.variables(accent: accent))\(NoteStyle.css)\(NoteStyle.callouts(callouts))\(Self.css)</style></head>"
+            "<!doctype html><html><head><meta charset=utf-8>\(NoteStyle.viewport)<style>\(NoteStyle.variables(accent: accent))\(NoteStyle.css)\(NoteStyle.callouts(callouts))\(Self.css)</style></head>"
             + "<body class=\"note\" data-math=\"\(card.math ?? math)\">\(card.html)</body></html>"
         loading = web.loadHTMLString(page, baseURL: LocalFileScheme.base(for: baseURL))
     }
