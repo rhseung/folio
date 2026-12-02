@@ -6,7 +6,7 @@ import Observation
 
 @MainActor @Observable
 final class NoteCardsModel {
-    // 이 칸을 연 동안 카드가 놓인 면이다. 넘긴 기록은 로그에 있고, 이 값은 답한 카드를 답과 함께 보이게 한다.
+    // 카드가 놓인 면이다. 한 번 푼 카드는 칸을 다시 열어도 그 답과 함께 보인다(`recorded`). 이 칸에서 답하거나 무른 면은 `faces`에 둔다.
     enum Face: Equatable {
         case front
         case back
@@ -29,6 +29,8 @@ final class NoteCardsModel {
     let noteId: UUID
     private(set) var outline: [NoteOutline.Entry] = []
     private(set) var faces: [UUID: Face] = [:]
+    // 로그에 남은 답으로 연 면이다. 머리의 넘긴 수와 같은 카드만 든다(`NoteDeck.Group.answers`).
+    private var recorded: [UUID: Face] = [:]
     // 절 묶음을 누르거나 카드에 답하면 그 절이 "이 절"이 된다. 정한 적이 없으면 아직 넘기지 않은 첫 카드의 절이다.
     private var focus: String??
 
@@ -45,10 +47,12 @@ final class NoteCardsModel {
 
     var exists: Bool { entry != nil }
     var noteTitle: String { entry?.title ?? "" }
-    var changeKey: Int { workspace.notesRevision }
+    // 넘긴 기록은 이 칸 밖(넘기기 시트, CLI, 다른 기기)에서도 바뀌므로 공부 기록이 바뀌어도 답한 면을 다시 읽는다.
+    var changeKey: [Int] { [workspace.notesRevision, workspace.studyRevision] }
 
     // 절은 노트 파일의 제목에서 읽는다. 노트를 고치면 다시 읽는다.
     func load() {
+        defer { loadAnswers() }
         guard let course, let note = course.store.note(id: noteId, in: course.file), note.format == .markdown,
             let text = try? course.store.read(note)
         else {
@@ -56,6 +60,22 @@ final class NoteCardsModel {
             return
         }
         outline = NoteOutline(text).entries
+    }
+
+    // 참거짓 카드의 로그는 맞혔는지만 적으므로 고른 답은 카드의 답에서 되짚는다.
+    private func loadAnswers() {
+        var faces: [UUID: Face] = [:]
+        for group in study?.noteDeck(noteId, sections: outline.map(\.anchor)).groups ?? [] {
+            for record in group.cards {
+                guard let known = group.answers[record.card.id] else { continue }
+                let picked = record.card.kind == .trueFalse ? record.card.answer.map { known ? $0 : !$0 } : nil
+                faces[record.card.id] = .answered(known: known, picked: picked)
+            }
+        }
+        recorded = faces
+        // 이 칸에서 답한 면 가운데 로그에서 읽은 것은 버린다. 다른 곳에서 무른 답이 답한 채로 남지 않게 하려는 것이다.
+        // 로그에 없는 답은 남긴다. 아직 시작하지 않은 공부 기간을 따르는 칸은 오늘 답을 세지 않아 로그에서 읽히지 않는다.
+        self.faces = self.faces.filter { !$0.value.isAnswered || faces[$0.key] == nil }
     }
 
     // MARK: The deck
@@ -102,7 +122,7 @@ final class NoteCardsModel {
 
     // MARK: A card
 
-    func face(of card: StudyCard) -> Face { faces[card.id] ?? .front }
+    func face(of card: StudyCard) -> Face { faces[card.id] ?? recorded[card.id] ?? .front }
 
     func reveal(_ card: StudyCard) {
         guard card.kind == .flip, face(of: card) == .front else { return }

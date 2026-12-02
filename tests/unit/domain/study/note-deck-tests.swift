@@ -48,6 +48,29 @@ struct NoteDeckTests {
         #expect(deck.progress == study.progress(of: read))
     }
 
+    // 칸을 다시 열면 넘긴 수에 센 카드만 답한 면으로 열고, 그 카드의 마지막 답을 보인다.
+    @Test func aReopenedDeckShowsTheLastAnswerOfEachCountedCard() throws {
+        var course = PlanCourse()
+        let hall = course.noteId("기말 02 Hall의 정리")
+        let cards = [course.card("a", note: hall), course.card("b", note: hall), course.card("c", note: hall)]
+        let placed = try #require(
+            course.study(now: PlanCourse.at(12, 8)).place(course.exam, proofs: [], settings: Settings(), calendar: PlanCourse.calendar))
+        course.exam.plan = placed.plan
+        course.exam.planPeriod = placed.period
+        let log = StudyLog(flips: [
+            (at: PlanCourse.at(12, 7, 20), event: CardFlipEvent(cardId: cards[0].id, known: true)),
+            (at: PlanCourse.at(12, 8, 10), event: CardFlipEvent(cardId: cards[1].id, known: false)),
+            (at: PlanCourse.at(12, 9, 10), event: CardFlipEvent(cardId: cards[1].id, known: true)),
+            (at: PlanCourse.at(12, 9, 11), event: CardFlipEvent(cardId: cards[2].id, known: false)),
+        ])
+        let study = course.study(now: PlanCourse.at(12, 9, 12), log: log)
+        #expect(study.readExam(ofNote: hall)?.readStart == PlanCourse.day(12, 8))
+        let group = try #require(study.noteDeck(hall, sections: []).groups.first)
+        // 기간 전에 넘긴 a는 이 시험의 정독으로 세지 않으므로 풀지 않은 카드로 연다.
+        #expect(group.answers == [cards[1].id: true, cards[2].id: false])
+        #expect(group.read == group.answers.count)
+    }
+
     @Test func aTrueFalseCardIsKnownWhenThePickMatchesItsAnswer() {
         var course = PlanCourse()
         let hall = course.noteId("기말 02 Hall의 정리")

@@ -135,9 +135,14 @@ struct ScreenRenders {
                 { AnyView(CardFlipSheet(workspace: workspace, course: course, unit: card.unitId).environment(\.screenRequests, requests)) }
             )
         }
+        // 답한 뒤 칸을 새로 연 모습이다. 앞 묶음에서 답한 기록이 로그에 남아 있으므로, 요청 없이 열어도 답한 면으로 열려야 한다.
+        let reopened: Screen = (
+            "study-note-cards-reopened",
+            { AnyView(ScreenView(workspace: workspace, entry: Navigator.Entry(link: AppLink(.noteCards, note), course: course))) }
+        )
         return [
             Batch(pages: [page(.flipped)], sheets: [sheet(nil), sheet(.flipped)]), Batch(pages: [page(.answered)]),
-            Batch(sheets: [sheet(.answered)]),
+            Batch(pages: [reopened]), Batch(sheets: [sheet(.answered)]),
         ]
     }
 }
