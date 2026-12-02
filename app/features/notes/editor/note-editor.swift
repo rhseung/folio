@@ -29,6 +29,8 @@ struct NoteEditor: View {
     @State private var outlineFit = NoteOutlineFit(width: 0)
     @State private var outlineOwner = UUID()
     @Environment(\.paneFocused) private var paneFocused
+    @Environment(\.phoneShell) private var phone
+    @State private var obscuredTop: CGFloat = 0
     @Environment(CrumbTrail.self) private var trail: CrumbTrail?
     let moves: MoveUndo?
 
@@ -43,49 +45,53 @@ struct NoteEditor: View {
         self.anchor = anchor
     }
 
+    private var bar: some View {
+        PageBar {
+            NotePanesPicker(panes: $panes, wide: wide)
+        } trailing: {
+            if let session = model.unfinishedReview {
+                Button {
+                    model.finishReview(session)
+                } label: {
+                    Label(.notesReviewDone, systemImage: "checkmark.circle").labelStyle(.titleAndIcon).padding(
+                        .horizontal, Theme.Space.s)
+                }
+                .help(Text(.notesReviewDoneHelp))
+            }
+            Button {
+                palette.fence = writing ? outline.views.editor?.caretFence : nil
+                showsMath.toggle()
+            } label: {
+                Label(String(localized: .notesMathLabel(model.meta.math.label)), systemImage: "function")
+            }
+            .help(Text(.notesMathHelp(model.meta.math.label)))
+            .popover(isPresented: $showsMath, arrowEdge: .bottom) { MathPalette(model: palette, writing: writing) }
+            NoteLinkMenu(model: model)
+            if writing {
+                Button {
+                    showsAssets.toggle()
+                } label: {
+                    Label(.notesAssets, systemImage: "photo.on.rectangle").foregroundStyle(
+                        showsAssets ? accent.color : Theme.Palette.textSecondary)
+                }
+                .help(Text(.notesAssetsHelp))
+                Button {
+                    showInputGuide(model.meta.math)
+                } label: {
+                    Label(.notesGuideTitle, systemImage: "keyboard")
+                }
+                .help(Text(.notesGuideTitle))
+            }
+            outlineButton
+            PageMenuButton(inBar: true) {
+                NoteMenu(courseId: model.course.id, note: model.note, host: .own, moves: moves, save: model.saveIfDirty)
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            PageBar {
-                NotePanesPicker(panes: $panes, wide: wide)
-            } trailing: {
-                if let session = model.unfinishedReview {
-                    Button {
-                        model.finishReview(session)
-                    } label: {
-                        Label(.notesReviewDone, systemImage: "checkmark.circle").labelStyle(.titleAndIcon).padding(
-                            .horizontal, Theme.Space.s)
-                    }
-                    .help(Text(.notesReviewDoneHelp))
-                }
-                Button {
-                    palette.fence = writing ? outline.views.editor?.caretFence : nil
-                    showsMath.toggle()
-                } label: {
-                    Label(String(localized: .notesMathLabel(model.meta.math.label)), systemImage: "function")
-                }
-                .help(Text(.notesMathHelp(model.meta.math.label)))
-                .popover(isPresented: $showsMath, arrowEdge: .bottom) { MathPalette(model: palette, writing: writing) }
-                NoteLinkMenu(model: model)
-                if writing {
-                    Button {
-                        showsAssets.toggle()
-                    } label: {
-                        Label(.notesAssets, systemImage: "photo.on.rectangle").foregroundStyle(
-                            showsAssets ? accent.color : Theme.Palette.textSecondary)
-                    }
-                    .help(Text(.notesAssetsHelp))
-                    Button {
-                        showInputGuide(model.meta.math)
-                    } label: {
-                        Label(.notesGuideTitle, systemImage: "keyboard")
-                    }
-                    .help(Text(.notesGuideTitle))
-                }
-                outlineButton
-                PageMenuButton(inBar: true) {
-                    NoteMenu(courseId: model.course.id, note: model.note, host: .own, moves: moves, save: model.saveIfDirty)
-                }
-            }
+            if !phone { bar }
             if writing && showsAssets && !traySheet {
                 AssetTray(model: tray)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -112,7 +118,18 @@ struct NoteEditor: View {
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
+            // 본문이 위아래의 떠 있는 막대 밑으로 지나가도록 안전 영역 밖까지 그린다. 노트 끝은 아래 여백(overscroll)이 있어 탭 막대 위로 올라온다.
+            .environment(\.obscuredTop, phone ? obscuredTop : 0)
+            .ignoresSafeArea(.container, edges: phone ? .vertical : [])
+            // 안전 영역을 무시한 안쪽에서는 0으로 읽히므로 바깥에서 잰다.
+            .onGeometryChange(for: CGFloat.self) {
+                $0.safeAreaInsets.top
+            } action: {
+                obscuredTop = $0
+            }
         }
+        // iPhone에서는 도구 막대가 본문 위에 떠서, 본문이 막대 아래로 지나간다.
+        .safeAreaBar(edge: .top, spacing: 0) { if phone { bar } }
         .onGeometryChange(for: Bool.self) {
             $0.size.width >= NotePanes.sideBySide
         } action: {

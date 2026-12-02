@@ -8,6 +8,8 @@ extension EnvironmentValues {
 extension EnvironmentValues {
     // 좁은 창의 탭 막대 틀 안이다. 위 막대가 뒤로, 제목, 도구를 맡아 화면은 열 단추와 빠른 추가 칸을 두지 않는다.
     @Entry var phoneShell = false
+    // 떠 있는 막대 밑까지 그리는 UIKit 스크롤 뷰가 내용을 내려 둘 높이다. SwiftUI가 안전 영역을 넘겨주지 않아서 직접 준다.
+    @Entry var obscuredTop: CGFloat = 0
 }
 
 extension EnvironmentValues {
