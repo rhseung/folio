@@ -745,6 +745,8 @@ final class ClaudeModel {
             dismiss(message: id, only: index, to: false, course: course)
         case "dismissall":
             dismiss(message: id, only: nil, to: true, course: course)
+        case "stop":
+            if let chat { workspace.jobs.cancel(.proposals(chat: chat.id)) }
         case "retry":
             retry(course: course)
         case "edit":
@@ -770,7 +772,7 @@ final class ClaudeModel {
         return Self.html(
             chat, partial: sending && answering == chatID ? partial : nil, busy: sending || !applying.isEmpty,
             shownContext: shownContext, openChanges: openChanges, superseded: superseded(chat), applying: applying,
-            callouts: CalloutTable(workspace.settings), render: rendered,
+            job: workspace.job(.proposals(chat: chat.id)), callouts: CalloutTable(workspace.settings), render: rendered,
             describe: { queued.contains($0) ? self.queuedLine($0) : self.describe($0) })
     }
 
@@ -899,7 +901,7 @@ final class ClaudeModel {
         guard let doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message }),
             let proposals = doc.model.messages[m].proposals, proposals.indices.contains(index),
-            case let proposal = proposals[index], proposal.applied != true, !applying.contains(ref),
+            case let proposal = proposals[index], proposal.applied != true, applying.isEmpty,
             let action = workspace.action(proposal)
         else { return }
 
@@ -915,7 +917,7 @@ final class ClaudeModel {
         let done = workspace.summary(action)
         let picked = Picked(ref: ref, proposal: proposal, action: action)
         applying.insert(ref)
-        applyTask = Task { [self] in
+        start(in: doc.model.id) { [self] in
             if await run([picked], in: doc.model.id, course: course) == 1 { status = String(localized: .claudeStatusApplied(done)) }
         }
     }
@@ -923,7 +925,7 @@ final class ClaudeModel {
     // 거절은 파일을 바꾸지 않고 대화에만 남기므로 묻지 않는다. 되돌리면 다시 승인을 기다린다. `only`가 없으면 그 답에서
     // 기다리는 제안을 모두 거절한다.
     func dismiss(message: UUID, only index: Int?, to dismissed: Bool, course: LoadedCourse?) {
-        guard var doc = current, let m = doc.model.messages.firstIndex(where: { $0.id == message }),
+        guard applying.isEmpty, var doc = current, let m = doc.model.messages.firstIndex(where: { $0.id == message }),
             let proposals = doc.model.messages[m].proposals
         else { return }
         let replaced = superseded(doc.model)
@@ -939,7 +941,7 @@ final class ClaudeModel {
     }
 
     func applyAll(message: UUID, course: LoadedCourse?, confirmed: Bool) {
-        guard let doc = current,
+        guard applying.isEmpty, let doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message })
         else { return }
         let proposals = doc.model.messages[m].proposals ?? []
@@ -950,7 +952,7 @@ final class ClaudeModel {
         guard !picked.isEmpty else { return }
         // 검사하는 동안에도 고른 제안은 진행 중으로 보인다. 그사이 같은 제안을 다시 누르지 못한다.
         applying.formUnion(picked.map(\.ref))
-        applyTask = Task { [self] in
+        start(in: doc.model.id) { [self] in
             // 일반 dry run은 course.json을 다음 제안으로 넘기지만 파일은 쓰지 않는다. 그래서 답이 먼저 만드는 노트 위에
             // 쌓인 제안은 그 노트가 있는 staged copy에서 다시 검사한다.
             let (actions, seeds) = (picked.map(\.action), picked.map(\.proposal.id))
@@ -981,6 +983,16 @@ final class ClaudeModel {
         return (questions.prefix(shown) + [String(localized: .claudeProposalConfirmMore(questions.count - shown))]).joined(separator: "\n")
     }
 
+    // 제안 적용은 대화의 일(`Jobs`)로 돌려 멈추기 단추로 멈출 수 있게 한다. 대화마다 한 번에 하나만 돈다.
+    private func start(in chat: UUID, _ work: @escaping @MainActor () async -> Void) {
+        let key = Jobs.Key.proposals(chat: chat)
+        guard workspace.jobs.start(key, work) else {
+            applying = []
+            return
+        }
+        applyTask = workspace.jobs.task(key)
+    }
+
     private struct Picked: Sendable {
         var ref: ProposalRef
         var proposal: ActionProposal
@@ -994,7 +1006,7 @@ final class ClaudeModel {
     // (`Workspace.compiled`). 둘 다 쓰기 잠금 밖에서 해서, 그사이 화면의 쓰기가 기다리지 않는다.
     private func run(_ picked: [Picked], in chat: UUID, course: LoadedCourse?) async -> Int {
         applying.formUnion(picked.map(\.ref))
-        var rest = picked[...], applied = 0, told: [String] = [], failure: String?
+        var rest = picked[...], applied = 0, told: [String] = [], failure: String?, stopped = false
         queue: while var next = rest.first {
             do {
                 if let building = next.action as? any TexBuilding, !building.isBuilt {
@@ -1013,6 +1025,8 @@ final class ClaudeModel {
                     next.action = built.action
                     told += [built.undrawn].compactMap { $0 }
                 }
+                // 멈추면 빌드한 PDF를 Study에 두는 액션을 돌리지 않는다. 빌드는 임시 빌드 폴더에만 쓰므로 쓰다 만 파일이 남지 않는다.
+                try Task.checkCancellation()
                 let done = workspace.summary(next.action)
                 do { try await workspace.runOutside(next.action, proposal: next.proposal) } catch let e as ActionError where e == .applied {
                 }
@@ -1021,6 +1035,9 @@ final class ClaudeModel {
                     $0.failure = nil
                     $0.done = done
                 }
+            } catch is CancellationError {
+                stopped = true
+                break queue
             } catch {
                 failure = workspace.explain(error)
                 break queue
@@ -1038,6 +1055,8 @@ final class ClaudeModel {
         applying.subtract(rest.map(\.ref))
         let lines = told + [failure].compactMap { $0 }
         if !lines.isEmpty { workspace.error = lines.joined(separator: "\n") }
+        // 사용자가 멈췄으면 제안에 이유를 남기지 않는다. 멈춘 제안은 다시 적용할 수 있다.
+        if stopped { status = String(localized: .claudeStatusApplyStopped) }
         return applied
     }
 
@@ -1109,7 +1128,7 @@ final class ClaudeModel {
     // 페이지가 바뀐 말풍선만 갈아끼우게 한다(sources/web/src/reader.js).
     static func html(
         _ chat: Chat, partial: String? = nil, busy: Bool = false, shownContext: Set<UUID> = [], openChanges: Bool = false,
-        superseded: Set<ProposalRef> = [], applying: Set<ProposalRef> = [],
+        superseded: Set<ProposalRef> = [], applying: Set<ProposalRef> = [], job: JobRun? = nil,
         callouts: CalloutTable = .standard,
         render: (String, CalloutTable) -> String = { HTMLRenderer.render(answer: $0, callouts: $1) },
         describe: (ActionProposal) -> ProposalLine = { ProposalLine(text: $0.command) }
@@ -1126,6 +1145,30 @@ final class ClaudeModel {
             let rows = items.map { "<li>" + escape($0) + "</li>" }.joined()
             return items.isEmpty ? "" : #"<div class="label">\#(escape(String(localized: title)))</div><ul>\#(rows)</ul>"#
         }
+        // 적용하는 동안에는 대화의 다른 단추도 끈다. 앞의 제안이 쓰는 중에 다른 제안이 같은 과목을 바꾸지 않게 하기 위해서다.
+        // 자리는 그대로 두어 줄이 흔들리지 않는다.
+        let locked = !applying.isEmpty
+        func button(_ kind: String, _ href: String, _ label: String) -> String {
+            locked
+                ? #"<a class="\#(kind) disabled" aria-disabled="true">\#(label)</a>"#
+                : #"<a class="\#(kind)" href="\#(href)">\#(label)</a>"#
+        }
+        // 진행 중 표시는 `Theme.Motion.spinnerDelay`가 지나야, 멈추기 단추는 설정한 시간이 지나야 보인다. 페이지를 다시 그리면
+        // 남은 시간을 다시 재므로 CSS 애니메이션이 처음부터 다시 돌아도 같은 때에 나타난다.
+        func wait(_ after: TimeInterval) -> String {
+            let left = job.map { after - Date.now.timeIntervalSince($0.started) } ?? 0
+            return "--wait: \(Int((Swift.max(0, left) * 1000).rounded()))ms"
+        }
+        // 멈추기는 대화의 일 전체를 멈춘다. 단추는 지금 적용하는 첫 제안에만 둔다.
+        func stop(_ message: UUID) -> String {
+            guard let job, !job.stopping else { return "" }
+            let wait = wait(Swift.max(job.stopAfter, Theme.Motion.spinnerDelay))
+            return #"<a class="stop" href="folio://action/stop/\#(message)" style="\#(wait)">\#(String(localized: .commonStop))</a>"#
+        }
+        let firstRunning = chat.messages.lazy.compactMap { m in
+            (m.proposals ?? []).indices.first { applying.contains(ProposalRef(message: m.id, index: $0)) }
+                .map { ProposalRef(message: m.id, index: $0) }
+        }.first
         func card(_ m: ChatMessage, _ i: Int, _ p: ActionProposal) -> String {
             var line = describe(p)
             let ref = ProposalRef(message: m.id, index: i)
@@ -1137,28 +1180,29 @@ final class ClaudeModel {
             }
             let dismissed = p.applied != true && p.dismissed == true
             // 적용할 수 없는 제안도 거절할 수 있다. 그렇지 않으면 기다리는 목록에서 뺄 길이 없다.
-            let reject = #"<a class="no" href="folio://action/dismiss/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalDismiss))</a>"#
-            let button =
+            let reject = button("no", "folio://action/dismiss/\(m.id)/\(i)", String(localized: .claudeProposalDismiss))
+            let ends =
                 p.applied == true
                 ? #"<span class="done">\#(String(localized: .claudeProposalApplied))</span>"#
                 : running
-                    ? #"<span class="busy">\#(String(localized: .claudeProposalApplying))</span>"#
+                    ? #"<span class="busy" style="\#(wait(Theme.Motion.spinnerDelay))">\#(String(localized: .claudeProposalApplying))</span>"#
+                        + (ref == firstRunning ? stop(m.id) : "")
                     : dismissed
                         ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
-                            + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
+                            + button("undo", "folio://action/restore/\(m.id)/\(i)", String(localized: .claudeProposalRestore))
                         : replaced
                             ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
                             : reject
                                 + (line.refusal.map { _ in
                                     #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
                                 }
-                                    ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
+                                    ?? button("yes", "folio://action/apply/\(m.id)/\(i)", String(localized: .claudeProposalApply)))
             let why = p.applied == true || running || replaced || dismissed ? nil : line.refusal ?? p.failure
             let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
             let change = replaced || dismissed ? "" : line.change.map { changeHTML($0, open: openChanges) } ?? ""
             // 단추는 바뀌는 내용 뒤에 둔다. 카드의 격자가 이 순서로 자리를 정해 단추가 늘 오른쪽 아래에 온다.
             return
-                #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="what">\#(escape(line.text))\#(reason)</div>\#(change)<span class="buttons">\#(button)</span></div>"#
+                #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="what">\#(escape(line.text))\#(reason)</div>\#(change)<span class="buttons">\#(ends)</span></div>"#
         }
         // 앞의 답에 남은 제안은 대화가 길어지면 한참 위에 있다. 승인도 거절도 하지 않은 것은 대화 끝에 다시 보여, 올라가
         // 찾지 않고 고르게 한다. 마지막 답의 제안은 이미 끝에 있으므로 뺀다.
@@ -1198,12 +1242,12 @@ final class ClaudeModel {
                     let dismissAll =
                         waiting < 2
                         ? ""
-                        : #"<a class="dismiss-all" href="folio://action/dismissall/\#(m.id)">\#(String(localized: .claudeProposalDismissAll))</a>"#
+                        : button("dismiss-all", "folio://action/dismissall/\(m.id)", String(localized: .claudeProposalDismissAll))
 
                     let applyAll =
                         offered < 2
                         ? ""
-                        : #"<a class="apply-all" href="folio://action/applyall/\#(m.id)">\#(String(localized: .claudeProposalApplyAll(offered)))</a>"#
+                        : button("apply-all", "folio://action/applyall/\(m.id)", String(localized: .claudeProposalApplyAll(offered)))
                     let sent = index > 0 && chat.messages[index - 1].role == .user ? chat.messages[index - 1].context : []
                     let reads = m.reads ?? []
                     var icons = icon("copy", m.id, .claudeAnswerCopy, copyIcon)
@@ -1283,11 +1327,15 @@ final class ClaudeModel {
               border-top-color: var(--text-2); animation: turn 0.8s linear infinite; }
             @keyframes turn { to { transform: rotate(360deg); } }
             @media (prefers-reduced-motion: reduce) { .proposal .busy::before { animation: none; } }
+            .proposal .busy, .proposal .buttons a.stop { visibility: hidden; animation: appear 0s linear var(--wait, 0ms) forwards; }
+            @keyframes appear { to { visibility: visible; } }
+            .proposal .buttons a.disabled, .actions .ends a.disabled { opacity: \(Theme.Opacity.disabled); cursor: default; pointer-events: none; }
             .proposal .buttons, .actions .ends { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
             .proposal .buttons a, .actions .ends a { display: inline-block; padding: 4px 12px; border-radius: 999px;
               font-size: 12px; font-weight: 600; white-space: nowrap; background-image: none; }
             .proposal .buttons a.yes, .actions a.apply-all { background-color: \(tint); color: var(--accent-ink); }
-            .proposal .buttons a.no, .proposal .buttons a.undo, .actions a.dismiss-all { background-color: var(--wash); color: var(--text-2); }
+            .proposal .buttons a.no, .proposal .buttons a.undo, .proposal .buttons a.stop, .actions a.dismiss-all {
+              background-color: var(--wash); color: var(--text-2); }
             .proposal .buttons a:hover, .actions .ends a:hover { background-image: none; border-radius: 999px; filter: brightness(0.94); }
             .proposal.dismissed .what { color: var(--text-3); text-decoration: line-through; }
             .proposal .why { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }

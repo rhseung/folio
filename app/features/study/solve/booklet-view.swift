@@ -82,12 +82,11 @@ struct BookletView: View {
     // 좁은 칸에서는 단추가 요약 아래로 내려간다.
     var footer: some View {
         FoldingRow {
-            Text(model.notice ?? model.footer).font(Theme.Typeface.caption)
+            Text(model.notice ?? model.progress ?? model.footer).font(Theme.Typeface.caption)
                 .foregroundStyle(model.notice == nil ? Theme.Palette.textTertiary : Theme.Palette.warning)
         } control: {
-            if model.building { ProgressView().controlSize(.small) }
             if model.asksToReplace { Button(.solveCollectionReplace) { model.replace() }.buttonStyle(.secondary) }
-            Button(model.makeTitle) { Task { await model.make() } }.buttonStyle(.prominent).disabled(!model.canMake)
+            RunningButton(model.makeTitle, run: model.makeRun, disabled: !model.canMake) { model.startMaking() }.buttonStyle(.prominent)
         }
     }
 

@@ -153,14 +153,13 @@ final class SolveSheetModel {
 
     // MARK: Collection
 
-    var collectionTitle: String {
+    var collectionTitle: String { String(localized: collection == nil ? .solveCollectionBuild : .solveCollectionRebuild) }
+
+    // 만드는 동안 단추는 스피너만 보이므로 어느 단계인지는 설명 줄에 쓴다. 단추 글자를 바꾸면 단추 폭이 흔들린다.
+    var collectionDetail: String {
         if let drawing { return String(localized: .solveCollectionDrawing(drawing.done, drawing.total)) }
         if let translating { return String(localized: .solveCollectionTranslating(translating.done, translating.total)) }
         if buildingCollection { return String(localized: .solveCollectionBuilding) }
-        return String(localized: collection == nil ? .solveCollectionBuild : .solveCollectionRebuild)
-    }
-
-    var collectionDetail: String {
         if let collectionFailure { return collectionFailure }
         if heldCollection != nil { return String(localized: .solveCollectionReplaceDetail) }
         if undrawn > 0, collection != nil { return String(localized: .solveCollectionUndrawn(undrawn)) }
@@ -169,6 +168,11 @@ final class SolveSheetModel {
     }
 
     var asksToReplaceCollection: Bool { heldCollection != nil }
+
+    private var jobKey: Jobs.Key { .practice(course: course) }
+    var collectionRun: JobRun? { workspace.job(jobKey) }
+
+    func startCollection() { workspace.jobs.start(jobKey) { [self] in await buildCollection() } }
 
     // Claude가 있으면 먼저 그림을 다시 그리고 빠진 풀이를 쓴다. 고른 문제에 노트의 정리가 있으면 정리와 그 노트의 제목을 영어로
     // 옮기고, 옮기지 못하면 만들지 않는다. 그림 그리기와 Tectonic 컴파일은 화면 밖에서 하고, 만든 PDF를 액션에 넘긴다
@@ -192,10 +196,13 @@ final class SolveSheetModel {
                 undrawn = outcome.failed
             }
         }
+        // 멈추면 다음 단계로 가지 않는다. 앞 단계가 쓴 그림과 번역은 하나하나가 다 쓴 파일이라 남겨도 된다.
+        if Task.isCancelled { return }
         let english = await CollectionTranslating(workspace: workspace, course: course, client: client).run(picked: problems) {
             [weak self] done, total in self?.translating = (done, total)
         }
         translating = nil
+        if Task.isCancelled { return }
         if let refusal = english.refusal {
             collectionFailure = refusal
             return
@@ -205,6 +212,8 @@ final class SolveSheetModel {
             let built = try await workspace.prebuilt(ProblemCollectionBuild(course: course, problems: problems))
             if let undrawn = built.undrawn { workspace.error = undrawn }
             place(built.action)
+        } catch is CancellationError {
+            return
         } catch {
             collectionFailure = workspace.explain(error)
         }

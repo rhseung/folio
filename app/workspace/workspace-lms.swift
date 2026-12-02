@@ -36,6 +36,12 @@ extension Workspace {
     // LMS에서 낸 받은 과제는 묻지 않고 제출함으로 바꾼다. 파일을 옮기거나 지우지 않고, 기록이 남아 되돌릴 수 있다.
     // 처음 보는 강의실은 지금 있는 자료와 공지를 숨긴다. 그래야 새 학기에 오래된 글 수백 개를 제안하지 않는다. 남은 과제는
     // 계속 제안한다.
+    // 사용자가 누른 "지금 확인"이다. 일(`Jobs`)로 돌려 진행 중을 보이고 멈출 수 있게 한다. 주기 확인과 같은 읽기를 쓰므로,
+    // 주기 확인이 도는 중이면 `LMSConnection.sync`가 두 번째 읽기를 시작하지 않는다.
+    func startLMSSync() { jobs.start(.lms) { [self] in await syncLMS() } }
+
+    var lmsSyncRun: JobRun? { job(.lms) }
+
     func syncLMS() async {
         let (known, files, at) = (settings.lms, courses.map(\.file), now)
         guard
@@ -43,6 +49,7 @@ extension Workspace {
                 LMSInbox.pagesToRead($0, settings: known, courses: files, now: at)
             })
         else { return }
+        if Task.isCancelled { return }
         let new = settings.lms.unseen(in: snapshot).map(\.id)
         if !new.isEmpty { run(LMSSeen(classrooms: new, items: new.flatMap(snapshot.current(in:)).map(\.description))) }
         let submitted = LMSInbox.submissions(snapshot, settings: settings.lms, courses: courses.map(\.file))

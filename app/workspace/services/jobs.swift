@@ -29,6 +29,8 @@ final class Jobs {
 
     func isRunning(_ key: Key) -> Bool { running[key] != nil }
 
+    func task(_ key: Key) -> Task<Void, Never>? { running[key]?.task }
+
     // 이미 같은 키의 일이 돌고 있으면 시작하지 않고 false를 돌려준다. 일은 main actor에서 시작하고, 끝나면 목록에서 빠진다.
     // 멈추면 일의 Task가 취소된다. 일은 기다린 뒤 쓰기 전에 `Task.isCancelled`를 보고 그만둔다.
     @discardableResult

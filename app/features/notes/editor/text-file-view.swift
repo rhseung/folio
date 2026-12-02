@@ -134,9 +134,8 @@ struct TextFileView: View {
                 Text(model.errors.isEmpty ? .textFileNoPdfBuildPad : .textFileNoPdfErrors)
                 #endif
             } actions: {
-                Button(.textFileBuild) { Task { await model.build() } }
+                RunningButton(String(localized: .textFileBuild), run: model.buildRun, disabled: !model.canBuild) { model.startBuild() }
                     .buttonStyle(.prominent)
-                    .disabled(!model.canBuild)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -152,15 +151,12 @@ struct TextFileView: View {
         PageBar {
             if model.isTex { NotePanesPicker(panes: $panes, wide: wide) }
             if model.isTex {
-                Button(.textFileBuild, systemImage: "hammer") { Task { await model.build() } }
+                RunningButton(.textFileBuild, systemImage: "hammer", run: model.buildRun, disabled: !model.canBuild) { model.startBuild() }
                     #if os(macOS)
                 .help(Text(.textFileBuildHelp))
                     #endif
                     .shortcut(.texBuild)
-                    .disabled(!model.canBuild)
-                if model.building {
-                    ProgressView().controlSize(.small).padding(.horizontal, Theme.Space.xs)
-                } else if !model.errors.isEmpty {
+                if !model.building, !model.errors.isEmpty {
                     Text(.textFileErrorCount(model.errors.count)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.danger)
                 }
             }
@@ -184,7 +180,7 @@ struct TextFileView: View {
 
     var texBuild: (@MainActor () -> Void)? {
         guard model.isTex else { return nil }
-        let build: @MainActor () -> Void = { Task { await model.build() } }
+        let build: @MainActor () -> Void = { model.startBuild() }
         return build
     }
 

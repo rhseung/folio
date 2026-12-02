@@ -115,8 +115,10 @@ struct SolveSheet: View {
                     .buttonStyle(.secondary)
             } else {
                 // 노트의 문제집은 PDF가 없어졌으면 문제를 다시 골라 만든다.
-                Button(model.collectionTitle) { if let onRemake { onRemake() } else { Task { await model.buildCollection() } } }
-                    .buttonStyle(.prominent).disabled(model.buildingCollection)
+                RunningButton(model.collectionTitle, run: model.collectionRun) {
+                    if let onRemake { onRemake() } else { model.startCollection() }
+                }
+                .buttonStyle(.prominent)
             }
         }
         .fixedSize()
