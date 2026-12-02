@@ -32,16 +32,25 @@ extension RootView {
     // NavigationSplitView를 쓰지 않는다. 화면들에는 NavigationStack이 없어 그 toolbar를 채우지 못했고, 창에 검색, 탭, 도구가
     // 보이지 않았다.
     func padShell(@ViewBuilder content: () -> some View) -> some View {
+        let page = content()
+        return GeometryReader { window in
+            // 세로로 세운 iPad는 본문 폭이 모자라 사이드바를 조금 좁힌다.
+            let side = window.size.width < window.size.height ? Theme.Size.sidebarNarrow : Theme.Size.sidebar
+            padColumns(side: side, page: page)
+        }
+    }
+
+    func padColumns(side: CGFloat, page: some View) -> some View {
         VStack(spacing: 0) {
-            padRow
+            padRow(side: side)
             HStack(spacing: 0) {
                 if sidebarOpen {
                     sidebar
                         .scrollContentBackground(.hidden)
-                        .frame(width: Theme.Size.sidebar)
+                        .frame(width: side)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
-                content()
+                page
                     .padding([.trailing, .bottom], Theme.Size.panelInset)
                     .padding(.leading, sidebarOpen ? 0 : Theme.Size.panelInset)
             }
@@ -51,7 +60,7 @@ extension RootView {
         .animation(Theme.Motion.standard, value: sidebarOpen)
     }
 
-    var padRow: some View {
+    func padRow(side: CGFloat) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: Self.historyGap) {
                 Button(sidebarOpen ? .rootSidebarClose : .rootSidebarOpen, systemImage: "sidebar.leading") { sidebarOpen.toggle() }
@@ -78,10 +87,13 @@ extension RootView {
         .padding(.leading, padLead)
         .padding(.trailing, TitleRowEdges.trailing)
         .frame(height: Theme.Size.toolbarRow)
+        // 탭과 본문 패널 사이를 왼쪽 버튼 묶음과 검색 칸 사이(줄 안의 4pt와 이 8pt)와 같게 둔다.
+        .padding(.bottom, Theme.Space.s)
         .onGeometryChange(for: CGFloat.self, of: { $0.containerCornerInsets.topLeading.width }) { windowControls = $0 }
         .onChange(of: padLead, initial: true) { _, lead in row.leadingX = lead }
         .onChange(of: windowWidth, initial: true) { _, width in row.windowWidth = width }
-        .onChange(of: sidebarOpen, initial: true) { row.panelEdge = panelEdge }
+        .onChange(of: sidebarOpen, initial: true) { row.panelEdge = sidebarOpen ? side : Theme.Size.panelInset }
+        .onChange(of: side) { row.panelEdge = sidebarOpen ? side : Theme.Size.panelInset }
     }
 
     var padLead: CGFloat { max(TitleRowEdges.lead(fullScreen: true), windowControls) }

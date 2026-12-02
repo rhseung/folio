@@ -157,6 +157,7 @@ enum Theme {
         #endif
         static func chrome(_ mac: CGFloat) -> CGFloat { (mac * chromeScale / 2).rounded() * 2 }
         static let sidebar: CGFloat = chrome(216)
+        static let sidebarNarrow: CGFloat = chrome(196)
         static let sidebarRow: CGFloat = chrome(32)
         static let claudePanel: CGFloat = 380
         static let fab: CGFloat = 44
@@ -195,7 +196,12 @@ enum Theme {
         #endif
         // 탭은 탭 줄을 이름이 있는 탭 수로 나눈 폭이고, 이 두 값 사이로 묶는다(`TabFit`, 사파리와 같다).
         static let tabMin: CGFloat = chrome(120)
-        static let tabMax: CGFloat = chrome(280)
+        // iPad는 창이 좁고 탭이 하나일 때가 많아 Mac의 280pt에 배율을 곱하면 탭 하나가 줄의 절반을 차지했다.
+        #if os(iOS)
+        static let tabMax: CGFloat = 200
+        #else
+        static let tabMax: CGFloat = 280
+        #endif
         // 칸이 여럿인 탭에서 칸 하나가 아이콘 옆에 이름 몇 글자를 둘 수 있는 폭이다. 이보다 좁으면 칸 아이콘만 둔다.
         static let paneName: CGFloat = chrome(72)
         // `windowMin`보다 좁으면 세 열이 페이지의 그림을 가늘게 눌렀다. 고정된 기본 크기가 노트북 화면보다 넓으면

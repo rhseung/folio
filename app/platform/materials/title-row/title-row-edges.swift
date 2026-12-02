@@ -13,8 +13,10 @@ enum TitleRowEdges {
     static let trailing = (Theme.Size.toolbarRow - Theme.Size.toolbarButton) / 2
 }
 #else
+// iPad의 창 줄은 사이드바의 검색 칸과 행의 선택 바탕과 같은 세로선(8pt)에서 시작하고, 오른쪽도 같은 값을 둔다. 16pt일 때 사이드바 접기 버튼이 그
+// 아래 칸들보다 안쪽에 서서 줄이 어긋나 보였다.
 enum TitleRowEdges {
-    static func lead(fullScreen: Bool) -> CGFloat { Theme.Space.l }
-    static let trailing = Theme.Space.l
+    static func lead(fullScreen: Bool) -> CGFloat { Theme.Space.s }
+    static let trailing = Theme.Space.s
 }
 #endif

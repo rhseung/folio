@@ -11,6 +11,9 @@ struct PointingButtonStyle<Base: PrimitiveButtonStyle>: PrimitiveButtonStyle {
         Button(configuration).buttonStyle(base)
             #if os(macOS)
         .pointerStyle(isEnabled ? .link : nil)
+            #else
+        // 창의 `.controlSize(.large)`는 Mac의 버튼을 키우려는 값인데, iPad에서는 시스템 버튼이 48pt가 된다. 본문 버튼은 32pt다.
+        .controlSize(.small)
             #endif
     }
 }
