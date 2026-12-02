@@ -10,6 +10,9 @@ pre-commit:
     swiftlint:
       priority: 2
       glob: "*.swift"
+      # SwiftLint는 생성 폴더를 빼므로, 생성 파일만 커밋하면 검사할 파일이 없다는 오류로 실패한다.
+      exclude:
+        - "**/generated/**"
       run: mise exec -- swiftlint lint --quiet --strict --force-exclude --baseline .swiftlint-baseline.json {staged_files}
     folio-lint:
       priority: 3
