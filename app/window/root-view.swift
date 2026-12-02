@@ -212,7 +212,9 @@ struct RootView: View {
             } else {
                 shell {
                     detail
-                        .controlSize(.large)
+                        #if os(macOS)
+                    .controlSize(.large)
+                        #endif
                         .environment(\.showSettings) { showSettings($0) }
                         .environment(\.showInputGuide) { showInputGuide($0) }
                         .background {
