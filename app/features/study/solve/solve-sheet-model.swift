@@ -241,6 +241,16 @@ final class SolveSheetModel {
         if isMock, started == nil { started = workspace.now }
     }
 
+    // 채점 전에는 풀이집을 접은 행 안에 둔다. 푸는 동안 눈에 띄지 않게 하되, 중간에 멈추고 맞춰 볼 길은 남긴다.
+    var foldsSolutions: Bool {
+        !isGraded && !buildingCollection && !asksToReplaceCollection && collection?.solutionsMaterial != nil
+    }
+
+    var solutionsName: String? {
+        guard let id = collection?.solutionsMaterial else { return nil }
+        return workspace.course(course)?.file.materials.first { $0.id == id }.map { URL(filePath: $0.path).lastPathComponent }
+    }
+
     func openCollection(solutions: Bool, _ openLink: OpenLinkAction) {
         guard let id = solutions ? collection?.solutionsMaterial : collection?.problemsMaterial else { return }
         openLink(AppLink(.material, id), in: .beside, course: course)
