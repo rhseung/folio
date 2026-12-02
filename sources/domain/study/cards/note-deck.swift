@@ -8,6 +8,8 @@ public struct NoteDeck: Sendable, Equatable {
         public var section: String?
         public var cards: [CourseStudy.CardRecord]
         public var read: Int
+        // 이 시험의 정독으로 센 카드마다 그 카드의 마지막 답(맞음이면 true)이다. 칸은 이 카드를 답한 면으로 다시 연다.
+        public var answers: [UUID: Bool]
         public var id: String { section ?? "" }
 
         public var progress: PlanProgress { PlanProgress(done: read, total: cards.count) }
@@ -23,7 +25,11 @@ public struct NoteDeck: Sendable, Equatable {
 
 extension CourseStudy.CardRecord {
     // 공부일 `day`부터 한 번이라도 넘긴 카드다. `day`가 없으면 넘긴 적이 있는 카드다.
-    public func isRead(since day: LocalDate?) -> Bool { flips.contains { flip in day.map { flip.day >= $0 } ?? true } }
+    public func isRead(since day: LocalDate?) -> Bool { lastAnswer(since: day) != nil }
+
+    // `isRead(since:)`가 센 카드의 마지막 답이다. 같은 줄을 보아야 머리의 넘긴 수와 답한 면으로 보이는 카드 수가 맞는다.
+    // 무른 줄은 `flips`에 없으므로, 오늘 답을 무른 카드는 그 전 공부일의 답이 남아 있을 때만 답한 카드다.
+    public func lastAnswer(since day: LocalDate?) -> Bool? { flips.last { flip in day.map { flip.day >= $0 } ?? true }?.known }
 }
 
 extension Exam {
@@ -66,7 +72,9 @@ extension CourseStudy {
         return NoteDeck(
             groups: order.compactMap { section in
                 guard let cards = bySection[section] else { return nil }
-                return NoteDeck.Group(section: section, cards: cards, read: cards.count { $0.isRead(since: since) })
+                let answers = Dictionary(
+                    uniqueKeysWithValues: cards.compactMap { record in record.lastAnswer(since: since).map { (record.card.id, $0) } })
+                return NoteDeck.Group(section: section, cards: cards, read: answers.count, answers: answers)
             })
     }
 }
