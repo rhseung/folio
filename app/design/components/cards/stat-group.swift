@@ -14,7 +14,8 @@ struct StatGroup: View {
 
     let items: [Item]
 
-    static let itemRoom: CGFloat = 128
+    // 칸 하나가 "기말고사 D-12"나 "범위 문제 13개 중 4개"를 자르지 않는 폭이다. 128pt일 때 세운 iPad(본문 약 530pt)가 네 칸 줄을 골라 값이 잘렸다.
+    static let itemRoom: CGFloat = 160
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
