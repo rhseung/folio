@@ -13,10 +13,12 @@ public struct ActionProposal: Codable, Hashable, Sendable {
     public var after: [Int]?
     // 사용자가 거절했다. 승인을 기다리는 목록에서 빠지고, 되돌리면 다시 기다린다. 이 값이 생기기 전의 대화 파일에는 없다.
     public var dismissed: Bool?
+    // 적용하기 직전에 만든 완료 문구다. 지우는 제안은 적용한 뒤에 대상이 없어 이름을 찾지 못하고 UUID를 보이기 때문이다.
+    public var done: String?
 
     public init(
         id: UUID? = nil, command: String, input: JSONValue, applied: Bool? = nil, failure: String? = nil, after: [Int]? = nil,
-        dismissed: Bool? = nil
+        dismissed: Bool? = nil, done: String? = nil
     ) {
         self.id = id
         self.command = command
@@ -25,6 +27,7 @@ public struct ActionProposal: Codable, Hashable, Sendable {
         self.failure = failure
         self.after = after
         self.dismissed = dismissed
+        self.done = done
     }
 
     // 이 그룹은 GIST 폴더 밖에 쓰거나(백업, 정리의 백업 사본, 가져오기의 원본) 오디오를 다시 쓴다. 사본의 쓰기

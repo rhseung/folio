@@ -601,7 +601,7 @@ final class ClaudeModel {
         if let action = workspace.action(proposal) {
             let pending = proposal.applied != true
             // 기다리는 제안은 할 일의 꼴로 보인다. 완료 문구 그대로면 이미 한 일처럼 읽힌다.
-            let summary = workspace.summary(action)
+            let summary = pending ? workspace.summary(action) : proposal.done ?? workspace.summary(action)
             line = ProposalLine(
                 text: pending ? ProposalPhrase.pending(summary) : summary, refusal: pending ? workspace.refusal(action) : nil,
                 change: pending ? change(proposal) : nil)
@@ -700,8 +700,9 @@ final class ClaudeModel {
             return
         }
 
+        let done = workspace.summary(action)
         run([Picked(ref: ref, proposal: proposal, action: action)][...], in: doc.model.id, course: course) { [self] applied in
-            if applied == 1 { status = String(localized: .claudeStatusApplied(workspace.summary(action))) }
+            if applied == 1 { status = String(localized: .claudeStatusApplied(done)) }
         }
     }
 
@@ -752,13 +753,20 @@ final class ClaudeModel {
             if let question = workspace.confirmation(action) { questions.append(question) }
         }
         if !confirmed, !questions.isEmpty {
-            confirming = PendingProposal(message: message, index: nil, question: questions.joined(separator: "\n"))
+            confirming = PendingProposal(message: message, index: nil, question: Self.question(questions))
             return
         }
 
         run(picked[...], in: doc.model.id, course: course) { [self] applied in
             if applied == picked.count { status = String(localized: .claudeStatusAppliedAll(applied)) }
         }
+    }
+
+    // 확인 창은 시스템 대화상자라 글이 길어도 스크롤하지 않고 창 밖으로 넘친다. 넘치면 단추가 창 밖에 그려져 눌리지 않는다.
+    // 그래서 몇 줄만 보이고 나머지는 개수로 센다. 제안마다의 문구는 패널에 남아 있다.
+    static func question(_ questions: [String], shown: Int = 3) -> String {
+        guard questions.count > shown + 1 else { return questions.joined(separator: "\n") }
+        return (questions.prefix(shown) + [String(localized: .claudeProposalConfirmMore(questions.count - shown))]).joined(separator: "\n")
     }
 
     private struct Picked: Sendable {
@@ -797,6 +805,7 @@ final class ClaudeModel {
                 }
                 return
             }
+            let done = workspace.summary(next.action)
             do {
                 do { _ = try workspace.runThrowing(next.action, proposal: next.proposal) } catch let e as ActionError where e == .applied {}
             } catch {
@@ -806,6 +815,7 @@ final class ClaudeModel {
             mark(next.ref, in: chat, course: course) {
                 $0.applied = true
                 $0.failure = nil
+                $0.done = done
             }
             applying.remove(next.ref)
             applied += 1
