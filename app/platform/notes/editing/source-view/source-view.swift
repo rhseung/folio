@@ -41,6 +41,7 @@ extension MarkdownEditor: UIViewRepresentable {
         view.openClaude = context.environment.openClaude
         context.coordinator.view = view
         view.load(text)
+        view.obscure(top: context.environment.obscuredTop)
         update(
             view, context.coordinator, accent: context.environment.accent, dark: context.environment.colorScheme == .dark,
             openLink: context.environment.openLink)
@@ -48,6 +49,7 @@ extension MarkdownEditor: UIViewRepresentable {
     }
 
     func updateUIView(_ view: SourceTextView, context: Context) {
+        view.obscure(top: context.environment.obscuredTop)
         update(
             view, context.coordinator, accent: context.environment.accent, dark: context.environment.colorScheme == .dark,
             openLink: context.environment.openLink)

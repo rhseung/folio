@@ -77,10 +77,12 @@ extension NotePreview: UIViewRepresentable {
             dark: context.environment.colorScheme == .dark,
             openLink: context.environment.openLink, select: context.environment.selectClaude,
             openClaude: context.environment.openClaude)
+        context.coordinator.page.view.scrollView.obscure(top: context.environment.obscuredTop)
         return context.coordinator.page.view
     }
 
     func updateUIView(_ view: PreviewWebView, context: Context) {
+        view.scrollView.obscure(top: context.environment.obscuredTop)
         update(
             context.coordinator.page, accent: context.environment.accent, callouts: context.environment.noteCallouts,
             dark: context.environment.colorScheme == .dark,
@@ -92,6 +94,20 @@ extension NotePreview: UIViewRepresentable {
 }
 #endif
 #if os(iOS)
+extension UIScrollView {
+    func obscure(top: CGFloat) {
+        guard contentInset.top != top || topEdgeEffect.style != .soft else { return }
+        let atTop = contentOffset.y <= -adjustedContentInset.top + 1
+        contentInsetAdjustmentBehavior = .never
+        contentInset.top = top
+        verticalScrollIndicatorInsets.top = top
+        if atTop { contentOffset.y = -top }
+        // 막대 밑을 지나는 내용은 시스템이 흐리게 덮는다. 기본값은 막대 높이만큼 불투명한 띠라 본문이 선에서 끊겨 보인다.
+        topEdgeEffect.style = .soft
+        bottomEdgeEffect.style = .soft
+    }
+}
+
 extension NotePreviewPage: WKUIDelegate {
     func webView(_ webView: WKWebView, contextMenuConfigurationFor element: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let url = element.linkURL, let link = AppLink(url: url) else { return nil }
