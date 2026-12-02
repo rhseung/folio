@@ -71,18 +71,19 @@ struct MaterialsView: View {
                 EmptyLine(String(localized: .materialsEmpty))
             }
             HStack(spacing: Theme.Space.s) {
-                if phone {
-                    Button(.materialsAddFiles) { picking = true }.buttonStyle(.prominent)
-                    Button(.materialsNewFileEllipsis) { model.startNewFile(in: nil) }.buttonStyle(.secondary)
-                    Button(.materialsTrack) { model.track() }.buttonStyle(.secondary)
-                } else {
-                    Button(.materialsAddFiles) { picking = true }
-                        .help(Text(.materialsAddFilesHelp))
-                    Button(.materialsNewFileEllipsis) { model.startNewFile(in: nil) }
-                        .help(Text(.materialsNewFileHelp))
-                    Button(.materialsTrack) { model.track() }
-                        .help(Text(.materialsTrackHelp))
-                }
+                #if os(iOS)
+                // 스타일 없는 버튼은 Mac에서 테두리 버튼이지만 iPad에서는 글자만 남아 버튼으로 보이지 않았다.
+                Button(.materialsAddFiles) { picking = true }.buttonStyle(.prominent)
+                Button(.materialsNewFileEllipsis) { model.startNewFile(in: nil) }.buttonStyle(.secondary)
+                Button(.materialsTrack) { model.track() }.buttonStyle(.secondary)
+                #else
+                Button(.materialsAddFiles) { picking = true }
+                    .help(Text(.materialsAddFilesHelp))
+                Button(.materialsNewFileEllipsis) { model.startNewFile(in: nil) }
+                    .help(Text(.materialsNewFileHelp))
+                Button(.materialsTrack) { model.track() }
+                    .help(Text(.materialsTrackHelp))
+                #endif
                 UndoMoveButton(moves: model.moves) { model.undo() }
             }
             // 한 뷰에 file importer를 둘 두면 마지막 것만 동작하므로, 페이지가 아니라 머리 행에 단다.

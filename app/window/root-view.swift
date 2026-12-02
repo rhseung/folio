@@ -212,7 +212,9 @@ struct RootView: View {
             } else {
                 shell {
                     detail
-                        .controlSize(.large)
+                        #if os(macOS)
+                    .controlSize(.large)
+                        #endif
                         .environment(\.showSettings) { showSettings($0) }
                         .environment(\.showInputGuide) { showInputGuide($0) }
                         .background {
@@ -951,7 +953,8 @@ private extension View {
                 }
             )
             #if os(iOS)
-        .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.l, bottom: 0, trailing: Theme.Space.s))
+        // 선택 바탕이 양쪽에서 8pt 들어가므로 내용은 양쪽 모두 16pt에 둔다. 오른쪽만 8pt면 개수와 남은 시간이 바탕 끝에 붙었다.
+        .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.l, bottom: 0, trailing: Theme.Space.l))
         .listRowSeparator(.hidden)
             #endif
             .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
