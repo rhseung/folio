@@ -63,6 +63,9 @@ enum NoteStyle {
                 Double(NoteLook.narrowWidth), Double(NoteLook.side(0)))
     }()
 
+    // 이 태그가 없으면 iOS의 WKWebView는 980px 폭으로 배치한 뒤 줄여 그려, 글자가 작고 폭에 따른 규칙(`--side`)이 걸리지 않는다.
+    static let viewport = "<meta name=viewport content=\"width=device-width,initial-scale=1\">"
+
     static func resource(_ name: String) -> String {
         Bundle.main.url(forResource: name, withExtension: nil)
             .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""

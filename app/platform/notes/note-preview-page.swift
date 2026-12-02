@@ -146,7 +146,8 @@ import WebKit
             "default-src 'none'", "script-src 'none'", "style-src 'unsafe-inline'", "font-src data:",
             "img-src \(LocalFileScheme.scheme): data: blob:", "media-src \(LocalFileScheme.scheme):", "frame-src \(WidgetFiles.scheme):",
         ].joined(separator: "; ")
-        return "<!doctype html><html><head><meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" content=\"\(policy)\">"
+        return
+            "<!doctype html><html><head><meta charset=utf-8>\(NoteStyle.viewport)<meta http-equiv=\"Content-Security-Policy\" content=\"\(policy)\">"
             + "<base href=\"\(shellURL.absoluteString)\"><style id=\"folio-theme\">\(theme)</style><style>\(NoteStyle.css)</style></head>"
             + "<body class=\"note preview\"\(figureLabels)></body></html>"
     }
