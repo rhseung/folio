@@ -13,6 +13,7 @@ struct SolveSheet: View {
     @State private var choosing = false
     @State private var dropping = false
     @State private var opened: UUID?
+    @State private var solutionsOpen = false
 
     var body: some View {
         Page(maxWidth: Theme.Size.solveSheet) {
@@ -21,7 +22,11 @@ struct SolveSheet: View {
             Block(title: String(localized: .solveCollection), note: CourseFolder.study.rawValue) {
                 if let onRemake { Button(.bookletRemake, action: onRemake).buttonStyle(.ghost).disabled(model.grading) }
             } content: {
-                Card { collectionRow }
+                // 펼친 풀이집 행의 바탕이 카드의 둥근 모서리 밖으로 나가지 않게 자른다.
+                Card(clipped: model.foldsSolutions) {
+                    collectionRow
+                    if model.foldsSolutions { solutionsRow }
+                }
             }
             Block(String(localized: .solveSheetSubmitted)) { submission }
             if model.isGraded { grades } else { problems }
@@ -67,7 +72,7 @@ struct SolveSheet: View {
 
     // 좁은 칸에서는 단추가 이름 아래로 내려간다. 채점한 뒤에는 단추가 셋이고 노트의 문제집은 파일 이름이 길다.
     var collectionRow: some View {
-        CardRow(last: true) {
+        CardRow(last: !model.foldsSolutions) {
             FoldingRow {
                 HStack(spacing: Theme.Space.m) {
                     LineIcon(symbol: "doc.text")
@@ -83,6 +88,16 @@ struct SolveSheet: View {
                 }
             } control: {
                 collectionButtons
+            }
+        }
+    }
+
+    var solutionsRow: some View {
+        DisclosureRow(label: String(localized: .solveCollectionSolutions), isExpanded: $solutionsOpen, last: true) {
+            CardRow(last: true) {
+                Text(model.solutionsName ?? "").font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
+                Spacer(minLength: Theme.Space.m)
+                Button(.commonOpen) { model.openCollection(solutions: true, openLink) }.buttonStyle(.secondary)
             }
         }
     }

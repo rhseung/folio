@@ -158,6 +158,8 @@ struct BookletModelTests {
         #expect(sheet.rows.map(\.title) == ["Theorem 1 Hall", "HW06, 2번"])
         #expect(sheet.collection?.url.lastPathComponent == "EC4207-기말 02 Hall의 정리-Proofs.pdf" && !sheet.isGraded)
         #expect(proof.sheet === sheet)
+        // 채점 전에는 풀이집을 접은 행으로 두고, 채점한 뒤에는 문제집 옆의 단추로 연다.
+        #expect(sheet.foldsSolutions && sheet.solutionsName == "EC4207-기말 02 Hall의 정리-Proofs-Solutions.pdf")
 
         // 계획의 증명 단계는 이 문제집으로 받은 채점만큼 찬다.
         let study = try #require(m.workspace.study(of: graphTheory))
@@ -171,6 +173,7 @@ struct BookletModelTests {
         let reopened = try #require(model(m, .proof).sheet)
         #expect(reopened.rows.map { $0.graded?.verdict } == [nil, .partial] && reopened.rows[1].graded?.reason == .method)
         #expect(reopened.rows[1].attempt != nil && reopened.isGraded && reopened.ungraded.count == 1)
+        #expect(!reopened.foldsSolutions)
     }
 
     // 영어로 옮기지 못한 정리가 든 증명 문제집은 만들지 않는다. 노트의 한국어 진술이 문제로 찍히기 때문이다(#577). 그 정리를 빼면
