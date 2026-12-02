@@ -2,12 +2,12 @@ import Foundation
 
 // 설정 화면의 한 묶음(제목 아래 카드 하나)이다. 묶음의 행은 `SettingItem.all`에서 이 묶음에 놓인 항목을 차례대로 읽는다.
 public enum SettingGroup: String, CaseIterable, Sendable {
-    case day, deadlines, school, classTime, newNote, study, assignmentAlerts, examAlerts, attendanceAlerts, autoBackup, answer, noteRules,
+    case day, deadlines, jobs, school, classTime, newNote, study, assignmentAlerts, examAlerts, attendanceAlerts, autoBackup, answer, noteRules,
         lmsSync
 
     public var page: AppLink.SettingsPage {
         switch self {
-        case .day, .deadlines: .general
+        case .day, .deadlines, .jobs: .general
         case .school: .record
         case .classTime: .classes
         case .newNote: .notes
@@ -24,6 +24,7 @@ public enum SettingGroup: String, CaseIterable, Sendable {
         switch self {
         case .day: .settingGroupDay
         case .deadlines: .settingGroupDeadlines
+        case .jobs: .settingGroupJobs
         case .school: .settingGroupSchool
         case .classTime: .settingGroupClassTime
         case .newNote: .settingGroupNewNote

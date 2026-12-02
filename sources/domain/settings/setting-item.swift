@@ -223,6 +223,9 @@ extension SettingItem {
     public static let idleMinutes = SettingItem(
         "idleMinutes", .number(1...60), 5, place: .row(.day), name: .settingItemIdleMinutes, unit: .minutes)
     public static let panePresets = SettingItem("panePresets", .custom, [], place: .own(.general), name: .settingItemPanePresets)
+    // 오래 걸리는 일(제안 적용, 문제집과 노트 빌드, LMS 읽기)의 단추 옆에 멈추기 단추가 뜨기까지의 시간이다(`JobStage`).
+    public static let stopAfterSeconds = SettingItem(
+        "stopAfterSeconds", .number(3...120), 10, place: .row(.jobs), name: .settingItemStopAfterSeconds, unit: .seconds)
 
     public static let todayExamDays = SettingItem(
         "todayExamDays", .number(1...365), 30, place: .row(.deadlines), name: .settingItemTodayExamDays, unit: .days)
@@ -391,7 +394,7 @@ extension SettingItem {
     public static let all: [SettingItem] = [
         dayBoundary, idleMinutes, panePresets, classPreset,
         todayExamDays, assignmentUrgentDays, assignmentSoonDays, examUrgentDays, examSoonDays, examNearDays,
-        dueMinute, examStartMinute, examMinutes,
+        dueMinute, examStartMinute, examMinutes, stopAfterSeconds,
         gradesUnlockMinutes, staffMailDomain, studentMailDomain, answerCap, models, defaultModel, keyConnected,
         studyReadyPercent, studyMinProblems, studyMockMinutes, studyPlanShownDays, studyAutoExtract, studyCoverName, studyHalfPageLines,
         assignmentDue, assignmentLeadHours, assignmentOverdue, assignmentOverdueMinute, examDayBefore, examDayBeforeMinute, examMorning,

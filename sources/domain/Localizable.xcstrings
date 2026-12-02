@@ -4378,6 +4378,39 @@
           }
         }
       }
+    },
+    "setting-item.stop-after-seconds": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "멈추기 단추를 보이기까지"
+          }
+        }
+      }
+    },
+    "setting-unit.seconds": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초"
+          }
+        }
+      }
+    },
+    "setting-group.jobs": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오래 걸리는 일"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

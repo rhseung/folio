@@ -179,6 +179,7 @@ private struct GeneralSettings: View {
         }
         SettingBlock(.day, model: model)
         SettingBlock(.deadlines, model: model)
+        SettingBlock(.jobs, model: model)
         if !phone { PaneLayoutSettings(model: model) }
     }
 }
