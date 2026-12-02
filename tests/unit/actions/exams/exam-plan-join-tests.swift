@@ -86,6 +86,22 @@ struct ExamPlanJoinTests {
         #expect(try study().isDone(solve(plan.hall)) && study().isDone(solve(plan.brooks)))
     }
 
+    @Test func eitherNoteOfAGroupOffersEveryNotesOwnProblems() throws {
+        var own = Problem(number: "1", text: "Prove Brooks' theorem for this graph.")
+        own.kind = .solve
+        let ctx = ActionContext(gist: plan.gist, device: plan.device, now: now, calendar: ExamPlanActionTests.calendar)
+        try ctx.edit(course) { f in
+            var notes = ProblemSet(device: plan.device, at: now, title: "기말 02", source: .note, problems: [own])
+            notes.noteId = plan.brooks
+            f.problemSets.append(notes)
+        }
+        try join()
+        let study = try study()
+        for note in [plan.hall, plan.brooks] {
+            #expect(BookletPick(note: note, kind: .solve).candidates(in: study).map(\.id).contains(own.id))
+        }
+    }
+
     @Test func gradesFromTheNotesOwnBookletCarryIntoTheJoinedOne() throws {
         try make(plan.brooks, [first.id])
         try grade(first, for: plan.brooks)

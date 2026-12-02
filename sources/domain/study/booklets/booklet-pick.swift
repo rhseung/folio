@@ -54,7 +54,7 @@ public struct BookletPick: Sendable, Equatable {
         let entries = study.file.notes.filter { covered.contains($0.id) }
         guard !entries.isEmpty else { return [] }
         let scope = entries.flatMap(\.unitIds).reduce(into: Set<UUID>()) { $0.formUnion(UnitTree.subtree(of: $1, in: study.file.units)) }
-        let sets = study.file.problemSets.enumerated().filter { _, set in set.source != .note || set.noteId == note }
+        let sets = study.file.problemSets.enumerated().filter { _, set in set.source != .note || set.noteId.map(covered.contains) == true }
             .sorted { a, b in
                 let (ra, rb) = (rank(a.element), rank(b.element))
                 return ra != rb ? ra < rb : a.offset < b.offset
