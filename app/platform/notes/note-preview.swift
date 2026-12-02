@@ -21,6 +21,9 @@ struct NotePreview {
 
     @MainActor final class Coordinator {
         let page = NotePreviewPage.take()
+        #if os(iOS)
+        let fold = ScrollFold()
+        #endif
     }
 
     @MainActor func makeCoordinator() -> Coordinator { Coordinator() }
@@ -78,11 +81,13 @@ extension NotePreview: UIViewRepresentable {
             openLink: context.environment.openLink, select: context.environment.selectClaude,
             openClaude: context.environment.openClaude)
         context.coordinator.page.view.scrollView.obscure(top: context.environment.obscuredTop)
+        fold(context.coordinator.page.view.scrollView, context: context)
         return context.coordinator.page.view
     }
 
     func updateUIView(_ view: PreviewWebView, context: Context) {
         view.scrollView.obscure(top: context.environment.obscuredTop)
+        fold(view.scrollView, context: context)
         update(
             context.coordinator.page, accent: context.environment.accent, callouts: context.environment.noteCallouts,
             dark: context.environment.colorScheme == .dark,
@@ -90,7 +95,24 @@ extension NotePreview: UIViewRepresentable {
             openClaude: context.environment.openClaude)
     }
 
-    static func dismantleUIView(_ view: PreviewWebView, coordinator: Coordinator) { coordinator.page.recycle() }
+    // 막대를 접으면 상태 막대도 사라지므로 위아래의 흐림을 걷어 본문만 남긴다.
+    @MainActor private func fold(_ scrollView: UIScrollView, context: Context) {
+        let fold = context.coordinator.fold
+        fold.report = context.environment.foldBars
+        if fold.report == nil { fold.stop() } else { fold.watch(scrollView) }
+        let folded = context.environment.barsFolded
+        if scrollView.topEdgeEffect.isHidden != folded {
+            scrollView.topEdgeEffect.isHidden = folded
+            scrollView.bottomEdgeEffect.isHidden = folded
+        }
+    }
+
+    static func dismantleUIView(_ view: PreviewWebView, coordinator: Coordinator) {
+        coordinator.fold.stop()
+        view.scrollView.topEdgeEffect.isHidden = false
+        view.scrollView.bottomEdgeEffect.isHidden = false
+        coordinator.page.recycle()
+    }
 }
 #endif
 #if os(iOS)
