@@ -47,7 +47,8 @@ final class NoteCardsModel {
 
     var exists: Bool { entry != nil }
     var noteTitle: String { entry?.title ?? "" }
-    var changeKey: Int { workspace.notesRevision }
+    // 넘긴 기록은 이 칸 밖(넘기기 시트, CLI, 다른 기기)에서도 바뀌므로 공부 기록이 바뀌어도 답한 면을 다시 읽는다.
+    var changeKey: [Int] { [workspace.notesRevision, workspace.studyRevision] }
 
     // 절은 노트 파일의 제목에서 읽는다. 노트를 고치면 다시 읽는다.
     func load() {
@@ -72,6 +73,9 @@ final class NoteCardsModel {
             }
         }
         recorded = faces
+        // 이 칸에서 답한 면 가운데 로그에서 읽은 것은 버린다. 다른 곳에서 무른 답이 답한 채로 남지 않게 하려는 것이다.
+        // 로그에 없는 답은 남긴다. 아직 시작하지 않은 공부 기간을 따르는 칸은 오늘 답을 세지 않아 로그에서 읽히지 않는다.
+        self.faces = self.faces.filter { !$0.value.isAnswered || faces[$0.key] == nil }
     }
 
     // MARK: The deck
