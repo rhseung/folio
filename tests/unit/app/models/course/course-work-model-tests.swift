@@ -84,7 +84,7 @@ struct AssignmentsModelTests {
         workspace.run(AssignmentAdd(course: linearAlgebra, title: "HW 2", due: now + 5 * 86_400))
         workspace.run(AssignmentAdd(course: linearAlgebra, title: "HW 3"))
         let model = AssignmentsModel(workspace: workspace, course: course)
-        #expect(model.subtitle == "과제 3개 · 남은 과제 3개 · 마감 없음 1개")
+        #expect(model.subtitle == "과제 3개, 남은 과제 3개, 마감 없음 1개")
         let groups = model.groups(now: now)
         #expect(groups.map(\.group) == [.overdue, .open])
         #expect(groups[1].items.map(\.title) == ["HW 2", "HW 3"])
@@ -369,7 +369,7 @@ struct NotesModelTests {
         #expect(model.grouping == .date)
         model.grouping = .kind
         #expect(headings(model) == ["수업 노트"])
-        #expect(model.card(model.sections[0].items[0]).kind == "수업 · 러프")
+        #expect(model.card(model.sections[0].items[0]).kind == "수업, 러프")
 
         model.kind = .units
         #expect(model.grouping == .unit && model.emptyTitle == "단원 노트가 없습니다")
@@ -567,7 +567,7 @@ struct NotesModelTests {
         #expect(workspace.noteId(titled: "03-03(화)".uppercased(), in: course) == id)
         let editor = NoteEditorModel(workspace: workspace, course: course, note: try #require(try course.store.note(id: id)))
         editor.load()
-        #expect(editor.currentLink == "러프 노트 · 회차 없음")
+        #expect(editor.currentLink == "러프 노트, 회차 없음")
         #expect(!editor.dirty)
         editor.body += "\n끝\n"
         #expect(editor.dirty && editor.body.hasSuffix("\n끝\n"))
@@ -598,7 +598,7 @@ struct NotesModelTests {
         let days = [first, second].compactMap { s in file.sessions.first { $0.id == s } }.map {
             file.day(of: $0, calendar: workspace.calendar)
         }
-        #expect(list.card(item).kind == "수업 · 복습" && list.card(item).context == days.joined(separator: ", "))
+        #expect(list.card(item).kind == "수업, 복습" && list.card(item).context == days.joined(separator: ", "))
 
         editor.pick(first, as: .review)
         #expect(editor.linkedSessions.map(\.id) == [second])

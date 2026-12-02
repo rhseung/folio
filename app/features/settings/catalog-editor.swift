@@ -76,7 +76,7 @@ struct CatalogEditor: View {
             .relative: String(localized: .gradingModeRelative), .absolute: String(localized: .gradingModeAbsolute), .passFail: "S/U",
         ]
         return fixed + [
-            (current, current.isEmpty ? String(localized: .commonNone) : current.compactMap { names[$0] }.joined(separator: "·"))
+            (current, current.isEmpty ? String(localized: .commonNone) : current.compactMap { names[$0] }.joined(separator: ", "))
         ]
     }
 }

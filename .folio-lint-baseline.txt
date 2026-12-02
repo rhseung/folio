@@ -57,10 +57,7 @@ view-workspace-call	app/features/courses/semester/semester-view.swift	workspace.
 view-workspace-call	app/features/courses/semester/semester-view.swift	workspace.days(
 view-workspace-call	app/features/courses/semester/timetable.swift	workspace.accent(
 view-workspace-call	app/features/exams/exam-menu.swift	workspace.course(
-view-workspace-call	app/features/grades/catalog/code-editor.swift	workspace.semester(
 view-workspace-call	app/features/grades/catalog/codes-view.swift	workspace.accent(
-view-workspace-call	app/features/grades/catalog/people-view.swift	workspace.mailURL(
-view-workspace-call	app/features/grades/catalog/people-view.swift	workspace.mailURL(
 view-workspace-call	app/features/materials/material-menu.swift	workspace.course(
 view-workspace-call	app/features/search/search-palette.swift	workspace.accent(
 view-workspace-call	app/features/search/search-palette.swift	workspace.course(

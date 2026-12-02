@@ -79,7 +79,7 @@ final class UnitsModel {
         let unlinked = file.sessionsNeedingUnits(at: workspace.now).count
         return
             ([String(localized: .unitsCount(file.units.count)), String(localized: .unitsDoneCount(done))]
-            + (unlinked == 0 ? [] : [String(localized: .unitsUnlinkedCount(unlinked))])).joined(separator: " · ")
+            + (unlinked == 0 ? [] : [String(localized: .unitsUnlinkedCount(unlinked))])).joined(separator: ", ")
     }
 
     var nextExam: Exam? { study?.nextExam(now: workspace.now, calendar: workspace.calendar) }
@@ -90,7 +90,7 @@ final class UnitsModel {
         let line = [
             String(localized: .unitsExamReady(r.ready, r.units)), String(localized: .unitsExamDone(r.done, r.units)),
             String(localized: .unitsExamSolved(r.problemsTotal, r.problemsSolved)),
-        ].joined(separator: " · ")
+        ].joined(separator: ", ")
         let units = r.fewProblems.compactMap { id in study.file.units.first { $0.id == id } }
         var few: FewProblems?
         if let first = units.first {
@@ -137,7 +137,7 @@ final class UnitsModel {
     }
 
     func otherSummary(_ sections: [UnitSection]) -> String {
-        sections.map { String(localized: .unitsGroupCount($0.title, $0.rows.count)) }.joined(separator: " · ")
+        sections.map { String(localized: .unitsGroupCount($0.title, $0.rows.count)) }.joined(separator: ", ")
     }
 
     private func row(row: (unit: FolioDomain.Unit, depth: Int), study: CourseStudy) -> Row {
@@ -223,8 +223,8 @@ final class UnitsModel {
 
     func readinessLine(_ r: UnitReadiness) -> String {
         let bar = String(localized: .unitReadinessBar(workspace.settings.study.readyPercent))
-        guard let score = r.score else { return r.state.label + " · " + bar }
-        return String(localized: .unitReadinessScore(Int((score * 100).rounded()))) + " · " + bar
+        guard let score = r.score else { return r.state.label + ", " + bar }
+        return String(localized: .unitReadinessScore(Int((score * 100).rounded()))) + ", " + bar
     }
 
     func readinessDetail(_ unit: FolioDomain.Unit) -> String {
@@ -236,7 +236,7 @@ final class UnitsModel {
             String(localized: .unitReadinessProblems(records.count)), String(localized: .unitReadinessRight(right)),
             String(localized: .unitReadinessWrong(r.wrong)), String(localized: .unitReadinessRecheck(r.recheck)),
             String(localized: .unitReadinessUntried(records.count - r.judged)), String(localized: .unitReadinessPastExam(r.pastExam)),
-        ].joined(separator: " · ")
+        ].joined(separator: ", ")
     }
 
     func conceptRows(_ r: UnitReadiness, in file: CourseFile) -> [(material: FolioDomain.Material, pages: [Int])] {
@@ -273,7 +273,7 @@ final class UnitsModel {
                 detail.append(String(localized: .problemsUntried))
             }
             let chip = record.status.problemChip ?? record.last.map { ($0.verdict.label, $0.verdict.tone) }
-            return ProblemRow(record: record, title: title, detail: detail.joined(separator: " · "), chip: chip)
+            return ProblemRow(record: record, title: title, detail: detail.joined(separator: ", "), chip: chip)
         }
     }
 
@@ -295,7 +295,7 @@ final class UnitsModel {
         let wrong = rows.filter(\.record.status.isOpen).count, recheck = rows.filter(\.record.status.isRecheck).count
         return
             ([String(localized: .problemsCount(rows.count))] + (wrong > 0 ? [String(localized: .unitsLineWrong(wrong))] : [])
-            + (recheck > 0 ? [String(localized: .unitReadinessRecheck(recheck))] : [])).joined(separator: " · ")
+            + (recheck > 0 ? [String(localized: .unitReadinessRecheck(recheck))] : [])).joined(separator: ", ")
     }
 
     func cardsNote(_ rows: [CardLine]) -> String {
@@ -306,7 +306,7 @@ final class UnitsModel {
 
     func studySubtitle(_ unit: FolioDomain.Unit, in file: CourseFile) -> String {
         let scopes = file.exams(scoping: unit.id).map { String(localized: .unitsScope($0.title)) }
-        return (scopes + [sessionsLine(unit, in: file)]).joined(separator: " · ")
+        return (scopes + [sessionsLine(unit, in: file)]).joined(separator: ", ")
     }
 
     func sessionsLine(_ unit: FolioDomain.Unit, in file: CourseFile) -> String {
@@ -345,7 +345,7 @@ final class UnitsModel {
                 let role = m.status == .unclassified ? String(localized: .unitsUnclassified) : (m.role ?? .other).label
                 let own = routes.contains(.direct) || routes.contains(.pages)
                 let detail = [role] + links.map { file.day(of: $0.session, calendar: workspace.calendar) + $0.link.pageLabel }
-                return MaterialRow(material: m, detail: detail.joined(separator: " · "), own: own, pages: file.pages(of: unit.id, in: m.id))
+                return MaterialRow(material: m, detail: detail.joined(separator: ", "), own: own, pages: file.pages(of: unit.id, in: m.id))
             }
             .sorted { a, b in
                 let (x, y) = (

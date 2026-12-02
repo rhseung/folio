@@ -193,7 +193,7 @@ final class SolveModel {
 
     func subtitle(_ r: CourseStudy.ProblemRecord) -> String {
         let units = hidesUnits ? [] : r.problem.unitIds.compactMap { id in study?.file.units.first { $0.id == id }?.title }
-        return (units + [String(localized: .solveProgress(index + 1, queue.count))]).joined(separator: " · ")
+        return (units + [String(localized: .solveProgress(index + 1, queue.count))]).joined(separator: ", ")
     }
 
     var steps: [Verdict?] {
@@ -421,7 +421,7 @@ final class SolveModel {
         let points = outcomes.compactMap { o in o.record.problem.points.map { (o.graded.verdict.score * $0, $0) } }
         let score = points.isEmpty ? nil : (points.map(\.0).reduce(0, +), points.map(\.1).reduce(0, +))
         let base = String(localized: .solveResultRight(right, outcomes.count))
-        return score.map { base + " · " + String(localized: .solveResultPoints(Int($0.0.rounded()), Int($0.1.rounded()))) } ?? base
+        return score.map { base + ", " + String(localized: .solveResultPoints(Int($0.0.rounded()), Int($0.1.rounded()))) } ?? base
     }
 
     static func reasonSummary(_ outcomes: [Outcome]) -> [(reason: WrongReason, count: Int)] {

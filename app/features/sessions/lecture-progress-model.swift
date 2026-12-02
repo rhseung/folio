@@ -59,6 +59,6 @@ final class LectureProgressModel {
     var unranged: String? {
         guard let file else { return nil }
         let days = file.unrangedSessions(of: materialId).map { file.day(of: $0, calendar: workspace.calendar) }
-        return days.isEmpty ? nil : String(localized: .materialsProgressUnranged(days.joined(separator: " · ")))
+        return days.isEmpty ? nil : String(localized: .materialsProgressUnranged(days.joined(separator: ", ")))
     }
 }

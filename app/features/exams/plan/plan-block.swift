@@ -4,6 +4,7 @@ import SwiftUI
 // 계획 블록이다. 기간, 오늘의 줄, 다음 날들의 카드 순서로 쌓는다. 오늘 화면에서는 오늘의 줄만 보이고, 계획 화면에서는 기간이 타임라인이다.
 struct PlanBlock: View {
     @State private var model: PlanModel
+    @Environment(\.phoneShell) private var phone
     @Environment(\.screenRequests) private var requests
 
     init(workspace: Workspace, scope: PlanModel.Scope) {
@@ -28,22 +29,27 @@ struct PlanBlock: View {
 
     @ViewBuilder func blocks(_ board: PlanBoard, _ periods: [PlanModel.Period]) -> some View {
         Group {
+            if model.showsTimeline, phone { today(board) }
             if model.showsTimeline {
                 if !periods.isEmpty { timeline(periods) }
             } else if !periods.isEmpty {
                 Block(String(localized: .planTitle), note: model.periodNote(periods)) { periodCard(periods) }
             }
-            if !board.today.isEmpty {
-                Block(String(localized: model.showsNext ? .planToday : .planTitle), note: model.todayNote(board)) {
-                    Card {
-                        ForEach(Array(board.today.enumerated()), id: \.element.id) { i, row in
-                            PlanRowView(model: model, row: row, last: i == board.today.count - 1)
-                        }
+            if !(model.showsTimeline && phone) { today(board) }
+            if model.showsNext, !board.next.isEmpty { next(board) }
+            if model.addsTasks { addRow }
+        }
+    }
+
+    @ViewBuilder func today(_ board: PlanBoard) -> some View {
+        if !board.today.isEmpty {
+            Block(String(localized: model.showsNext ? .planToday : .planTitle), note: model.todayNote(board)) {
+                Card {
+                    ForEach(Array(board.today.enumerated()), id: \.element.id) { i, row in
+                        PlanRowView(model: model, row: row, last: i == board.today.count - 1)
                     }
                 }
             }
-            if model.showsNext, !board.next.isEmpty { next(board) }
-            if model.addsTasks { addRow }
         }
     }
 

@@ -46,7 +46,7 @@ final class CourseGradesModel {
     func componentDetail(_ c: GradeComponent, in file: CourseFile) -> String {
         let counted = file.scores.filter { $0.componentId == c.id && !$0.excused }.count
         return [c.aggregation.label, c.expectedCount.map { String(localized: .courseGradesCountOf(counted, $0)) }].compactMap { $0 }.joined(
-            separator: " · ")
+            separator: ", ")
     }
 
     static func ratioText(_ ratio: Double?) -> String {
@@ -86,7 +86,7 @@ final class CourseGradesModel {
         let detail = [
             policy.attendanceCap.isEmpty ? String(localized: .courseGradesNoCap) : capSummary(policy),
             policy.latesPerAbsence.map { String(localized: .courseGradesLatesPerAbsence($0)) },
-        ].compactMap { $0 }.joined(separator: " · ")
+        ].compactMap { $0 }.joined(separator: ", ")
         return AttendanceSummary(
             absences: absences, detail: detail, ratio: policy.minAttendanceRatio,
             cap: GradeCalculator.attendanceCap(absences: absences, policy: policy),
@@ -102,7 +102,7 @@ final class CourseGradesModel {
     func capSummary(_ policy: GradePolicy) -> String {
         policy.attendanceCap.sorted { $0.absences < $1.absences }
             .map { String(localized: .courseGradesCapItem($0.absences, symbol($0.maxGrade))) }
-            .joined(separator: " · ")
+            .joined(separator: ", ")
     }
 
     func latePolicy(_ file: CourseFile) -> String? { file.policy.latePolicy.flatMap { $0.isEmpty ? nil : $0 } }

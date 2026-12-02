@@ -8,6 +8,7 @@ struct NumberField: View {
     var fractionLength = 0
     var width: CGFloat = 80
     var magnitude = false
+    @Environment(\.phoneShell) private var phone
     @State private var start: Double?
     @State private var typing = false
     @FocusState private var focused: Bool
@@ -35,6 +36,9 @@ struct NumberField: View {
                     .onSubmit { typing = false }
                     .onChange(of: focused) { _, now in if !now { typing = false } }
                     .onAppear { focused = true }
+            } else if phone {
+                // 터치에서는 끌기가 화면 스크롤과 다투므로 눌러서 적기만 한다.
+                Text(text).rolling(text).contentShape(TouchTarget()).opens { typing = true }
             } else {
                 HStack(spacing: Theme.Space.xs) {
                     Image(systemName: "chevron.left").opacity(value > bounds.lowerBound ? 0.5 : 0.15)
@@ -61,7 +65,7 @@ struct NumberField: View {
                 .help(Text(.designDragOrTypeHelp))
             }
         }
-        .pill(width: width)
+        .pill(width: phone && !typing ? nil : width)
         .sensoryFeedback(.levelChange, trigger: value)
         .accessibilityRepresentation {
             Slider(value: $value, in: bounds, step: step) { Text(.designValue) }

@@ -95,7 +95,7 @@ final class PlanModel {
         if board.notes > 0 { parts.append(String(localized: .planNoteNotes(board.notes))) }
         if board.wrong > 0 { parts.append(String(localized: .planNoteWrong(board.wrong))) }
         if board.late > 0 { parts.append(String(localized: .planNoteLate(board.late))) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     func nextNote(_ board: PlanBoard) -> String {
@@ -103,7 +103,7 @@ final class PlanModel {
         var parts = [String(localized: .planNoteFromDay(dayLabel(first.day)))]
         if board.nextNotes > 0 { parts.append(String(localized: .planNoteLeftNotes(board.nextNotes))) }
         if board.nextMocks > 0 { parts.append(String(localized: .planNoteMocks(board.nextMocks))) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     // 접혀 있으면 설정한 날 수의 카드만 낸다.
@@ -122,7 +122,7 @@ final class PlanModel {
         let mocks = day.rows.count { $0.kind == .mock }
         return
             ((notes > 0 ? [String(localized: .planNoteNotes(notes))] : []) + (mocks > 0 ? [String(localized: .planNoteMocks(mocks))] : []))
-            .joined(separator: " · ")
+            .joined(separator: ", ")
     }
 
     // MARK: A row
@@ -139,7 +139,7 @@ final class PlanModel {
         }
         if namesExam(row), let exam = exam(of: row) { parts.append(exam.title) }
         if let from = row.lateFrom { parts.append(String(localized: .planFrom(dayLabel(from)))) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     // 계획이 있는 시험이 둘 이상인 과목의 줄은 어느 시험의 것인지 적는다.
@@ -157,6 +157,15 @@ final class PlanModel {
         case .makeNote where !row.isDone: (String(localized: .planNoNote), .warning)
         case .makeNote, .note, .joined, .mock, .custom: nil
         }
+    }
+
+    // 한 줄짜리 행의 끝에 두는 말 하나다. 고칠 일이 먼저이고, 없으면 끝낸 단계의 수다.
+    func status(_ row: PlanRow) -> (text: String, tone: Tone)? {
+        if row.isLate { return (String(localized: .planLate), .warning) }
+        if let badge = badge(row) { return badge }
+        let steps = steps(row)
+        guard steps.count > 1 else { return nil }
+        return ("\(row.doneSteps)/\(steps.count)", .plain)
     }
 
     // 단계가 없는 줄(모의고사, 직접 쓴 할 일, 끝낸 노트 만들기)의 칩에 쓰는 이름이다.
@@ -322,7 +331,7 @@ final class PlanModel {
         if board.notes > 0 { parts.append(String(localized: .planSummaryTodayNotes(board.notes))) }
         if board.wrong > 0 { parts.append(String(localized: .planNoteWrong(board.wrong))) }
         if board.late > 0 { parts.append(String(localized: .planNoteLate(board.late))) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     func timelineNote(_ timeline: PlanTimeline) -> String {
@@ -351,7 +360,7 @@ final class PlanModel {
     func laneDetail(_ lane: PlanTimeline.Lane) -> String {
         var parts = [String(localized: .planPeriodExam(lane.examTitle, dayLabel(lane.examDay)))]
         if lane.notes.total > 0 { parts.append(String(localized: .planLaneNotes(lane.notes.done, lane.notes.total))) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     func laneAccent(_ lane: PlanTimeline.Lane) -> CourseAccent { workspace.accent(lane.courseId) }

@@ -146,7 +146,7 @@ final class SettingsModel {
         let off = ClassStartSettings.Item.allCases.filter(settings.classStart.off(for: course).contains)
         if off.isEmpty { return String(localized: .settingsClassStartFollows) }
         if off.count == ClassStartSettings.Item.allCases.count { return String(localized: .settingsClassStartAllOff) }
-        return String(localized: .settingsClassStartSomeOff(off.map(\.label).joined(separator: " · ")))
+        return String(localized: .settingsClassStartSomeOff(off.map(\.label).joined(separator: ", ")))
     }
 
     // MARK: Pane layouts
@@ -165,7 +165,7 @@ final class SettingsModel {
             case .link(let link): workspace.name(of: link) ?? link.string
             }
         }
-        .joined(separator: " · ")
+        .joined(separator: ", ")
     }
 
     func rename(_ id: String, to name: String) {

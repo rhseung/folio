@@ -26,13 +26,14 @@ final class RequirementsModel {
     var credits: [UUID: CategoryCredits] { GPACalculator.categoryCredits(courses: courses, catalog: catalog) }
     var listed: [UUID: [Course]] { GPACalculator.categoryCourses(courses: courses, catalog: catalog) }
 
-    var subtitle: String {
+    var programs: String? {
         let parts =
             [rule.admissionYear.map { String(localized: .requirementsAdmissionYear(String($0))) }]
             + rule.programs.map { $0.title(in: workspace.catalog) }
-        let line = parts.compactMap { $0 }.joined(separator: " · ")
-        return line.isEmpty ? String(localized: .requirementsSubtitle) : line
+        return parts.compactMap { $0 }.joined(separator: ", ").nilIfEmpty
     }
+
+    var subtitle: String { programs ?? String(localized: .requirementsSubtitle) }
 
     func addCategory() { editing = RequirementCategory(device: workspace.device, at: .now, name: "") }
 
@@ -76,7 +77,7 @@ final class RequirementsModel {
         [
             workspace.semester(of: course)?.title, GradesModel.credits(course.credits),
             showsTaking && course.finalGrade == nil ? String(localized: .gradesEnrolled) : nil,
-        ].compactMap { $0 }.joined(separator: " · ")
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 
     // MARK: Figures
@@ -94,7 +95,7 @@ final class RequirementsModel {
                     progress.earned > progress.counted
                         ? String(localized: .requirementsOverCapExcluded((progress.earned - progress.counted).formatted())) : nil,
                 ]
-                .compactMap { $0 }.joined(separator: " · ").nilIfEmpty,
+                .compactMap { $0 }.joined(separator: ", ").nilIfEmpty,
                 tone: progress.counted >= rule.totalCredits ? .success : .plain),
             .init(
                 title: String(localized: .requirementsRemainingCredits),
@@ -148,7 +149,7 @@ final class RequirementsModel {
     }
 
     func listDetail(_ course: Course) -> String {
-        [workspace.semester(of: course)?.shortTitle, GradesModel.credits(course.credits)].compactMap { $0 }.joined(separator: " · ")
+        [workspace.semester(of: course)?.shortTitle, GradesModel.credits(course.credits)].compactMap { $0 }.joined(separator: ", ")
     }
 
     // MARK: Actions

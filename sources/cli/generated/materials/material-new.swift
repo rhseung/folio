@@ -7,7 +7,7 @@ import Foundation
 
 extension GeneratedCommands {
     struct MaterialNew: ParsableCommand {
-        static let configuration = CommandConfiguration(commandName: "new", abstract: "과제·시험 폴더나 Study, Archive에 새 텍스트 파일(.tex, 코드, .txt 등) 만들기. .tex는 바로 빌드되는 문서 틀로 시작한다", discussion: """
+        static let configuration = CommandConfiguration(commandName: "new", abstract: "과제, 시험 폴더나 Study, Archive에 새 텍스트 파일(.tex, 코드, .txt 등) 만들기. .tex는 바로 빌드되는 문서 틀로 시작한다", discussion: """
             예시:
               folio material new EC4207 Assignments/HW03 hw3.tex
               folio material new EC4207 Study 풀이.py --dry-run

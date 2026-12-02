@@ -21,6 +21,10 @@ enum NoteLook {
     static let lineSpacing: CGFloat = 10
     static let measure: CGFloat = 720
     static let margin: CGFloat = 40
+    static let narrowWidth: CGFloat = 440
+
+    // 폰 폭에서 옆 여백 40을 두면 한 줄에 글자가 몇 개 들어가지 않는다.
+    static func side(_ width: CGFloat) -> CGFloat { width <= narrowWidth ? Theme.Space.l : margin }
     static let paragraphGap: CGFloat = 14
     static let blockGap: CGFloat = 20
     static let listIndent: CGFloat = 24

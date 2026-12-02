@@ -96,7 +96,7 @@ struct WorkspaceLinkTests {
         let workspace = try fixtureWorkspace()
         let exam = try #require(workspace.run(ExamAdd(course: graphTheory, title: "중간고사"))?.made)
         let title = workspace.title(of: Navigator.Entry(link: AppLink(.exam, exam), course: graphTheory))
-        #expect(title.hasSuffix("· 중간고사"))
+        #expect(title.hasSuffix(", 중간고사"))
         #expect(workspace.title(of: Navigator.Entry(link: .place(.today))) == String(localized: .rootNavToday))
 
         let session = try #require(workspace.run(SessionAdd(course: graphTheory, date: .now))?.made)
@@ -106,9 +106,9 @@ struct WorkspaceLinkTests {
         let day = try #require(workspace.course(graphTheory)?.file).day(
             of: try #require(workspace.course(graphTheory)?.file.sessions.first { $0.id == session }), calendar: workspace.calendar)
         let replay = Navigator.Entry(link: AppLink(.recording, recording.id, anchor: .time(90)), course: graphTheory)
-        #expect(workspace.title(of: replay).hasSuffix("· " + String(localized: .recordingPageNamed(day))))
+        #expect(workspace.title(of: replay).hasSuffix(", " + String(localized: .recordingPageNamed(day))))
         #expect(workspace.entry(for: AppLink(.recording, recording.id))?.course == graphTheory)
-        #expect(workspace.title(of: Navigator.Entry(link: .settings(.claude))) == "\(String(localized: .rootNavSettings)) · Claude")
+        #expect(workspace.title(of: Navigator.Entry(link: .settings(.claude))) == "\(String(localized: .rootNavSettings)), Claude")
     }
 
     @Test func aLinkIsNamedWithItsPage() throws {
@@ -120,7 +120,7 @@ struct WorkspaceLinkTests {
         let page = AppLink(.material, material.id, anchor: .page(2))
         #expect(workspace.name(of: page) == file)
         #expect(workspace.label(of: page) == "\(file) › \(String(localized: .notesAssistLinkPage(2)))")
-        #expect(workspace.label(of: .settings(.claude)) == "\(String(localized: .rootNavSettings)) · Claude")
+        #expect(workspace.label(of: .settings(.claude)) == "\(String(localized: .rootNavSettings)), Claude")
         #expect(workspace.name(of: .course(graphTheory, page: .units))?.hasPrefix(course.title) == true)
         #expect(workspace.name(of: AppLink(.exam, UUID())) == nil)
 

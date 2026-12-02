@@ -51,7 +51,7 @@ final class MaterialsModel {
         return
             ([String(localized: .materialsFileCount(materials.count))]
             + (unclassified == 0 ? [] : [String(localized: .materialsUnclassifiedCount(unclassified))])
-            + (missing == 0 ? [] : [String(localized: .materialsMissingCount(missing))])).joined(separator: " · ")
+            + (missing == 0 ? [] : [String(localized: .materialsMissingCount(missing))])).joined(separator: ", ")
     }
 
     var unclassified: [FolioDomain.Material] { materials.filter { $0.status == .unclassified } }
@@ -73,7 +73,7 @@ final class MaterialsModel {
             guard !items.isEmpty else { return nil }
             let tree = PathTree(items) { $0.path }
             return Section(
-                role: role, count: items.count, note: tree.path.isEmpty ? "\(items.count)" : "\(items.count) · \(tree.path)",
+                role: role, count: items.count, note: tree.path.isEmpty ? "\(items.count)" : "\(items.count), \(tree.path)",
                 rows: treeRows(tree, depth: 0), pdfs: all.builtPDFsHidden())
         }
     }
@@ -113,7 +113,7 @@ final class MaterialsModel {
         guard let pdf else { return own }
         let built = linkLine(pdf)
         return built.isEmpty
-            ? own : ([own].filter { !$0.isEmpty } + [String(localized: .materialsPairedPdfLinks(built))]).joined(separator: " · ")
+            ? own : ([own].filter { !$0.isEmpty } + [String(localized: .materialsPairedPdfLinks(built))]).joined(separator: ", ")
     }
 
     func linkLine(_ m: FolioDomain.Material) -> String {
@@ -127,7 +127,7 @@ final class MaterialsModel {
             (sessions
             + (direct.isEmpty ? [] : [String(localized: .materialsLinkUnits(direct.joined(separator: ", ")))])
             + (via.isEmpty ? [] : [String(localized: .materialsLinkUnitsViaSessions(via.joined(separator: ", ")))])).joined(
-                separator: " · ")
+                separator: ", ")
     }
 
     // MARK: Actions
@@ -355,7 +355,7 @@ final class MaterialsModel {
 
     func source(_ group: [PlannedMove]) -> String {
         String((group.count == 1 ? group[0].from : dir(group[0].from)).dropFirst(prefix.count))
-            + (group.count > 1 ? " · " + String(localized: .materialsFileCount(group.count)) : "")
+            + (group.count > 1 ? ", " + String(localized: .materialsFileCount(group.count)) : "")
     }
 
     func target(_ group: [PlannedMove]) -> String {

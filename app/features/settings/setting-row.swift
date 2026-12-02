@@ -24,7 +24,7 @@ struct SettingRow: View {
             Switch(isOn: bool(item))
         case .number, .positive:
             let cleared = model.value(item) == .null
-            Group {
+            HStack(spacing: Theme.Space.xs) {
                 NumberField(value: int, in: scrubRange, step: item.step)
                 if let unit = item.unit { Text(unit.name).foregroundStyle(Theme.Palette.textSecondary) }
             }

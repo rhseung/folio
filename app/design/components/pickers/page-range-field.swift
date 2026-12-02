@@ -362,7 +362,7 @@ struct PageRangeField: View {
                 }
                 Text(.designPageRangeUnit).foregroundStyle(Theme.Palette.textSecondary)
                 if moved {
-                    Text("·").foregroundStyle(Theme.Palette.textTertiary).padding(.horizontal, Theme.Space.xs)
+                    Text(",").foregroundStyle(Theme.Palette.textTertiary).padding(.horizontal, Theme.Space.xs)
                     if let zone = draggedZone(r) {
                         Text(zone).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1).frame(maxWidth: Self.zoneInPill)
                     } else {

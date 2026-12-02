@@ -140,7 +140,7 @@ extension CourseFile {
 
     func subject(of session: Session, besides: UUID? = nil, outline: [Unit]) -> String? {
         let units = UnitTree.deepest(units(of: session, outline: outline), in: units).filter { $0.id != besides }
-        return units.isEmpty ? nil : units.map(\.title).joined(separator: " · ")
+        return units.isEmpty ? nil : units.map(\.title).joined(separator: ", ")
     }
 
     public func day(of session: Session, calendar: Calendar) -> String { Self.day(session.date, calendar: calendar) }

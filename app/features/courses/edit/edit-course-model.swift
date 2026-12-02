@@ -86,7 +86,7 @@ final class EditCourseModel {
 
     var peopleOptions: [SelectOption<UUID>] {
         workspace.catalog.people.sorted { $0.name < $1.name }.map {
-            SelectOption(id: $0.id, label: $0.name, detail: [$0.role.label, $0.email].filter { !$0.isEmpty }.joined(separator: " · "))
+            SelectOption(id: $0.id, label: $0.name, detail: [$0.role.label, $0.email].filter { !$0.isEmpty }.joined(separator: ", "))
         }
     }
 

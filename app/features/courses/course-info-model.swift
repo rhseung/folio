@@ -15,7 +15,7 @@ final class CourseInfoModel {
     }
 
     func detail(_ p: Person) -> String? {
-        [p.office, p.officeHours].filter { !$0.isEmpty }.joined(separator: " · ").nilIfEmpty
+        [p.office, p.officeHours].filter { !$0.isEmpty }.joined(separator: ", ").nilIfEmpty
     }
 
     func mailURL(_ p: Person) -> URL? { workspace.mailURL(to: p.email) }

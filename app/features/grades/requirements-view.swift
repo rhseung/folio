@@ -4,6 +4,7 @@ import SwiftUI
 struct RequirementsView: View {
     @State private var model: RequirementsModel
     @Environment(\.openLink) private var openLink
+    @Environment(\.phoneShell) private var phone
     @State private var editingProfile = false
 
     init(workspace: Workspace) {
@@ -19,9 +20,9 @@ struct RequirementsView: View {
         let listed = model.listed
 
         Page {
-            HStack(alignment: .bottom) {
-                PageHeader(title: String(localized: .requirementsTitle), subtitle: model.subtitle)
-                Spacer()
+            PageHead {
+                PageHeader(title: String(localized: .requirementsTitle), subtitle: phone ? model.programs : model.subtitle)
+            } actions: {
                 Button(.requirementsProfile, systemImage: "person.crop.circle") { editingProfile = true }
                     .buttonStyle(.ghost)
                 Button(.requirementsAddCategory, systemImage: "plus") { model.addCategory() }
@@ -114,17 +115,21 @@ struct RequirementsView: View {
             }
             let cards = model.cards
             let columns = model.columns
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: Theme.Space.l) {
-                    ForEach(columns.indices, id: \.self) { c in
-                        VStack(spacing: Theme.Space.l) {
-                            ForEach(columns[c], id: \.group) { groupCard($0, credits: credits, listed: listed) }
+            if phone {
+                ForEach(cards, id: \.group) { groupRows($0, credits: credits, listed: listed) }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: Theme.Space.l) {
+                        ForEach(columns.indices, id: \.self) { c in
+                            VStack(spacing: Theme.Space.l) {
+                                ForEach(columns[c], id: \.group) { groupCard($0, credits: credits, listed: listed) }
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
                     }
+                    .frame(minWidth: Theme.Size.requirementsWide)
+                    VStack(spacing: Theme.Space.l) { ForEach(cards, id: \.group) { groupCard($0, credits: credits, listed: listed) } }
                 }
-                .frame(minWidth: Theme.Size.requirementsWide)
-                VStack(spacing: Theme.Space.l) { ForEach(cards, id: \.group) { groupCard($0, credits: credits, listed: listed) } }
             }
 
             if model.showsHandbookNote {
@@ -158,6 +163,24 @@ struct RequirementsView: View {
 
     func categoryMenu(_ course: Course) -> some View {
         CategoryMenu(selection: Binding(get: { course.categoryIds }, set: { model.setCategories(course.id, $0) }), course: course)
+    }
+
+    func groupRows(_ card: RequirementsModel.GroupCard, credits: [UUID: CategoryCredits], listed: [UUID: [Course]]) -> some View {
+        Block(RequirementsModel.groupTitle(card.group)) {
+            Card {
+                ForEach(card.rows, id: \.category.id) { row in
+                    let last = row.category.id == card.rows.last?.category.id
+                    toggle(row.category, listed[row.category.id] ?? []) {
+                        CardRow(last: last) {
+                            RequirementLine(category: row.category, credits: credits[row.category.id] ?? .init(), header: false)
+                                .padding(.leading, CGFloat(row.depth) * Theme.Space.l)
+                            RowChevron()
+                        }
+                        .contentShape(.rect)
+                    }
+                }
+            }
+        }
     }
 
     func groupCard(_ card: RequirementsModel.GroupCard, credits: [UUID: CategoryCredits], listed: [UUID: [Course]]) -> some View {
@@ -205,9 +228,14 @@ struct RequirementsView: View {
             label()
         }
         .buttonStyle(.pointing(.plain))
+        .sheet(
+            isPresented: Binding(
+                get: { phone && model.showing == category.id },
+                set: { if !$0, model.showing == category.id { model.showing = nil } })
+        ) { courseSheet(category, courses) }
         .popover(
             isPresented: Binding(
-                get: { model.showing == category.id }, set: { if !$0, model.showing == category.id { model.showing = nil } }),
+                get: { !phone && model.showing == category.id }, set: { if !$0, model.showing == category.id { model.showing = nil } }),
             arrowEdge: .bottom
         ) { courseList(category, courses) }
         .contextMenu {
@@ -217,6 +245,45 @@ struct RequirementsView: View {
                     remove: { model.removing = category }))
         }
         .help(category.rule ?? String(localized: .requirementsShowCoursesHelp))
+    }
+
+    func courseSheet(_ category: RequirementCategory, _ courses: [Course]) -> some View {
+        let sorted = model.sortedForList(courses)
+        return VStack(alignment: .leading, spacing: Theme.Space.l) {
+            SheetHeader(title: category.name) {
+                Button(.commonClose, systemImage: "xmark") { model.showing = nil }.buttonStyle(.glassCircle)
+            } trailing: {
+                // 시트 둘을 겹쳐 열지 않도록 먼저 닫는다.
+                Button(.requirementsEdit, systemImage: "pencil") {
+                    model.showing = nil
+                    model.editing = category
+                }
+                .buttonStyle(.glassCircle)
+            }
+            Card {
+                if sorted.isEmpty { CardRow(last: true) { EmptyLine(String(localized: .requirementsNoCourses)) } }
+                ForEach(sorted) { course in
+                    CardRow(last: course.id == sorted.last?.id) {
+                        CourseMark(model.workspace, course.id)
+                        RowTitle(title: course.title, detail: model.listDetail(course))
+                        Spacer(minLength: Theme.Space.s)
+                        if course.finalGrade == nil {
+                            Text(.gradesEnrolled).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.warning)
+                        }
+                        RowChevron()
+                    }
+                    .opens {
+                        model.showing = nil
+                        openCourse(course)
+                    }
+                }
+            }
+            if let rule = category.rule { Text(rule).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary) }
+        }
+        .padding(Theme.Space.l)
+        .font(Theme.Typeface.body)
+        .foregroundStyle(Theme.Palette.text)
+        .fittedSheet()
     }
 
     func courseList(_ category: RequirementCategory, _ courses: [Course]) -> some View {

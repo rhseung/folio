@@ -57,7 +57,7 @@ struct LectureSectionsModelTests {
         await settle(model)
         let row = model.rows[0]
         #expect(model.opened == [0])
-        #expect(model.sectionsLine(row) == "단원 2구역 · 목차에서")
+        #expect(model.sectionsLine(row) == "단원 2구역, 목차에서")
         var split = try #require(model.edit(0))
         split.moveBoundary(after: 0, to: 10)
         model.setSplit(split, of: 0)
@@ -77,10 +77,10 @@ struct LectureSectionsModelTests {
         ) { _, units, _ in .found(proposal(units), .claude) }
         await settle(model)
         model.later(0)
-        #expect(model.sectionsLine(model.rows[0]) == "단원 구간 없음 · 나중에 나누기")
+        #expect(model.sectionsLine(model.rows[0]) == "단원 구간 없음, 나중에 나누기")
         #expect(model.cuts(model.rows[0]) == nil)
         model.takeBack(0)
-        #expect(model.sectionsLine(model.rows[0]) == "단원 2구역 · Claude 제안")
+        #expect(model.sectionsLine(model.rows[0]) == "단원 2구역, Claude 제안")
         model.setFolder("Assignments/HW01", for: [0])
         #expect(model.sections(of: model.rows[0]) == nil && model.cuts(model.rows[0]) == nil)
     }
@@ -265,7 +265,7 @@ struct LectureSectionsModelTests {
         model.retryClaude(0)
         #expect(model.sectionsLine(model.rows[0]) == "Claude가 쪽마다 읽는 중…" && model.showsRetry(0) && !model.canRetryClaude(0))
         for _ in 0..<50 where !model.asking.isEmpty { await Task.yield() }
-        #expect(model.edit(0) == claudes && model.sectionsLine(model.rows[0]) == "단원 2구역 · Claude 제안" && !model.showsRetry(0))
+        #expect(model.edit(0) == claudes && model.sectionsLine(model.rows[0]) == "단원 2구역, Claude 제안" && !model.showsRetry(0))
         #expect(file == before)
         model.confirm()
         #expect(file.units.contains { $0.title == "IP" })

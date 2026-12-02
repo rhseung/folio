@@ -25,7 +25,7 @@ struct LectureProgressBlock: View {
                         } else {
                             HStack(spacing: Theme.Space.xs) {
                                 ForEach(Array(row.classes.enumerated()), id: \.element.id) { i, c in
-                                    if i > 0 { Text("·").foregroundStyle(Theme.Palette.textTertiary) }
+                                    if i > 0 { Text(",").foregroundStyle(Theme.Palette.textTertiary) }
                                     Button(c.day) {
                                         openLink(c.link, course: model.courseId)
                                         close()

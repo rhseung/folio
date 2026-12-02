@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var model: SettingsModel
     @AppStorage(AppLink.SettingsPage.storageKey) private var remembered: AppLink.SettingsPage = .general
     @Environment(\.place) private var place
+    @Environment(\.phoneShell) private var phone
     @Environment(\.openLink) private var openLink
 
     init(workspace: Workspace) { _model = State(initialValue: SettingsModel(workspace: workspace, tab: .remembered)) }
@@ -28,14 +29,21 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ColumnSplit(kind: .settingsTabs) {
-            SettingsColumn(tab: tab, pick: pick)
-        } content: {
-            Page(maxWidth: 640) {
-                PageHeader(title: tab.label)
-                content(tab)
+        Group {
+            if phone {
+                if place?.link.settingsPage == nil {
+                    SettingsList(pick: pick)
+                } else {
+                    page.environment(
+                        \.pageSection, PageSection(eyebrow: String(localized: .settingsTitle), tint: Theme.Palette.textSecondary))
+                }
+            } else {
+                ColumnSplit(kind: .settingsTabs) {
+                    SettingsColumn(tab: tab, pick: pick)
+                } content: {
+                    page
+                }
             }
-            .id(tab)
         }
         .onChange(of: place, initial: true) { _, entry in if let entry { model.follow(entry.link) } }
         .onAppear(perform: model.load)
@@ -43,6 +51,14 @@ struct SettingsView: View {
         .task(id: model.settings) { await model.saveAfterPause() }
         // 변경 직후에 닫으면 위의 대기가 취소되므로 남은 것을 저장한다.
         .onDisappear(perform: model.saveNow)
+    }
+
+    var page: some View {
+        Page(maxWidth: 640) {
+            PageHeader(title: tab.label)
+            content(tab)
+        }
+        .id(tab)
     }
 
     @ViewBuilder func content(_ tab: AppLink.SettingsPage) -> some View {
@@ -65,6 +81,36 @@ struct SettingsView: View {
             SettingBlock(.lmsSync, model: model)
         case .backup: BackupSettingsForm(model: model)
         case .about: AboutSettings(model: model)
+        }
+    }
+}
+
+private struct SettingsList: View {
+    let pick: (AppLink.SettingsPage) -> Void
+
+    var body: some View {
+        Page {
+            PageHeader(title: String(localized: .settingsTitle))
+            VStack(spacing: Theme.Space.l) {
+                ForEach(AppLink.SettingsPage.runs, id: \.self) { tabs in
+                    Card {
+                        ForEach(tabs) { t in
+                            Button {
+                                pick(t)
+                            } label: {
+                                CardRow(last: t == tabs.last) {
+                                    LineIcon(symbol: t.symbol).foregroundStyle(Theme.Palette.chromeIcon).frame(width: Theme.Space.xl)
+                                    Text(t.label).font(Theme.Typeface.bodyStrong)
+                                    Spacer(minLength: Theme.Space.s)
+                                    RowChevron()
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.pointing(.plain))
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -108,6 +154,7 @@ private struct SettingsColumn: View {
 
 private struct GeneralSettings: View {
     @Bindable var model: SettingsModel
+    @Environment(\.phoneShell) private var phone
     @State private var pickingFolder = false
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
 
@@ -132,7 +179,7 @@ private struct GeneralSettings: View {
         }
         SettingBlock(.day, model: model)
         SettingBlock(.deadlines, model: model)
-        PaneLayoutSettings(model: model)
+        if !phone { PaneLayoutSettings(model: model) }
     }
 }
 

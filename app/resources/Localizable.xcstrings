@@ -1503,7 +1503,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld개 · 과목에는 여러 코드를 붙일 수 있고 첫 번째가 대표 코드입니다"
+            "value": "%lld개, 과목에는 여러 코드를 붙일 수 있고 첫 번째가 대표 코드입니다"
           }
         }
       }
@@ -2592,7 +2592,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "예상 %@ · 지금 득점률이 이어질 때"
+            "value": "예상 %@, 지금 득점률이 이어질 때"
           }
         }
       }
@@ -2955,7 +2955,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": " · 추정"
+            "value": ", 추정"
           }
         }
       }
@@ -2999,7 +2999,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "나 · 상위 약 %lld%%"
+            "value": "나, 상위 약 %lld%%"
           }
         }
       }
@@ -3032,7 +3032,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "A %1$lld%% · B와 C %2$lld%%"
+            "value": "A %1$lld%%, B와 C %2$lld%%"
           }
         }
       }
@@ -3065,7 +3065,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · 평가 항목 %2$lld개"
+            "value": "%1$@, 평가 항목 %2$lld개"
           }
         }
       }
@@ -3120,7 +3120,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": " · 100%가 아닙니다"
+            "value": ", 100%가 아닙니다"
           }
         }
       }
@@ -5804,7 +5804,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@학점 · %2$@"
+            "value": "%1$@학점, %2$@"
           }
         }
       }
@@ -6068,7 +6068,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "문화 · 환경"
+            "value": "문화, 환경"
           }
         }
       }
@@ -6090,7 +6090,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "체육 · 건강"
+            "value": "체육, 건강"
           }
         }
       }
@@ -6101,7 +6101,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "인문 · 언어"
+            "value": "인문, 언어"
           }
         }
       }
@@ -6112,7 +6112,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "삶 · 관계"
+            "value": "삶, 관계"
           }
         }
       }
@@ -6134,7 +6134,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "철학 · 심리"
+            "value": "철학, 심리"
           }
         }
       }
@@ -6156,7 +6156,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "사회 · 경영"
+            "value": "사회, 경영"
           }
         }
       }
@@ -6871,7 +6871,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "⇧ 또는 ⌘로 여러 줄 고르기 · 1–9 종류 · ⏎ 넣기"
+            "value": "⇧ 또는 ⌘로 여러 줄 고르기, 1–9 종류, ⏎ 넣기"
           }
         }
       }
@@ -7003,7 +7003,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "단원 구간 없음 · 나중에 나누기"
+            "value": "단원 구간 없음, 나중에 나누기"
           }
         }
       }
@@ -7091,7 +7091,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 오늘"
+            "value": "%@, 오늘"
           }
         }
       }
@@ -7718,7 +7718,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@"
+            "value": "%1$@, %2$@"
           }
         }
       }
@@ -8147,7 +8147,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "수업 · %@"
+            "value": "수업, %@"
           }
         }
       }
@@ -9500,7 +9500,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시험 종합 정리 · 시험 없음"
+            "value": "시험 종합 정리, 시험 없음"
           }
         }
       }
@@ -9511,7 +9511,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 노트 · 회차 없음"
+            "value": "%@ 노트, 회차 없음"
           }
         }
       }
@@ -9533,7 +9533,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "단원 노트 · %@"
+            "value": "단원 노트, %@"
           }
         }
       }
@@ -10160,7 +10160,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 녹음 중"
+            "value": "%@, 녹음 중"
           }
         }
       }
@@ -10171,7 +10171,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@ 마감 %3$lld시간 전"
+            "value": "%1$@, %2$@ 마감 %3$lld시간 전"
           }
         }
       }
@@ -11953,7 +11953,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 편람 · 과목을 들은 해의 편람만 봅니다"
+            "value": "%@ 편람, 과목을 들은 해의 편람만 봅니다"
           }
         }
       }
@@ -12096,7 +12096,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "수강 중 과목을 모두 이수하면"
+            "value": "수강 중 이수하면"
           }
         }
       }
@@ -12195,7 +12195,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@ 편람"
+            "value": "%1$@, %2$@ 편람"
           }
         }
       }
@@ -12822,7 +12822,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 표준편차는 없으면 비워 둡니다"
+            "value": "%@, 표준편차는 없으면 비워 둡니다"
           }
         }
       }
@@ -13284,7 +13284,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld개 · %2$@"
+            "value": "%1$lld개, %2$@"
           }
         }
       }
@@ -13295,7 +13295,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "녹음 오디오 %1$lld개 · %2$@"
+            "value": "녹음 오디오 %1$lld개, %2$@"
           }
         }
       }
@@ -13537,7 +13537,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · 지금 %2$lld주차"
+            "value": "%1$@, 지금 %2$lld주차"
           }
         }
       }
@@ -13823,7 +13823,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld주차 · %2$@부터"
+            "value": "%1$lld주차, %2$@부터"
           }
         }
       }
@@ -14274,7 +14274,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "복습 노트 열기 · 작성 중"
+            "value": "복습 노트 열기, 작성 중"
           }
         }
       }
@@ -15451,7 +15451,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "수업 시작 · 녹음 중"
+            "value": "수업 시작, 녹음 중"
           }
         }
       }
@@ -17849,7 +17849,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "과제·시험 폴더나 Study, Archive에 .tex, 코드, 텍스트 파일을 만들고 바로 편집합니다."
+            "value": "과제, 시험 폴더나 Study, Archive에 .tex, 코드, 텍스트 파일을 만들고 바로 편집합니다."
           }
         }
       }
@@ -18762,7 +18762,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "p.%1$lld · %2$@"
+            "value": "p.%1$lld, %2$@"
           }
         }
       }
@@ -18773,7 +18773,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld쪽 · %2$@"
+            "value": "%1$lld쪽, %2$@"
           }
         }
       }
@@ -19026,7 +19026,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "정리하지 않은 수업 · 빈 것: %@"
+            "value": "정리하지 않은 수업, 빈 것: %@"
           }
         }
       }
@@ -19312,7 +19312,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@ 수업"
+            "value": "%1$@, %2$@ 수업"
           }
         }
       }
@@ -19752,7 +19752,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folio %1$@ · %2$@"
+            "value": "Folio %1$@, %2$@"
           }
         }
       }
@@ -19763,7 +19763,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folio %1$@ · %2$@ 이후 업데이트 %3$lld번"
+            "value": "Folio %1$@, %2$@ 이후 업데이트 %3$lld번"
           }
         }
       }
@@ -20731,7 +20731,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld일 늦게 냄 · 최대 %2$lld%%"
+            "value": "%1$lld일 늦게 냄, 최대 %2$lld%%"
           }
         }
       }
@@ -20775,7 +20775,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@ 마감 지남"
+            "value": "%1$@, %2$@ 마감 지남"
           }
         }
       }
@@ -21083,7 +21083,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "중앙값 이상 · 상위 50% 안"
+            "value": "중앙값 이상, 상위 50% 안"
           }
         }
       }
@@ -21094,7 +21094,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "중앙값 아래 · 상위 50% 밖"
+            "value": "중앙값 아래, 상위 50% 밖"
           }
         }
       }
@@ -21886,7 +21886,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · 문제 %2$lld개"
+            "value": "%1$@, 문제 %2$lld개"
           }
         }
       }
@@ -22040,7 +22040,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "개념 모름 · %1$@ %2$@쪽"
+            "value": "개념 모름, %1$@ %2$@쪽"
           }
         }
       }
@@ -22073,7 +22073,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@번"
+            "value": "%1$@, %2$@번"
           }
         }
       }
@@ -23701,7 +23701,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 문제 없음"
+            "value": "%@, 문제 없음"
           }
         }
       }
@@ -24053,7 +24053,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude · %1$lld/%2$lld문제"
+            "value": "Claude, %1$lld/%2$lld문제"
           }
         }
       }
@@ -24911,7 +24911,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld · 고름 %2$lld"
+            "value": "%1$lld, 고름 %2$lld"
           }
         }
       }
@@ -24922,7 +24922,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "문제 %1$lld · 풀이 %2$lld"
+            "value": "문제 %1$lld, 풀이 %2$lld"
           }
         }
       }
@@ -26078,6 +26078,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "끝"
+          }
+        }
+      }
+    },
+    "plan.steps": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "단계"
+          }
+        }
+      }
+    },
+    "plan.period.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작"
+          }
+        }
+      }
+    },
+    "plan.period.end": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끝"
+          }
+        }
+      }
+    },
+    "plan.period.after": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끝난 뒤"
+          }
+        }
+      }
+    },
+    "materials.viewer.pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쪽 목록"
           }
         }
       }

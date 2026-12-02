@@ -46,7 +46,7 @@ struct SessionUnitsButton: View {
 
     @ViewBuilder func inline(_ units: SessionUnits) -> some View {
         HStack(spacing: Theme.Space.tight) {
-            if !(compact && !units.shown.isEmpty) { Text("·") }
+            if !(compact && !units.shown.isEmpty) { Text(",") }
 
             if !units.shown.isEmpty {
                 ViewThatFits(in: .horizontal) {

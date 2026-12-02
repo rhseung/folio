@@ -319,10 +319,10 @@ struct CourseWorkTests {
         let other = Unit(device: device, at: .now, title: "몰입", order: 2)
         file.units.append(other)
         file.toggle(session: s.id, unit: other.id)
-        #expect(file.title(of: file.sessions[0], calendar: calendar) == "11/3(화): 습관 · 몰입")
+        #expect(file.title(of: file.sessions[0], calendar: calendar) == "11/3(화): 습관, 몰입")
 
         #expect(file.subject(of: file.sessions[0], besides: child.id) == "몰입")
-        #expect(file.subject(of: file.sessions[0], besides: parent.id) == "습관 · 몰입")
+        #expect(file.subject(of: file.sessions[0], besides: parent.id) == "습관, 몰입")
     }
 
     @Test func aSessionNoteIsNamedByItsDayAlone() {

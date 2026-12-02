@@ -228,7 +228,7 @@ final class NoteGalleryModel {
         }
         if !facets.units.isEmpty { parts.append(facets.units.map(\.title).joined(separator: ", ")) }
         if let exam = facets.exam {
-            parts.append(exam.start.map { "\(exam.title) · \(CourseFile.day($0, calendar: calendar))" } ?? exam.title)
+            parts.append(exam.start.map { "\(exam.title), \(CourseFile.day($0, calendar: calendar))" } ?? exam.title)
         }
         if !facets.tags.isEmpty { parts.append(facets.tags.map { "#" + $0 }.joined(separator: " ")) }
 
@@ -238,7 +238,7 @@ final class NoteGalleryModel {
         return CardText(
             kind: kindLabel, tex: NoteFormat(path: item.url.path) == .tex, title: item.title,
             preview: (previews[item.url] ?? "").replacingOccurrences(of: "$", with: ""),
-            context: parts.filter { !$0.isEmpty }.joined(separator: " · ").nilIfEmpty,
+            context: parts.filter { !$0.isEmpty }.joined(separator: ", ").nilIfEmpty,
             when: when(sort == .created ? item.created : item.modified))
     }
 

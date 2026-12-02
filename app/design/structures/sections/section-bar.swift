@@ -207,7 +207,7 @@ struct SectionBar: View {
     private func tip(_ i: Int) -> String {
         let s = split.sections[i]
         let name = label(i).isEmpty ? String(localized: .designSectionsUnnamed) : label(i)
-        return "\(name) · \(String(localized: .designSectionsPages(s.firstPage, s.lastPage)))"
+        return "\(name), \(String(localized: .designSectionsPages(s.firstPage, s.lastPage)))"
     }
 
     // MARK: Changes

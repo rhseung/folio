@@ -64,7 +64,7 @@ final class ProblemsModel {
             String(localized: .problemsSetCount(study.file.problemSets.count)), String(localized: .problemsCount(all.count)),
             String(localized: .problemsWrongCount(all.filter(\.status.isOpen).count)),
             String(localized: .problemsRecheckCount(all.filter(\.status.isRecheck).count)),
-        ].joined(separator: " · ")
+        ].joined(separator: ", ")
     }
 
     var filterOptions: [(SolvePick.Filter, String)] {
@@ -92,7 +92,7 @@ final class ProblemsModel {
             if filtered, records.isEmpty { return nil }
             let solved = records.filter(\.solved).count
             return Group(
-                set: set, note: [set.source.label, String(localized: .problemsSolvedOf(solved, records.count))].joined(separator: " · "),
+                set: set, note: [set.source.label, String(localized: .problemsSolvedOf(solved, records.count))].joined(separator: ", "),
                 records: records,
                 items: items(
                     ProblemTree(set).roots, shown: Dictionary(records.map { ($0.problem.id, $0) }, uniquingKeysWith: { a, _ in a })))
@@ -168,7 +168,7 @@ final class ProblemsModel {
         return [
             span, units > 0 ? String(localized: .problemExtractUnits(units)) : String(localized: .problemExtractNoUnits),
             solution.map { String(localized: .problemExtractSolution($0)) },
-        ].compactMap { $0 }.joined(separator: " · ")
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 
     var sheetOptions: [SelectOption<UUID>] {
@@ -200,7 +200,7 @@ final class ProblemsModel {
     func help(_ r: CourseStudy.ProblemRecord) -> String {
         let units = r.problem.unitIds.compactMap { id in study?.file.units.first { $0.id == id }?.title }
         let status = r.status.problemChip?.text ?? (r.solved ? Verdict.correct.label : String(localized: .problemsUntried))
-        return ([status] + units).joined(separator: " · ")
+        return ([status] + units).joined(separator: ", ")
     }
 
     func solveRequest(_ group: Group? = nil) -> SolveRequest {

@@ -9,6 +9,7 @@ struct FileView: View {
     @Binding private var shownPage: Int?
     @State private var thumbnails = true
     @State private var query = ""
+    @Environment(\.phoneShell) private var phone
     @Environment(\.askClaude) private var askClaude
     @Environment(\.selectClaude) private var selectClaude
     #if os(iOS)
@@ -119,9 +120,15 @@ struct FileView: View {
     var isPDF: Bool { pdf != nil }
 
     var bar: some View {
-        ViewThatFits(in: .horizontal) {
-            barRow(folded: false)
-            barRow(folded: true)
+        Group {
+            if phone {
+                phoneRow
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    barRow(folded: false)
+                    barRow(folded: true)
+                }
+            }
         }
         // 보이는 줄과 상관없이 확대 키를 여기 둔다. 접힌 메뉴의 항목은 닫혀 있는 동안 키를 받지 않고, 두 줄에 두면 같은 키를 두 번 차지한다.
         .background {
@@ -133,6 +140,36 @@ struct FileView: View {
                 }
                 .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
             }
+        }
+    }
+
+    @ViewBuilder var materialMenu: some View {
+        if let m = model.material, let course = model.course {
+            MaterialMenu(courseId: course.id, materialId: m.id, host: .own)
+        }
+    }
+
+    var phoneRow: some View {
+        PageBar {
+            if let c = pdf {
+                search(c)
+            } else {
+                Text(model.name).foregroundStyle(Theme.Palette.textSecondary).padding(.leading, Theme.Space.xs)
+            }
+        } trailing: {
+            Menu {
+                if let c = pdf {
+                    zoomButtons(c)
+                    Divider()
+                    pageTools(c)
+                    Divider()
+                }
+                if model.opensElsewhere { OpenElsewhereButton(url: model.url) }
+                materialMenu
+            } label: {
+                Label(.designMoreTools, systemImage: "ellipsis")
+            }
+            .accessibilityLabel(Text(.designMoreTools))
         }
     }
 
@@ -164,9 +201,7 @@ struct FileView: View {
                 }
             }
             if model.opensElsewhere { OpenElsewhereButton(url: model.url) }
-            if let m = model.material, let course = model.course {
-                PageMenuButton(inBar: true) { MaterialMenu(courseId: course.id, materialId: m.id, host: .own) }
-            }
+            if model.material != nil, model.course != nil { PageMenuButton(inBar: true) { materialMenu } }
         }
     }
 
@@ -196,7 +231,7 @@ struct FileView: View {
         HStack(spacing: Theme.Space.xs) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.Palette.textTertiary)
             TextField(String(localized: .materialsViewerSearch), text: $query).textFieldStyle(.plain)
-                .frame(minWidth: 64, idealWidth: 160, maxWidth: 160)
+                .frame(minWidth: 64, idealWidth: 160, maxWidth: phone ? .infinity : 160)
                 .onSubmit { c.find(query) }
             if !c.matches.isEmpty {
                 Text("\(c.matchIndex + 1)/\(c.matches.count)").font(Theme.Typeface.caption).monospacedDigit().foregroundStyle(

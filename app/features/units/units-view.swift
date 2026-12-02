@@ -6,6 +6,7 @@ import SwiftUI
 
 struct UnitsView: View {
     @State private var model: UnitsModel
+    @Environment(\.phoneShell) private var phone
     @Environment(\.openLink) private var openLink
     @Environment(\.itemSheets) private var sheets
     let course: LoadedCourse
@@ -71,23 +72,29 @@ struct UnitsView: View {
 
     func examCard(_ card: UnitsModel.ExamCard) -> some View {
         Card {
-            CardRow(last: card.few == nil) {
-                ExamDateTile(date: card.exam.start, tone: model.examTone(card.days))
-                VStack(alignment: .leading, spacing: Theme.Space.tight) {
-                    Text(card.exam.title).font(Theme.Typeface.figureMedium).lineLimit(1)
-                    ProgressBar(value: card.readiness.fraction).frame(maxWidth: Theme.Size.examMeter)
-                    Text(card.line).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(2)
+            if phone {
+                examLines(card)
+            } else {
+                CardRow(last: card.few == nil) {
+                    ExamDateTile(date: card.exam.start, tone: model.examTone(card.days))
+                    VStack(alignment: .leading, spacing: Theme.Space.tight) {
+                        Text(card.exam.title).font(Theme.Typeface.figureMedium).lineLimit(1)
+                        ProgressBar(value: card.readiness.fraction).frame(maxWidth: Theme.Size.examMeter)
+                        Text(card.line).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(2)
+                    }
+                    Spacer(minLength: Theme.Space.m)
+                    DdayBadge(days: card.days, urgency: model.workspace.settings.urgency)
                 }
-                Spacer(minLength: Theme.Space.m)
-                DdayBadge(days: card.days, urgency: model.workspace.settings.urgency)
             }
             if let few = card.few {
                 CardRow(last: true) {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.Palette.textTertiary).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                         StudyText(text: few.title, look: .title).lineLimit(1)
-                        StudyText(text: few.detail, look: .title).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
-                            .lineLimit(2)
+                        if !phone {
+                            StudyText(text: few.detail, look: .title).font(Theme.Typeface.caption)
+                                .foregroundStyle(Theme.Palette.textTertiary).lineLimit(2)
+                        }
                     }
                     Spacer(minLength: Theme.Space.m)
                     Button(.unitsMakeProblems, systemImage: "sparkle") {
@@ -95,6 +102,21 @@ struct UnitsView: View {
                     }
                     .buttonStyle(.secondary)
                 }
+            }
+        }
+    }
+
+    // 진행 줄은 날짜와 D-day 사이의 좁은 칸이 아니라 카드의 폭을 다 쓴다.
+    func examLines(_ card: UnitsModel.ExamCard) -> some View {
+        CardRow(last: card.few == nil) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                HStack(spacing: Theme.Space.m) {
+                    Text(card.exam.title).font(Theme.Typeface.bodyStrong).lineLimit(1)
+                    Spacer(minLength: 0)
+                    DdayBadge(days: card.days, urgency: model.workspace.settings.urgency)
+                }
+                ProgressBar(value: card.readiness.fraction)
+                Text(card.line).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
             }
         }
     }
@@ -151,8 +173,8 @@ struct UnitsView: View {
                             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                                 StudyText(text: row.unit.title, look: .title).lineLimit(1)
                                 HStack(spacing: Theme.Space.xs) {
-                                    Text(row.parts.joined(separator: " · "))
-                                    if let wrong = row.wrong { Text("· " + wrong).foregroundStyle(Theme.Palette.danger) }
+                                    Text((row.parts + (row.wrong == nil ? [] : [""])).joined(separator: ", "))
+                                    if let wrong = row.wrong { Text(wrong).foregroundStyle(Theme.Palette.danger) }
                                 }
                                 .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
                                 if !row.pages.isEmpty { SeenPagesBar(seen: row.pages).padding(.top, Theme.Space.xs) }

@@ -35,6 +35,8 @@ extension AppLink.SettingsPage: Identifiable {
         }
     }
 
+    static var runs: [[Self]] { (0..<3).map { run in allCases.filter { $0.run == run } } }
+
     var run: Int {
         switch self {
         case .general, .record: 0

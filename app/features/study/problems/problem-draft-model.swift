@@ -48,7 +48,7 @@ final class ProblemDraftModel {
     }
 
     func caption(_ p: Problem) -> String {
-        ([p.format.label] + (p.page.map { [String(localized: .problemDraftPage($0))] } ?? [])).joined(separator: " · ")
+        ([p.format.label] + (p.page.map { [String(localized: .problemDraftPage($0))] } ?? [])).joined(separator: ", ")
     }
 
     // 문제지의 나무를 위에서부터 펼친 줄이다. 접은 지문 아래는 보이지 않는다.

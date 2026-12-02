@@ -75,7 +75,7 @@ public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
                 meta?["signal"]?.int.map { signalNames[$0] ?? "SIG \($0)" },  // strings: data, signal name
             ]
             .compactMap(\.self)
-            return parts.isEmpty ? meta?["terminationReason"]?.text : parts.joined(separator: " · ")
+            return parts.isEmpty ? meta?["terminationReason"]?.text : parts.joined(separator: ", ")
         case .hang: return meta?["hangDuration"]?.text
         case .cpu: return meta?["totalCPUTime"]?.text
         case .diskWrite: return meta?["writesCaused"]?.text

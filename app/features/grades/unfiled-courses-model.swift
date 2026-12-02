@@ -13,7 +13,7 @@ final class UnfiledCoursesModel {
     func detail(_ course: Course) -> String {
         let semester = workspace.semester(of: course)
         return [semester?.title ?? "", String(localized: .semesterCredits(course.credits.formatted()))].filter { !$0.isEmpty }.joined(
-            separator: " · ")
+            separator: ", ")
     }
 
     var refusal: String? { workspace.refusal(TranscriptMove()) }

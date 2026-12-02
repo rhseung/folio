@@ -222,7 +222,7 @@ final class GradesModel {
     static func legendValue(_ points: [Point], series: Series, at label: String?) -> String {
         guard let p = points.first(where: { $0.label == label && $0.series == series }) else { return "" }
         return [
-            GPACalculator.label(p.gpa), p.credits > 0 ? "· " + credits(p.credits) : nil,
+            GPACalculator.label(p.gpa) + (p.credits > 0 ? ", " + credits(p.credits) : ""),
             p.simulated ? String(localized: .gradesTrendExpected) : nil,
         ]
         .compactMap { $0 }.joined(separator: " ")

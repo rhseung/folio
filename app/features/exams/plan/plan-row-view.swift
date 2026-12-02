@@ -7,10 +7,37 @@ struct PlanRowView: View {
     let row: PlanRow
     var last = false
     @Environment(\.openLink) private var openLink
+    @Environment(\.phoneShell) private var phone
+    @State private var showing = false
 
     var body: some View {
-        let detail = model.detail(row)
+        if phone { line } else { chips }
+    }
+
+    // 좁은 폭에서는 단계를 칩으로 펼치지 않고 시트에서 고른다.
+    private var line: some View {
         CardRow(last: last) {
+            if model.showsCourse { CourseMark(model.workspace, row.courseId) }
+            RowTitle(title: row.title, detail: model.detail(row).nilIfEmpty)
+                .foregroundStyle(row.isDone ? Theme.Palette.textTertiary : Theme.Palette.text)
+            Spacer(minLength: Theme.Space.s)
+            if let status = model.status(row) {
+                Text(status.text).font(Theme.Typeface.caption.weight(.semibold)).foregroundStyle(status.tone.foreground).monospacedDigit()
+                    .fixedSize()
+            }
+            RowChevron()
+        }
+        .opens { if row.commands(today: model.today).isEmpty { open(nil) } else { showing = true } }
+        .contextMenu { ItemMenu(source: PlanRowMenuSource(model: model, row: row)) }
+        .sheet(isPresented: $showing) {
+            PlanRowSheet(model: model, row: row, open: open).courseAccent(model.accent(row))
+        }
+        .courseAccent(model.accent(row))
+    }
+
+    private var chips: some View {
+        let detail = model.detail(row)
+        return CardRow(last: last) {
             if model.showsCourse { CourseMark(model.workspace, row.courseId) }
             FoldingRow {
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
