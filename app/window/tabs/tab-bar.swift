@@ -207,6 +207,8 @@ struct TabBar: View {
 
     // Shift나 ⌘를 누르고 누른 탭은 고르지 않고 합칠 탭으로 표시한다. 터치에는 수식 키가 없어 탭 메뉴의 합치기와 끌기를 쓴다.
     func pick(_ id: UUID) {
+        // 끌기를 끝낸 mouse-up은 누르기가 아니다. 놓은 탭은 제자리에 들어간 뒤 `TabDrag`가 고른다.
+        guard tabs.dragging.dragged == nil, !tabs.dragging.settling else { return }
         #if os(macOS)
         if !NSEvent.modifierFlags.isDisjoint(with: [.shift, .command]) { return tabs.mark(id) }
         #endif
@@ -312,7 +314,7 @@ struct TabBar: View {
         .frame(width: width, height: Theme.Size.toolbarButton)
         .tabSurface(front: tabs.marked.contains(id))
         .contentShape(.capsule)
-        .onTapGesture { tabs.select(id) }
+        .onTapGesture { pick(id) }
     }
 
     @ViewBuilder func segmentIcon(_ segment: Segment, tab id: UUID) -> some View {
@@ -326,7 +328,7 @@ struct TabBar: View {
             .accessibilityLabel(Text(.tabsPause))
         } else {
             Button {
-                tabs.select(id)
+                pick(id)
             } label: {
                 PlaceIcon(place: segment.mark).contentShape(.rect)
             }

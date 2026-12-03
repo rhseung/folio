@@ -25,6 +25,12 @@ import AppKit
     private(set) var slot: Int?
     // 놓은 탭이 제자리로 미끄러지는 동안에도 이웃 위에 그려지도록, 끌기가 끝나도 다음 끌기까지 남긴다.
     private(set) var raised: TabDrop.Item?
+    // 놓은 탭이 제자리로 들어가는 동안이다. 끌기를 끝낸 mouse-up이 탭 버튼의 누르기로도 전해져 그 순간 탭을 고르면, 고른
+    // 탭과 안 고른 탭은 다른 뷰라 둘 다 새로 만들어져 offset이 0에서 시작하고 두 탭이 원래 자리에서 다시 날아왔다. 그래서
+    // 끝난 뒤에 고른다. 애니메이션의 끝을 알리지 않는 환경에서도 탭 누르기가 계속 막히지 않도록 시각으로 둔다.
+    @ObservationIgnored private var settlesAt = Date.distantPast
+    var settling: Bool { Date.now < settlesAt }
+    static let settleTime = 0.4
     @ObservationIgnored private var start: (minX: CGFloat, grab: CGPoint)?
 
     #if os(macOS)
@@ -131,6 +137,7 @@ import AppKit
     // 있고, 끄는 탭만 놓은 곳에서 제자리로 미끄러진다.
     private func settle(_ id: UUID, at index: Int) {
         start = nil
+        settlesAt = .now + Self.settleTime
         // 탭 줄이 순서 변화를 움직이는 곡선(`TabBar`의 `Motion.standard`)과 같아야 한다. 다른 곡선이면 이웃의 새 자리와 비킨
         // 거리가 서로 지워지지 않아, 놓는 순간 이웃이 반대쪽으로 튕겼다.
         withAnimation(Theme.Motion.standard) {
@@ -139,6 +146,11 @@ import AppKit
             dragged = nil
             offset = 0
             lifted = false
+        } completion: { [weak self] in
+            MainActor.assumeIsolated {
+                self?.settlesAt = .distantPast
+                self?.tabs.select(id)
+            }
         }
     }
 
