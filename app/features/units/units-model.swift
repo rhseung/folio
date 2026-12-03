@@ -281,7 +281,7 @@ final class UnitsModel {
         guard let study else { return [] }
         return study.cards(of: unit.id).map {
             CardLine(
-                record: $0, kind: $0.card.kind == .trueFalse ? $0.card.kind.label : nil, detail: $0.card.source.label,
+                record: $0, kind: $0.card.kind == .flip ? nil : $0.card.kind.label, detail: $0.card.source.label,
                 mark: $0.status.cardMark, changed: changedCards.contains($0.card.id))
         }
     }

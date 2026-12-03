@@ -2075,7 +2075,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앞뒤 카드에는 고르는 답이 없습니다. --answer를 빼고 모르면 --unknown을 줍니다"
+            "value": "기본 카드에는 고르는 답이 없습니다. --answer와 --pick을 빼고 모르면 --unknown을 줍니다"
           }
         }
       }
@@ -2086,7 +2086,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "참거짓 카드는 고른 답을 --answer true나 --answer false로 줍니다"
+            "value": "TF 카드는 고른 답을 --answer true나 --answer false로 줍니다"
           }
         }
       }
@@ -2241,6 +2241,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "되돌릴 답이 없습니다. 오늘 넘긴 가장 최근 답 하나만 되돌릴 수 있습니다"
+          }
+        }
+      }
+    },
+    "error.card.pick-missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "객관식 카드는 고른 보기의 번호를 --pick 1처럼 줍니다"
+          }
+        }
+      }
+    },
+    "error.card.pick-range": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보기 번호는 1부터 %lld까지입니다"
           }
         }
       }

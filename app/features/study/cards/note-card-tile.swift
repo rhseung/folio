@@ -1,16 +1,17 @@
 import FolioDomain
 import SwiftUI
 
-// 노트 옆 카드 칸에 쌓이는 카드 한 장이다. 자리에서 답한다. 기본 카드는 뒤집은 뒤 틀림과 맞음을 고르고, TF 카드는 참이나 거짓을
-// 고르면 이유가 펼쳐진다. 무엇이 답이고 무엇을 골랐는지는 답 단추가 보이므로 판정을 글이나 칩으로 다시 적지 않는다.
+// 노트 옆 카드 칸에 쌓이는 카드 한 장이다. 자리에서 답한다. 기본 카드는 뒤집은 뒤 틀림과 맞음을 고르고, TF 카드와 객관식 카드는
+// 답을 고르면 이유가 펼쳐진다. 무엇이 답이고 무엇을 골랐는지는 답 단추가 보이므로 판정을 글이나 칩으로 다시 적지 않는다.
 struct NoteCardTile: View {
     let model: NoteCardsModel
     let record: CourseStudy.CardRecord
     // 키는 지금 답할 카드 한 장의 단추에만 준다. 쌓인 카드가 모두 같은 키를 들으면 어느 카드가 답하는지 알 수 없다.
     let isCurrent: Bool
-    // TF 카드에서 고른 단추가 반응하는 동안이다. 이유는 그 반응이 끝난 뒤에 펼친다.
+    // TF 카드와 객관식 카드에서 고른 단추가 반응하는 동안이다. 이유는 그 반응이 끝난 뒤에 펼친다.
     @State private var settling = false
     @State private var shakes = 0
+    @State private var optionShakes: [Int: Int] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openLink) private var openLink
 
@@ -43,6 +44,18 @@ struct NoteCardTile: View {
                     choice(true, card, face)
                     choice(false, card, face)
                 }
+            case .choice:
+                tile(card) {
+                    let option: Int? = if case .answered(_, _, let option) = face { option } else { nil }
+                    CardOptions(card: card, picked: option, isAnswered: face.isAnswered, keyed: isCurrent, shakes: optionShakes) { i in
+                        choose(card, i)
+                    }
+                    if face.isAnswered, !settling {
+                        StudyText(text: card.back, look: .card).foregroundStyle(Theme.Palette.textSecondary).transition(.opacity)
+                    }
+                } answers: {
+                    EmptyView()
+                }
             }
         }
         .contextMenu { CardMenu(courseId: model.courseId, card: card) }
@@ -59,23 +72,26 @@ struct NoteCardTile: View {
                 HStack(alignment: .top, spacing: Theme.Space.s) {
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         // 기본 카드에는 형식을 적지 않는다.
-                        if card.kind == .trueFalse { Caption(card.kind.label) }
+                        if card.kind != .flip { Caption(card.kind.label) }
                         StudyText(text: card.front, look: .card)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     PageMenuButton { CardMenu(courseId: model.courseId, card: card) }
                 }
                 more()
-                HStack(spacing: Theme.Space.s) {
-                    if model.face(of: card).isAnswered {
-                        AnswerCapsule(title: String(localized: .cardsUndo), systemImage: "arrow.uturn.backward", look: .quiet) {
-                            undo(card)
+                // 객관식 카드는 보기가 답 단추라 이 줄에 둘 것이 되돌리기뿐이다. 답하기 전에는 빈 줄을 두지 않는다.
+                if card.kind != .choice || model.face(of: card).isAnswered {
+                    HStack(spacing: Theme.Space.s) {
+                        if model.face(of: card).isAnswered {
+                            AnswerCapsule(title: String(localized: .cardsUndo), systemImage: "arrow.uturn.backward", look: .quiet) {
+                                undo(card)
+                            }
+                            .disabled(!model.canUndo(record))
+                            .transition(.opacity)
                         }
-                        .disabled(!model.canUndo(record))
-                        .transition(.opacity)
+                        Spacer(minLength: 0)
+                        answers()
                     }
-                    Spacer(minLength: 0)
-                    answers()
                 }
             }
         }
@@ -91,7 +107,7 @@ struct NoteCardTile: View {
 
     // 뒤집은 면의 틀림과 맞음이다. 답한 뒤에는 고른 쪽만 색으로 남긴다.
     @ViewBuilder func grades(_ card: StudyCard, _ face: NoteCardsModel.Face) -> some View {
-        let known: Bool? = if case .answered(let known, _) = face { known } else { nil }
+        let known: Bool? = if case .answered(let known, _, _) = face { known } else { nil }
         let keyed = isCurrent && face == .back
         AnswerCapsule(
             title: String(localized: .cardsUnknown), look: known == true ? .plain : .no, key: keyed ? .cardUnknown : nil,
@@ -109,7 +125,7 @@ struct NoteCardTile: View {
 
     // 답한 뒤에는 답을 초록 체크로, 틀리게 고른 쪽을 빨간 가위표로 보인다.
     func choice(_ value: Bool, _ card: StudyCard, _ face: NoteCardsModel.Face) -> some View {
-        let picked: Bool? = if case .answered(_, let picked) = face { picked } else { nil }
+        let picked: Bool? = if case .answered(_, let picked, _) = face { picked } else { nil }
         let isAnswer = face.isAnswered && card.answer == value
         let isMiss = face.isAnswered && !isAnswer && picked == value
         return AnswerCapsule(
@@ -136,6 +152,19 @@ struct NoteCardTile: View {
         withAnimation(right ? Theme.Motion.standard : Theme.Motion.shake) {
             model.pick(card, answer: answer)
             if !right { shakes += 1 }
+        } completion: {
+            withAnimation(Theme.Motion.standard) { settling = false }
+        }
+    }
+
+    // TF 카드와 같은 반응이다. 틀리면 고른 보기가 빨갛게 차오르며 흔들리고, 정답 보기가 초록으로 남는다.
+    func choose(_ card: StudyCard, _ option: Int) {
+        guard !reduceMotion else { return model.choose(card, option: option) }
+        let right = card.knows(option: option)
+        settling = true
+        withAnimation(right ? Theme.Motion.standard : Theme.Motion.shake) {
+            model.choose(card, option: option)
+            if !right { optionShakes[option, default: 0] += 1 }
         } completion: {
             withAnimation(Theme.Motion.standard) { settling = false }
         }

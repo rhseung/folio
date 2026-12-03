@@ -10,11 +10,14 @@ public struct CardFlips: Sendable, Equatable {
         public var id: UUID?
         public var day: LocalDate
         public var known: Bool
+        // 객관식 카드에서 고른 보기다(`CardFlipEvent.pick`).
+        public var pick: Int?
 
-        public init(id: UUID? = nil, day: LocalDate, known: Bool) {
+        public init(id: UUID? = nil, day: LocalDate, known: Bool, pick: Int? = nil) {
             self.id = id
             self.day = day
             self.known = known
+            self.pick = pick
         }
     }
 

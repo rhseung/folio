@@ -85,11 +85,20 @@ extension ContextBuilder {
     // 사용자가 맞는지 물은 카드다. 고친 카드를 같은 ID로 제안할 수 있도록 `card add`가 받는 JSON을 그대로 싣는다. 손으로 옮겨 적은
     // 카드에서는 이은 노트, 절, 출처 같은 칸이 빠진다.
     public static func card(_ card: StudyCard, unit: String?, note: String?, source: String?) -> ContextItem {
-        var lines = ["ID: \(card.id.uuidString)", "형식: \(card.kind == .trueFalse ? "참거짓" : "앞뒤")"]
+        let kind =
+            switch card.kind {
+            case .flip: "앞뒤"
+            case .trueFalse: "참거짓"
+            case .choice: "객관식"
+            }
+        var lines = ["ID: \(card.id.uuidString)", "형식: \(kind)"]
         if let unit { lines.append("단원: \(unit)") }
         switch card.kind {
         case .flip: lines += ["앞: \(card.front)", "뒤: \(card.back)"]
         case .trueFalse: lines += ["문장: \(card.front)", "답: \(card.answer == true ? "참" : "거짓")", "이유: \(card.back)"]
+        case .choice:
+            let options = (card.options ?? []).enumerated().map { i, option in "\(i + 1). \(option)" + (i == card.correct ? " (정답)" : "") }
+            lines += ["물음: \(card.front)"] + options + ["이유: \(card.back)"]
         }
         if let note { lines.append("이은 노트: \(note)" + (card.noteSection.map { ", 절: \($0)" } ?? "")) }
         if let source { lines.append("출처: \(source)" + (card.page.map { " \($0)쪽" } ?? "")) }

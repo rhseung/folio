@@ -124,6 +124,31 @@ struct NoteCardsModelTests {
         #expect(model.note(model.groups[1]) == "2/2")
     }
 
+    // 객관식 카드는 보기를 골라 답하고, 칸을 다시 열면 고른 보기와 함께 답한 면으로 열린다.
+    @Test func aChoiceCardKeepsThePickedOptionWhenReopened() throws {
+        let m = try made()
+        var card = StudyCard(
+            device: m.workspace.device, at: .now, unitId: m.unit, kind: .choice, front: "완전 매칭이 있을 조건", back: "Hall의 정리다.",
+            options: ["Tutte", "Hall", "König"], correct: 1)
+        card.noteSection = "정리와 증명"
+        m.workspace.run(CardSave(course: graphTheory, cards: [card], note: m.note))
+        let model = NoteCardsModel(workspace: m.workspace, courseId: graphTheory, noteId: m.note)
+
+        model.choose(card, option: 2)
+        model.choose(card, option: 1)
+        #expect(model.face(of: card) == .answered(known: false, picked: nil, option: 2))
+        #expect(model.canUndo(try #require(m.workspace.study(of: graphTheory)?.cards[card.id])))
+
+        let reopened = NoteCardsModel(workspace: m.workspace, courseId: graphTheory, noteId: m.note)
+        #expect(reopened.face(of: card) == .answered(known: false, picked: nil, option: 2))
+        reopened.undo(card)
+        #expect(reopened.face(of: card) == .front)
+        reopened.choose(card, option: 1)
+        #expect(
+            NoteCardsModel(workspace: m.workspace, courseId: graphTheory, noteId: m.note).face(of: card)
+                == .answered(known: true, picked: nil, option: 1))
+    }
+
     // 카드를 누르면 옆 칸의 노트가 그 카드의 출처로 간다. 블록에서 만든 카드는 그 블록이고, 아니면 카드를 이은 절이다.
     @Test func aCardOpensItsSourceInTheNote() throws {
         let m = try made()

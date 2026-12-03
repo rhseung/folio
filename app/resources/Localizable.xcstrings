@@ -24856,7 +24856,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "둘 다"
+            "value": "TF와 객관식"
           }
         }
       }
@@ -26144,6 +26144,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "쪽 목록"
+          }
+        }
+      }
+    },
+    "cards.kind.choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "객관식"
+          }
+        }
+      }
+    },
+    "cards.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "물음"
+          }
+        }
+      }
+    },
+    "cards.options": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보기"
+          }
+        }
+      }
+    },
+    "cards.options-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 줄에 보기 하나. 2~5개"
+          }
+        }
+      }
+    },
+    "cards.correct": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정답"
           }
         }
       }

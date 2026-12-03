@@ -61,7 +61,7 @@ struct NoteDeckTests {
             (at: PlanCourse.at(12, 7, 20), event: CardFlipEvent(cardId: cards[0].id, known: true)),
             (at: PlanCourse.at(12, 8, 10), event: CardFlipEvent(cardId: cards[1].id, known: false)),
             (at: PlanCourse.at(12, 9, 10), event: CardFlipEvent(cardId: cards[1].id, known: true)),
-            (at: PlanCourse.at(12, 9, 11), event: CardFlipEvent(cardId: cards[2].id, known: false)),
+            (at: PlanCourse.at(12, 9, 11), event: CardFlipEvent(cardId: cards[2].id, known: false, pick: 3)),
         ])
         let study = course.study(now: PlanCourse.at(12, 9, 12), log: log)
         #expect(study.readExam(ofNote: hall)?.readStart == PlanCourse.day(12, 8))
@@ -69,6 +69,8 @@ struct NoteDeckTests {
         // 기간 전에 넘긴 a는 이 시험의 정독으로 세지 않으므로 풀지 않은 카드로 연다.
         #expect(group.answers == [cards[1].id: true, cards[2].id: false])
         #expect(group.read == group.answers.count)
+        // 객관식 카드에서 고른 보기는 맞음과 틀림만으로 되짚을 수 없어 마지막 답의 것을 함께 든다.
+        #expect(group.picks == [cards[2].id: 3])
     }
 
     @Test func aTrueFalseCardIsKnownWhenThePickMatchesItsAnswer() {

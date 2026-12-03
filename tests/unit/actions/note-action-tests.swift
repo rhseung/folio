@@ -71,6 +71,35 @@ struct NoteActionTests {
         #expect(try store().log.readAll().studyLog.flips.count == 3)
     }
 
+    // 객관식 카드는 고른 보기의 번호(1부터)를 받고, 로그에는 맞혔는지와 고른 보기의 차례(0부터)를 남긴다.
+    @Test func aChoiceCardRecordsThePickedOption() throws {
+        let unit = UUID()
+        try run(UnitAdd(id: unit, course: Self.graphTheory, title: "매칭"))
+        let card = StudyCard(
+            device: device, at: now, unitId: unit, kind: .choice, front: "이분 그래프에 완전 매칭이 있을 조건은?",
+            back: "Hall의 정리다.", options: ["Hall의 조건", "Tutte의 조건", "König의 조건"], correct: 0)
+        try run(CardSave(course: Self.graphTheory, cards: [card]))
+        #expect(try store().loadCards(unit: unit).model.cards.first?.options?.count == 3)
+
+        try run(CardFlip(course: Self.graphTheory, unit: unit, card: card.id, pick: 2))
+        try run(CardUnflip(course: Self.graphTheory, unit: unit, card: card.id))
+        try run(CardFlip(course: Self.graphTheory, unit: unit, card: card.id, pick: 1))
+        let flips = try store().log.readAll().studyLog.flips.sorted { $0.at < $1.at }.map(\.event)
+        #expect(flips.map(\.known) == [false, true] && flips.map(\.pick) == [1, 0] && flips.allSatisfy { $0.answer == nil })
+        #expect(try study().cards[card.id]?.flips.map(\.pick) == [0])
+
+        // 번호가 없거나 보기 밖이거나 다른 형식의 답이면 아무것도 쓰지 않고 멈춘다.
+        for flip in [
+            CardFlip(course: Self.graphTheory, unit: unit, card: card.id),
+            CardFlip(course: Self.graphTheory, unit: unit, card: card.id, pick: 0),
+            CardFlip(course: Self.graphTheory, unit: unit, card: card.id, pick: 4),
+            CardFlip(course: Self.graphTheory, unit: unit, card: card.id, answer: true),
+        ] {
+            #expect(throws: ActionError.self) { try run(flip) }
+        }
+        #expect(try store().log.readAll().studyLog.flips.count == 2)
+    }
+
     // 무르기는 넘긴 줄을 지우지 않고 그 줄을 가리키는 줄을 더한다.
     @Test func aMistakenAnswerIsTakenBackByAddingALine() throws {
         let unit = UUID()

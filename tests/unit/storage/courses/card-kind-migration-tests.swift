@@ -58,7 +58,7 @@ struct CardKindMigrationTests {
             Issue.record("no cards")
             return
         }
-        #expect(saved["schemaVersion"] == .number(2) && saved["futureSection"] != nil)
+        #expect(saved["schemaVersion"] == .number(Double(CardFile.schemaVersion)) && saved["futureSection"] != nil)
         #expect(cards[0]["hint"] == .string("모르는 필드") && cards[0]["kind"] == .string("flip"))
         #expect(cards[1]["kind"] == .string("true_false") && cards[1]["answer"] == .bool(true))
         #expect(try StoredDocument<CardFile>.read(from: url).model.cards.last == asked)

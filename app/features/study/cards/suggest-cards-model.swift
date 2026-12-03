@@ -16,14 +16,16 @@ final class SuggestCardsModel {
         var id: CardMaterial { material }
     }
 
+    // 기본 카드는 뒤집어 보고 스스로 맞음을 누르기만 하게 되어, 고르는 형식(TF와 객관식)을 섞는 것이 기본이다.
     enum Kinds: Hashable, CaseIterable {
-        case flip, trueFalse, both
+        case flip, trueFalse, choice, both
 
         var kinds: [CardKind] {
             switch self {
             case .flip: [.flip]
             case .trueFalse: [.trueFalse]
-            case .both: [.flip, .trueFalse]
+            case .choice: [.choice]
+            case .both: [.trueFalse, .choice]
             }
         }
     }
@@ -62,7 +64,10 @@ final class SuggestCardsModel {
     }
     var countOptions: [(Int, String)] { [3, 5, 10].map { ($0, String(localized: .cardsCount($0))) } }
     var kindOptions: [(Kinds, String)] {
-        [(.flip, CardKind.flip.label), (.trueFalse, CardKind.trueFalse.label), (.both, String(localized: .cardsSuggestKindsBoth))]
+        [
+            (.both, String(localized: .cardsSuggestKindsBoth)), (.choice, CardKind.choice.label), (.trueFalse, CardKind.trueFalse.label),
+            (.flip, CardKind.flip.label),
+        ]
     }
 
     // MARK: Material

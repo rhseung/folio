@@ -337,8 +337,10 @@ extension Settings: StoredModel {
 }
 
 extension CardFile: StoredModel {
-    public static let schemaVersion = 2
-    public static let migrations: [Int: @Sendable (inout JSONValue) throws -> Void] = [1: markFlipCards]
+    public static let schemaVersion = 3
+    // v3은 객관식 카드(`choice`, 보기와 정답)를 더했다. v2 파일은 그대로 읽히고, 버전을 올린 것은 객관식 형식을 모르는 예전 앱이
+    // 이 파일을 읽다 실패하지 않고 새 버전의 파일로 알아보게 하려는 것이다.
+    public static let migrations: [Int: @Sendable (inout JSONValue) throws -> Void] = [1: markFlipCards, 2: { _ in }]
 
     // 카드에 형식(앞뒤, 참·거짓)이 생겼다. v1의 카드는 모두 앞뒤 카드다. 형식 이름은 v2의 것이라 지금 모델에서 읽지 않고 그대로 적는다.
     static func markFlipCards(_ raw: inout JSONValue) throws {
