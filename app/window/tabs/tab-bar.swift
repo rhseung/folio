@@ -436,7 +436,9 @@ private struct MarksClearing: ViewModifier {
         content
             .onAppear {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [tabs] event in
-                    if event.window === tabs.dragging.window, event.modifierFlags.isDisjoint(with: [.shift, .command]) {
+                    // Control-클릭은 `.control`이 실린 leftMouseDown으로 오고 탭 메뉴를 연다. 여기서 표시를 지우면 메뉴에
+                    // 합치기 항목이 나오지 않는다.
+                    if event.window === tabs.dragging.window, event.modifierFlags.isDisjoint(with: [.shift, .command, .control]) {
                         tabs.clearMarks()
                     }
                     return event
