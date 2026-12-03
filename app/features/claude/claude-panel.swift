@@ -22,7 +22,6 @@ struct ClaudePanel: View {
     @Environment(\.phoneShell) private var phone
     @FocusState private var renaming: Bool
     @State private var showingContext = false
-    @State private var showingWaiting = false
     // 과목이 없으면 과목 밖 대화다(오늘, 성적 같은 화면에서 연 패널).
     let course: LoadedCourse?
     let openNote: UUID?
@@ -88,27 +87,21 @@ struct ClaudePanel: View {
         .padding(Theme.Space.m)
     }
 
-    @ViewBuilder var chatPicker: some View {
+    // 머리 줄에는 대화 고르기만 둔다. 제안 수, 더보기, 새 대화, 접기를 함께 두면 좁은 패널에서 줄이 패널 밖으로 넘쳤다.
+    // 새 대화는 목록의 첫 줄이고, 이름 바꾸기와 삭제, 접기는 맥락 줄 끝의 메뉴에 있다.
+    var chatPicker: some View {
         Combobox(selection: Binding(get: { model.chatID }, set: { model.select($0) }), options: model.chatOptions)
-        Spacer()
-        // 대화를 읽는 중에도 다른 대화나 과목에서 기다리는 제안을 찾게 한다. 빈 화면의 목록은 대화를 열면 사라진다.
-        if model.waitingCount > 0 {
-            Button {
-                showingWaiting = true
-            } label: {
-                Badge(String(localized: .claudeWaitingCount(model.waitingCount)), tone: .accent)
-                    .frame(minHeight: phone ? Theme.Size.touchTarget : nil).contentShape(.rect)
-            }
-            .buttonStyle(.pointing(.plain))
-            .accessibilityLabel(Text(.claudeWaitingBadge(model.waitingCount)))
-            .popover(isPresented: $showingWaiting, arrowEdge: phone ? nil : .top) {
-                waitingChats.padding(Theme.Space.m).frame(width: Theme.Size.feed.width)
-            }
-        }
-        if model.chat != nil {
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder var chatMenu: some View {
+        if model.chat != nil || !phone {
             Menu {
-                Button(.claudeChatRename, systemImage: "pencil") { model.startRenaming() }
-                Button(.commonDelete, systemImage: "trash", role: .destructive) { model.removing = true }
+                if model.chat != nil {
+                    Button(.claudeChatRename, systemImage: "pencil") { model.startRenaming() }
+                    Button(.commonDelete, systemImage: "trash", role: .destructive) { model.removing = true }
+                }
+                if !phone { Button(.claudeCollapse, systemImage: "chevron.down") { model.compact = true } }
             } label: {
                 Image(systemName: "ellipsis").foregroundStyle(Theme.Palette.textSecondary)
                     .frame(width: Theme.Size.smallIcon, height: Theme.Size.smallIcon).contentShape(.rect)
@@ -117,22 +110,6 @@ struct ClaudePanel: View {
             .menuButton(indicator: .hidden)
             .disabled(model.sending)
             .help(Text(.claudeChatMenu))
-        }
-        Button {
-            model.select(nil)
-        } label: {
-            Image(systemName: "square.and.pencil").accessibilityLabel(Text(.claudeNewChat))
-        }
-        .buttonStyle(.ghost)
-        .help(Text(.claudeNewChat))
-        if !phone {
-            Button {
-                model.compact = true
-            } label: {
-                Image(systemName: "chevron.down").accessibilityLabel(Text(.claudeCollapse))
-            }
-            .buttonStyle(.ghost)
-            .help(Text(.claudeCollapse))
         }
     }
 
@@ -193,6 +170,7 @@ struct ClaudePanel: View {
                 .labelStyle(.iconOnly).buttonBorderShape(.capsule).controlSize(.small)
             #endif
             if course != nil { addMenu }
+            chatMenu
         }
         .padding(.horizontal, Theme.Space.xs)
     }
@@ -313,14 +291,10 @@ struct ClaudePanel: View {
                 PanelRow(
                     icon: "bubble.left", title: chat.title, badge: String(chat.count),
                     dismiss: { model.dismissWaiting(in: chat.id, course: course) },
-                    action: {
-                        model.select(chat.id)
-                        showingWaiting = false
-                    })
+                    action: { model.select(chat.id) })
             }
             ForEach(model.waitingCourses) { waiting in
                 PanelRow(icon: "book.closed", title: waiting.title, badge: String(waiting.count), leaves: true) {
-                    showingWaiting = false
                     showCourse(waiting.id)
                 }
             }
