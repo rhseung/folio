@@ -62,7 +62,6 @@ struct CardFlipModelTests {
         #expect(study.cards[cards[0].id]?.status == .neverWrong && study.cards[cards[1].id]?.status.isOpen == true)
     }
 
-    // 무르기는 방금 답한 카드로 돌아간다. 앞뒤 카드는 답하자마자 넘어가므로 앞 카드의 뒤집어 본 면이다.
     // 객관식 카드는 보기를 고른다. 고른 뒤에는 다른 보기를 고를 수 없고, 되돌리면 같은 카드에서 다시 고른다.
     @Test func aChoiceCardIsAnsweredByChoosingAnOption() throws {
         let workspace = try fixtureWorkspace()
@@ -84,6 +83,7 @@ struct CardFlipModelTests {
         #expect(model.isDone && model.option == nil)
     }
 
+    // 무르기는 방금 답한 카드로 돌아간다. 앞뒤 카드는 답하자마자 넘어가므로 앞 카드의 뒤집어 본 면이다.
     @Test func undoStepsBackToTheCardJustAnswered() throws {
         let workspace = try fixtureWorkspace()
         let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)

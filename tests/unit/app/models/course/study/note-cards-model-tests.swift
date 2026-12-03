@@ -124,7 +124,6 @@ struct NoteCardsModelTests {
         #expect(model.note(model.groups[1]) == "2/2")
     }
 
-    // 카드를 누르면 옆 칸의 노트가 그 카드의 출처로 간다. 블록에서 만든 카드는 그 블록이고, 아니면 카드를 이은 절이다.
     // 객관식 카드는 보기를 골라 답하고, 칸을 다시 열면 고른 보기와 함께 답한 면으로 열린다.
     @Test func aChoiceCardKeepsThePickedOptionWhenReopened() throws {
         let m = try made()
@@ -150,6 +149,7 @@ struct NoteCardsModelTests {
                 == .answered(known: true, picked: nil, option: 1))
     }
 
+    // 카드를 누르면 옆 칸의 노트가 그 카드의 출처로 간다. 블록에서 만든 카드는 그 블록이고, 아니면 카드를 이은 절이다.
     @Test func aCardOpensItsSourceInTheNote() throws {
         let m = try made()
         let model = NoteCardsModel(workspace: m.workspace, courseId: graphTheory, noteId: m.note)

@@ -63,8 +63,9 @@ final class CardFlipModel {
     }
 
     func choose(_ option: Int) {
-        guard let card = current, card.kind == .choice, !hasPicked else { return }
-        workspace.run(CardFlip(course: courseId, unit: card.unitId, card: card.id, pick: option + 1))
+        guard let card = current, card.kind == .choice, !hasPicked,
+            workspace.run(CardFlip(course: courseId, unit: card.unitId, card: card.id, pick: option + 1)) != nil
+        else { return }
         answered.append((card.id, card.knows(option: option)))
         self.option = option
     }
