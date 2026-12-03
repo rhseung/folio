@@ -433,7 +433,10 @@ struct ClaudeModelTests {
         let outside = ClaudeModel(workspace: workspace)
         await outside.load(nil)
         #expect(outside.waitingChats.isEmpty)
-        #expect(outside.waitingCourses == [ClaudeModel.WaitingCourse(id: graphTheory, title: course.title, count: 1)])
+        #expect(
+            outside.waitingCourses == [
+                ClaudeModel.WaitingCourse(id: graphTheory, title: course.title, count: 1, accent: workspace.accent(graphTheory))
+            ])
         #expect(outside.waitingCount == 1)
 
         let inside = ClaudeModel(workspace: workspace)

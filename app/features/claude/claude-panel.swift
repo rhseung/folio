@@ -294,7 +294,9 @@ struct ClaudePanel: View {
                     action: { model.select(chat.id) })
             }
             ForEach(model.waitingCourses) { waiting in
-                PanelRow(icon: "book.closed", title: waiting.title, badge: String(waiting.count), leaves: true) {
+                PanelRow(
+                    icon: "book.closed.fill", title: waiting.title, badge: String(waiting.count), accent: waiting.accent, leaves: true
+                ) {
                     showCourse(waiting.id)
                 }
             }
@@ -359,25 +361,26 @@ private struct PanelRow: View {
     let icon: String
     let title: String
     var badge: String?
+    // 과목 줄은 아이콘과 수를 그 과목의 색으로 칠해 대화 줄과 가른다.
+    var accent: CourseAccent?
     // 다른 화면으로 가는 줄이다.
     var leaves = false
     var dismiss: (() -> Void)?
     let action: () -> Void
     @Environment(\.phoneShell) private var phone
+    @Environment(\.accent) private var inherited
 
     var body: some View {
-        HStack(spacing: Theme.Space.xs) {
+        HStack(spacing: Theme.Space.s) {
             Button(action: action) {
                 HStack(spacing: Theme.Space.s) {
-                    Image(systemName: icon).font(Theme.Glyph.regular).foregroundStyle(Theme.Palette.textTertiary)
+                    Image(systemName: icon).font(Theme.Glyph.regular)
+                        .foregroundStyle(accent?.color ?? Theme.Palette.textTertiary)
                         .accessibilityHidden(true)
                     Text(title).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: Theme.Space.s)
                     if let badge { Badge(badge, tone: .accent) }
-                    if leaves {
-                        Image(systemName: "chevron.right").font(Theme.Glyph.regular).foregroundStyle(Theme.Palette.textTertiary)
-                            .accessibilityHidden(true)
-                    }
+                    if leaves { mark("chevron.right") }
                 }
                 .padding(.vertical, Theme.Space.s)
                 .frame(minHeight: phone ? Theme.Size.touchTarget : nil)
@@ -386,13 +389,23 @@ private struct PanelRow: View {
             .buttonStyle(.pointing(.plain))
             if let dismiss {
                 Button(action: dismiss) {
-                    Image(systemName: "xmark").accessibilityLabel(Text(.claudeProposalDismissAll))
+                    mark("xmark")
+                        .frame(minHeight: phone ? Theme.Size.touchTarget : nil).contentShape(.rect)
                 }
-                .buttonStyle(.ghost)
+                .buttonStyle(.pointing(.plain))
+                .accessibilityLabel(Text(.claudeProposalDismissAll))
                 .help(Text(.claudeProposalDismissAll))
             }
         }
         .padding(.horizontal, Theme.Space.m)
+        .courseAccent(accent ?? inherited)
+    }
+
+    // 줄 끝의 ×와 ›는 같은 크기와 색, 같은 폭의 자리에 둔다. 한쪽만 단추 모양이면 그 줄만 수의 칩이 어긋났다.
+    func mark(_ name: String) -> some View {
+        Image(systemName: name).font(Theme.Glyph.regular).foregroundStyle(Theme.Palette.textTertiary)
+            .frame(width: Theme.Size.smallIcon)
+            .accessibilityHidden(true)
     }
 }
 

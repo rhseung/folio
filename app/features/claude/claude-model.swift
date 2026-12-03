@@ -221,6 +221,7 @@ final class ClaudeModel {
         var id: UUID
         var title: String
         var count: Int
+        var accent: CourseAccent
     }
 
     private var elsewhere: [UUID: [Chat]] = [:]
@@ -238,7 +239,7 @@ final class ClaudeModel {
         let applied = Set(workspace.courses.flatMap { $0.file.appliedProposals ?? [] })
         return workspace.courses.compactMap { course in
             let count = (elsewhere[course.id] ?? []).map { $0.markingApplied(applied).waiting(targets: Actions.targets).count }.reduce(0, +)
-            return count == 0 ? nil : WaitingCourse(id: course.id, title: course.title, count: count)
+            return count == 0 ? nil : WaitingCourse(id: course.id, title: course.title, count: count, accent: workspace.accent(course.id))
         }
     }
 
