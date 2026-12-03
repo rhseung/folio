@@ -202,6 +202,56 @@ struct ClaudeModelTests {
         #expect(!ClaudeModel.html(chat).contains("SQL("))
     }
 
+    @Test func askingAgainDismissesTheProposalsLeftWaiting() async throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: StoppableProvider()) })
+        let course = try #require(workspace.course(graphTheory))
+        await model.load(course)
+        let add = ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(course: graphTheory, title: "제안 퀴즈")))
+        var applied = add
+        applied.applied = true
+        var chat = Chat(device: workspace.device, at: .now)
+        chat.messages = [ChatMessage(role: .assistant, text: "제안했습니다", at: .now, proposals: [add, applied])]
+        model.replace(StoredDocument(new: chat))
+        model.select(chat.id)
+
+        model.send("다른 질문", course: course)
+        let proposals = try #require(model.chat?.messages.first?.proposals)
+        #expect(proposals.map(\.dismissed) == [true, nil] && proposals.map(\.applied) == [nil, true])
+        #expect(model.waitingCount == 0)
+        model.stop()
+        try await until { !model.sending }
+    }
+
+    @Test func earlierWaitingProposalsShowAgainAtTheEndOfTheChat() {
+        func proposal(_ title: String) -> ActionProposal { ActionProposal(command: title, input: .object([:])) }
+        var done = proposal("applied"), refused = proposal("refused")
+        done.applied = true
+        refused.dismissed = true
+        let first = ChatMessage(role: .assistant, text: "첫 답", at: .now, proposals: [proposal("early"), done, refused])
+        let question = ChatMessage(role: .user, text: "다른 질문", at: .now)
+        let last = ChatMessage(role: .assistant, text: "마지막 답", at: .now, proposals: [proposal("late")])
+        var chat = Chat(device: UUID(), at: .now)
+        chat.messages = [first, question, last]
+
+        let html = ClaudeModel.html(chat)
+        let carried = html.components(separatedBy: #"data-id="carried">"#)
+        #expect(carried.count == 2)
+        let block = carried[1].components(separatedBy: #"<div class="msg"#)[0]
+        #expect(block.contains("앞에서 기다리는 제안 1개"))
+        #expect(block.contains("folio://action/apply/\(first.id)/0"))
+        // 적용했거나 거절한 제안, 이미 끝에 있는 마지막 답의 제안은 다시 보이지 않는다.
+        #expect(!block.contains("/\(first.id)/1") && !block.contains("/\(first.id)/2") && !block.contains("\(last.id)"))
+
+        // 답을 기다리는 질문이 끝이면 앞의 제안이 모두 내려온다.
+        chat.messages.append(ChatMessage(role: .user, text: "또 질문", at: .now))
+        #expect(ClaudeModel.html(chat).contains("앞에서 기다리는 제안 2개"))
+
+        chat.messages[0].proposals?[0].dismissed = true
+        chat.messages[2].proposals?[0].applied = true
+        #expect(!ClaudeModel.html(chat).contains(#"data-id="carried""#))
+    }
+
     @Test func aProposalAppliesOnceAndARemovalAsksFirst() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)

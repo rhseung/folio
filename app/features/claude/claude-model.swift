@@ -482,6 +482,9 @@ final class ClaudeModel {
         loadOpenNote(openNote, course: course)
         let context = built(course)
         var doc = base ?? StoredDocument(new: Chat(device: workspace.device, at: .now, title: String(question.prefix(40))))
+        // 고르지 않고 대화를 이어 가면 그 제안은 거절한 것으로 본다. 그러지 않으면 묵은 제안이 대화 위쪽에 쌓여 잊힌다.
+        // 거절은 되돌릴 수 있고, 되돌린 제안은 대화 끝에 다시 보인다.
+        doc.model = doc.model.dismissingWaiting(targets: Actions.targets)
         doc.model.messages.append(ChatMessage(role: .user, text: question, at: .now, context: context.included.map(\.title)))
 
         // 실패한 요청이 쓰다 만 대화를 남기지 않도록, 질문은 답이 올 때까지 메모리에만 둔다.
@@ -1005,8 +1008,56 @@ final class ClaudeModel {
             let rows = items.map { "<li>" + escape($0) + "</li>" }.joined()
             return items.isEmpty ? "" : #"<div class="label">\#(escape(String(localized: title)))</div><ul>\#(rows)</ul>"#
         }
+        func card(_ m: ChatMessage, _ i: Int, _ p: ActionProposal) -> String {
+            var line = describe(p)
+            let ref = ProposalRef(message: m.id, index: i)
+            // 적용하는 중인 제안은 단추와 막힌 이유 대신 진행 중임만 보인다. 누를 것이 없어야 두 번 적용하지 않는다.
+            let running = p.applied != true && applying.contains(ref)
+            let replaced = p.applied != true && superseded.contains(ref)
+            if p.applied != true, !replaced, let waiting = Self.waiting(m, i, superseded: superseded, describe: describe) {
+                line.refusal = Self.reason(waiting)
+            }
+            let dismissed = p.applied != true && p.dismissed == true
+            // 적용할 수 없는 제안도 거절할 수 있다. 그렇지 않으면 기다리는 목록에서 뺄 길이 없다.
+            let reject = #"<a class="no" href="folio://action/dismiss/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalDismiss))</a>"#
+            let button =
+                p.applied == true
+                ? #"<span class="done">\#(String(localized: .claudeProposalApplied))</span>"#
+                : running
+                    ? #"<span class="busy">\#(String(localized: .claudeProposalApplying))</span>"#
+                    : dismissed
+                        ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
+                            + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
+                        : replaced
+                            ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
+                            : reject
+                                + (line.refusal.map { _ in
+                                    #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
+                                }
+                                    ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
+            let why = p.applied == true || running || replaced || dismissed ? nil : line.refusal ?? p.failure
+            let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
+            let change = replaced || dismissed ? "" : line.change.map { changeHTML($0, open: openChanges) } ?? ""
+            // 단추는 바뀌는 내용 뒤에 둔다. 카드의 격자가 이 순서로 자리를 정해 단추가 늘 오른쪽 아래에 온다.
+            return
+                #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="what">\#(escape(line.text))\#(reason)</div>\#(change)<span class="buttons">\#(button)</span></div>"#
+        }
+        // 앞의 답에 남은 제안은 대화가 길어지면 한참 위에 있다. 승인도 거절도 하지 않은 것은 대화 끝에 다시 보여, 올라가
+        // 찾지 않고 고르게 한다. 마지막 답의 제안은 이미 끝에 있으므로 뺀다.
+        let ending = chat.messages.last.flatMap { $0.role == .assistant ? $0.id : nil }
+        let earlier = chat.messages.filter { $0.id != ending }.flatMap { m in
+            (m.proposals ?? []).enumerated().compactMap { i, p -> String? in
+                let ref = ProposalRef(message: m.id, index: i)
+                guard p.applied != true, p.dismissed != true, !superseded.contains(ref) else { return nil }
+                return card(m, i, p)
+            }
+        }
+        let carried =
+            earlier.isEmpty
+            ? nil
+            : #"<div class="msg assistant carried" data-id="carried"><div class="label">\#(escape(String(localized: .claudeWaitingCarried(earlier.count))))</div>\#(earlier.joined())</div>"#
         let messages =
-            (writing.map { [$0] } ?? [])
+            (writing.map { [$0] } ?? []) + (carried.map { [$0] } ?? [])
             + chat.messages.enumerated().reversed().map { index, m in
                 let body = HTMLRenderer.render(answer: m.text, callouts: callouts)
                 switch m.role {
@@ -1021,41 +1072,7 @@ final class ClaudeModel {
                     // 반환 타입을 적어 둔다. 추론에 맡기면 리터럴이 GRDB의 `SQL`이 되고(FolioIndex를 거쳐 그 확장이
                     // 들어온다), 그 `joined()`가 대화에 `SQL(elements: ...)`를 찍는다.
                     let offered = Self.offered(m, superseded: superseded, applying: applying, describe: describe).count
-                    let proposals = (m.proposals ?? []).enumerated().map { i, p -> String in
-                        var line = describe(p)
-                        let ref = ProposalRef(message: m.id, index: i)
-                        // 적용하는 중인 제안은 단추와 막힌 이유 대신 진행 중임만 보인다. 누를 것이 없어야 두 번 적용하지 않는다.
-                        let running = p.applied != true && applying.contains(ref)
-                        let replaced = p.applied != true && superseded.contains(ref)
-                        if p.applied != true, !replaced, let waiting = Self.waiting(m, i, superseded: superseded, describe: describe) {
-                            line.refusal = Self.reason(waiting)
-                        }
-                        let dismissed = p.applied != true && p.dismissed == true
-                        // 적용할 수 없는 제안도 거절할 수 있다. 그렇지 않으면 기다리는 목록에서 뺄 길이 없다.
-                        let reject =
-                            #"<a class="no" href="folio://action/dismiss/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalDismiss))</a>"#
-                        let button =
-                            p.applied == true
-                            ? #"<span class="done">\#(String(localized: .claudeProposalApplied))</span>"#
-                            : running
-                                ? #"<span class="busy">\#(String(localized: .claudeProposalApplying))</span>"#
-                                : dismissed
-                                    ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
-                                        + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
-                                    : replaced
-                                        ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
-                                        : reject
-                                            + (line.refusal.map { _ in
-                                                #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
-                                            }
-                                                ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
-                        let why = p.applied == true || running || replaced || dismissed ? nil : line.refusal ?? p.failure
-                        let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
-                        let change = replaced || dismissed ? "" : line.change.map { changeHTML($0, open: openChanges) } ?? ""
-                        // 단추는 바뀌는 내용 뒤에 둔다. 카드의 격자가 이 순서로 자리를 정해 단추가 늘 오른쪽 아래에 온다.
-                        return
-                            #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="what">\#(escape(line.text))\#(reason)</div>\#(change)<span class="buttons">\#(button)</span></div>"#
-                    }.joined()
+                    let proposals = (m.proposals ?? []).enumerated().map { i, p -> String in card(m, i, p) }.joined()
                     let waiting = (m.proposals ?? []).enumerated().count { i, p in
                         let ref = ProposalRef(message: m.id, index: i)
                         return p.applied != true && p.dismissed != true && !superseded.contains(ref) && !applying.contains(ref)
@@ -1130,6 +1147,7 @@ final class ClaudeModel {
             .mine .actions { justify-content: flex-end; margin-top: 10px; }
             .actions a.icon { display: inline-flex; padding: 6px; margin: -6px 0; border-radius: 8px; color: var(--text-3); background-image: none; }
             .sent { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 12px; color: var(--text-2); }
+            .carried .label { font-size: 12px; color: var(--text-3); }
             .sent .label { color: var(--text-3); } .sent .label:not(:first-child) { margin-top: 8px; }
             .sent ul { margin: 4px 0 0; padding-left: 16px; } .sent li { margin: 2px 0; }
             .actions a.icon:hover { color: var(--text); background: var(--wash); background-image: none; border-radius: 8px; }

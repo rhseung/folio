@@ -26257,6 +26257,17 @@
           }
         }
       }
+    },
+    "claude.waiting.carried": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞에서 기다리는 제안 %lld개"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
