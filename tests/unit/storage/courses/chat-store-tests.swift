@@ -46,4 +46,19 @@ struct ChatStoreTests {
         try Data("{\"n\": 3}".utf8).write(to: store.url.appending(path: "Notes/x.json"))
         #expect(try store.contextText(ofMaterial: "Notes/x.json") == "{\"n\": 3}")
     }
+
+    @Test func availableChatsSkipAnUnreadableFileInsteadOfHidingTheRest() throws {
+        let gist = GISTStore(url: try Fixture.standard.copyToTemp())
+        let store = try #require(try gist.courseStores().first)
+        #expect(store.chatFolder.available().chats.isEmpty)
+
+        let chat = Chat(device: UUID(), at: Date(timeIntervalSince1970: 1_800_000_000), title: "행렬식")
+        try store.save(StoredDocument(new: chat))
+        try Data("{".utf8).write(to: store.chatFolder.url.appending(path: "\(UUID().uuidString).json"))
+
+        #expect(throws: (any Error).self) { try store.chats() }
+        let read = store.chatFolder.available()
+        #expect(read.chats.map(\.model) == [chat] && read.away == 0)
+        #expect(store.chatFolder.away() == 0)
+    }
 }

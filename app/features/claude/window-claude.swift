@@ -27,6 +27,10 @@ struct WindowClaude: View {
             if phone { sheet(target, accent) } else { floating(target, accent) }
         }
         .courseAccent(accent)
+        // 패널을 열기 전에도 단추가 기다리는 제안 수를 보이도록 과목에 들어오면 대화를 읽어 둔다. main actor 밖에서 읽는다.
+        .task(id: target.course) {
+            await models.load(target.course, workspace: workspace)
+        }
     }
 
     // iPhone은 위 막대의 단추가 여는 시트다. 링크를 따라가면 시트가 화면을 가리므로 닫는다.
@@ -63,6 +67,8 @@ struct WindowClaude: View {
             showNote: { id in
                 if let course = target.course { openLink(panes.focused)(AppLink(.note, id), course: course) }
             },
+            // 과목으로 가면 패널이 그 과목의 것으로 바뀌어, 거기서 기다리는 대화를 고른다.
+            showCourse: { id in openLink(panes.focused)(AppLink(.course, id), course: id) },
             close: { shown = false }
         )
         // 과목마다 패널을 따로 둔다. 초점을 옮겨도 패널 하나를 유지하면 한 과목에서 더한 맥락(`added`,
@@ -71,7 +77,8 @@ struct WindowClaude: View {
     }
 
     func floating(_ target: Target, _ accent: CourseAccent) -> some View {
-        VStack(alignment: .trailing, spacing: Theme.Space.m) {
+        let waiting = models.model(for: target.course, workspace: workspace).waitingCount
+        return VStack(alignment: .trailing, spacing: Theme.Space.m) {
             if shown {
                 let model = models.model(for: target.course, workspace: workspace)
                 panel(target, model: model)
@@ -97,7 +104,12 @@ struct WindowClaude: View {
                     .glassEffect(.regular.interactive(), in: .circle)
                     // 고른 글이 맥락에 실려 기다리고 있다는 표시다. 패널을 열면 그 글이 "선택" 항목으로 보인다.
                     .overlay(alignment: .topTrailing) {
-                        if selection != nil, !shown {
+                        // 대화를 떠나면 그 대화의 제안이 보이지 않으므로, 승인을 기다리는 수를 단추에 남긴다.
+                        if waiting > 0, !shown {
+                            // 단추의 아이콘을 가리지 않도록 모서리 밖으로 내고, 뒤가 비치는 옅은 칩으로 둔다.
+                            Badge(String(waiting), tone: .accent).offset(x: Theme.Space.s, y: -Theme.Space.s)
+                                .accessibilityHidden(true)
+                        } else if selection != nil, !shown {
                             Circle().fill(accent.color).frame(width: Theme.Size.smallDot, height: Theme.Size.smallDot).padding(
                                 Theme.Space.s
                             )
@@ -110,6 +122,7 @@ struct WindowClaude: View {
             .shortcut(front ? .toggleClaude : nil)
             .help(String(localized: shown ? .courseClaudeClose : .courseClaudeAsk))
             .accessibilityLabel(shown ? String(localized: .courseClaudeClose) : "Claude")
+            .accessibilityValue(waiting > 0 && !shown ? String(localized: .claudeWaitingBadge(waiting)) : "")
         }
         .padding(Theme.Space.l)
         .animation(Theme.Motion.standard, value: shown)

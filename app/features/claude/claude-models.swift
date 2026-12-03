@@ -12,4 +12,8 @@ final class ClaudeModels {
         models[course] = model
         return model
     }
+
+    func load(_ course: UUID?, workspace: Workspace) async {
+        await model(for: course, workspace: workspace).load(course.flatMap { workspace.course($0) })
+    }
 }

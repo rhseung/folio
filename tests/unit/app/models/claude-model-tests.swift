@@ -40,17 +40,17 @@ struct ClaudeModelTests {
         #expect(model.chatOptions.map(\.label) == ["새 대화"])
     }
 
-    @Test func loadingACourseReadsItsChatsAndNotes() throws {
+    @Test func loadingACourseReadsItsChatsAndNotes() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         #expect(model.chats.isEmpty && model.chatID == nil)
         #expect(model.notes.map(\.title) == ["09-08(화) 매칭"])
         #expect(model.addOptions(course).first?.section == "노트")
     }
 
-    @Test func reopeningThePanelKeepsTheChatAndEachChatsDraft() throws {
+    @Test func reopeningThePanelKeepsTheChatAndEachChatsDraft() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
@@ -58,7 +58,7 @@ struct ClaudeModelTests {
         chat.messages = [ChatMessage(role: .user, text: "질문", at: .now), ChatMessage(role: .assistant, text: "답", at: .now)]
         try course.store.save(StoredDocument(new: chat))
 
-        model.load(course)
+        await model.load(course)
         #expect(model.chats.count == 1 && model.chatID == nil)
         #expect(model.recentChats.map(\.label) == ["매칭"])
 
@@ -66,7 +66,7 @@ struct ClaudeModelTests {
         model.select(chat.id)
         #expect(model.draft.isEmpty)
         model.draft = "이어서 쓰던 글"
-        model.load(course)
+        await model.load(course)
         #expect(model.chatID == chat.id && model.draft == "이어서 쓰던 글")
         model.select(nil)
         #expect(model.draft == "새 대화에 쓰던 글")
@@ -77,7 +77,7 @@ struct ClaudeModelTests {
         let provider = StoppableProvider()
         let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: provider) })
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let note = try #require(model.notes.first)
         let id = try #require(note.meta.id)
         model.loadOpenNote(id, course: course)
@@ -137,7 +137,7 @@ struct ClaudeModelTests {
 
         // 키가 없으면 보내지 못하므로 새 대화의 입력 칸에 둔다.
         let keyless = ClaudeModel(workspace: workspace)
-        keyless.load(course)
+        await keyless.load(course)
         keyless.select(before)
         keyless.take(ContextAsk(items: [card], question: "이 카드가 맞는지 확인해 줘."), course: course)
         #expect(!keyless.sending && keyless.chatID == nil && keyless.draft == "이 카드가 맞는지 확인해 줘." && keyless.added == [card])
@@ -202,11 +202,61 @@ struct ClaudeModelTests {
         #expect(!ClaudeModel.html(chat).contains("SQL("))
     }
 
-    @Test func aProposalAppliesOnceAndARemovalAsksFirst() throws {
+    @Test func askingAgainDismissesTheProposalsLeftWaiting() async throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: StoppableProvider()) })
+        let course = try #require(workspace.course(graphTheory))
+        await model.load(course)
+        let add = ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(course: graphTheory, title: "제안 퀴즈")))
+        var applied = add
+        applied.applied = true
+        var chat = Chat(device: workspace.device, at: .now)
+        chat.messages = [ChatMessage(role: .assistant, text: "제안했습니다", at: .now, proposals: [add, applied])]
+        model.replace(StoredDocument(new: chat))
+        model.select(chat.id)
+
+        model.send("다른 질문", course: course)
+        let proposals = try #require(model.chat?.messages.first?.proposals)
+        #expect(proposals.map(\.dismissed) == [true, nil] && proposals.map(\.applied) == [nil, true])
+        #expect(model.waitingCount == 0)
+        model.stop()
+        try await until { !model.sending }
+    }
+
+    @Test func earlierWaitingProposalsShowAgainAtTheEndOfTheChat() {
+        func proposal(_ title: String) -> ActionProposal { ActionProposal(command: title, input: .object([:])) }
+        var done = proposal("applied"), refused = proposal("refused")
+        done.applied = true
+        refused.dismissed = true
+        let first = ChatMessage(role: .assistant, text: "첫 답", at: .now, proposals: [proposal("early"), done, refused])
+        let question = ChatMessage(role: .user, text: "다른 질문", at: .now)
+        let last = ChatMessage(role: .assistant, text: "마지막 답", at: .now, proposals: [proposal("late")])
+        var chat = Chat(device: UUID(), at: .now)
+        chat.messages = [first, question, last]
+
+        let html = ClaudeModel.html(chat)
+        let carried = html.components(separatedBy: #"data-id="carried">"#)
+        #expect(carried.count == 2)
+        let block = carried[1].components(separatedBy: #"<div class="msg"#)[0]
+        #expect(block.contains("앞에서 기다리는 제안 1개"))
+        #expect(block.contains("folio://action/apply/\(first.id)/0"))
+        // 적용했거나 거절한 제안, 이미 끝에 있는 마지막 답의 제안은 다시 보이지 않는다.
+        #expect(!block.contains("/\(first.id)/1") && !block.contains("/\(first.id)/2") && !block.contains("\(last.id)"))
+
+        // 답을 기다리는 질문이 끝이면 앞의 제안이 모두 내려온다.
+        chat.messages.append(ChatMessage(role: .user, text: "또 질문", at: .now))
+        #expect(ClaudeModel.html(chat).contains("앞에서 기다리는 제안 2개"))
+
+        chat.messages[0].proposals?[0].dismissed = true
+        chat.messages[2].proposals?[0].applied = true
+        #expect(!ClaudeModel.html(chat).contains(#"data-id="carried""#))
+    }
+
+    @Test func aProposalAppliesOnceAndARemovalAsksFirst() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let exam = UUID()
         let add = ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(id: exam, course: graphTheory, title: "제안 퀴즈")))
         let remove = ActionProposal(command: ExamRemove.command, input: try JSONValue(ExamRemove(course: graphTheory, exam: exam)))
@@ -234,11 +284,11 @@ struct ClaudeModelTests {
         #expect(workspace.course(graphTheory)?.file.exams.isEmpty == true)
     }
 
-    @Test func aProposedFigureShowsBeforeItIsWritten() throws {
+    @Test func aProposedFigureShowsBeforeItIsWritten() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let svg =
             #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect class="ink" width="10" height="10"/><text x="14" y="14">$x$</text></svg>"#
         let finished = try NoteFigureFinish.finish(svg).svg
@@ -258,11 +308,11 @@ struct ClaudeModelTests {
         #expect(model.describe(bad).refusal != nil)
     }
 
-    @Test func aFailedProposalKeepsItsReason() throws {
+    @Test func aFailedProposalKeepsItsReason() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let gone = ActionProposal(command: ExamRemove.command, input: try JSONValue(ExamRemove(course: graphTheory, exam: UUID())))
         var chat = Chat(device: workspace.device, at: .now)
         let answer = ChatMessage(role: .assistant, text: "제안했습니다", at: .now, proposals: [gone])
@@ -278,11 +328,11 @@ struct ClaudeModelTests {
         #expect(page.contains(#"<span class="why">"#))
     }
 
-    @Test func anAppliedNoteProposalShowsInTheNoteLists() throws {
+    @Test func anAppliedNoteProposalShowsInTheNoteLists() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let revision = workspace.notesRevision
         let add = ActionProposal(command: NoteAdd.command, input: try JSONValue(NoteAdd(course: graphTheory, title: "제안 노트")))
         var chat = Chat(device: workspace.device, at: .now)
@@ -303,11 +353,11 @@ struct ClaudeModelTests {
         return answer
     }
 
-    @Test func noteProposalsShowWhatTheyChange() throws {
+    @Test func noteProposalsShowWhatTheyChange() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let note = try #require(model.notes.first)
         let path = course.store.notePath(of: note.url)
         let old = try course.store.read(note)
@@ -350,14 +400,14 @@ struct ClaudeModelTests {
         #expect(model.describe(applied).change == nil)
     }
 
-    @Test func applyingAllAsksOnceAndWritesNothingWhenOneIsRefused() throws {
+    @Test func applyingAllAsksOnceAndWritesNothingWhenOneIsRefused() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let (a, b, twin) = (UUID(), UUID(), UUID())
         workspace.run(ExamAdd(id: a, course: graphTheory, title: "퀴즈 1"))
         workspace.run(ExamAdd(id: b, course: graphTheory, title: "퀴즈 2"))
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         func proposal(_ action: some Action) throws -> ActionProposal {
             ActionProposal(command: type(of: action).command, input: try JSONValue(action))
         }
@@ -393,13 +443,65 @@ struct ClaudeModelTests {
         #expect(model.status == "제안 3개를 적용했습니다")
     }
 
-    @Test func applyingAllRunsInTheAnswersOrder() throws {
+    @Test func chatsWithWaitingProposalsAreListedAndCanBeDismissedAtOnce() async throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace)
+        let course = try #require(workspace.course(graphTheory))
+        func add(_ title: String) throws -> ActionProposal {
+            ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(course: graphTheory, title: title)))
+        }
+        var waiting = Chat(device: workspace.device, at: .now, title: "퀴즈 넣기")
+        waiting.messages = [ChatMessage(role: .assistant, text: "", at: .now, proposals: [try add("퀴즈 1"), try add("퀴즈 2")])]
+        var done = Chat(device: workspace.device, at: .now, title: "끝난 대화")
+        var applied = try add("퀴즈 3")
+        applied.applied = true
+        done.messages = [ChatMessage(role: .assistant, text: "", at: .now, proposals: [applied])]
+        try course.store.save(StoredDocument(new: waiting))
+        try course.store.save(StoredDocument(new: done))
+
+        await model.load(course)
+        #expect(model.waitingChats == [ClaudeModel.WaitingChat(id: waiting.id, title: "퀴즈 넣기", count: 2)])
+        #expect(model.waitingCount == 2)
+        #expect(model.chatOptions.first { $0.id == waiting.id }?.badge == "제안 2개")
+        #expect(model.chatOptions.first { $0.id == done.id }?.badge == nil)
+
+        model.dismissWaiting(in: waiting.id, course: course)
+        #expect(model.waitingChats.isEmpty)
+        let saved = try #require(try course.store.chats().first { $0.model.id == waiting.id })
+        #expect(saved.model.messages[0].proposals?.map(\.dismissed) == [true, true])
+        #expect(workspace.course(graphTheory)?.file.exams.isEmpty == true)
+    }
+
+    @Test func thePanelOutsideCoursesNamesTheCoursesWithWaitingProposals() async throws {
+        let workspace = try fixtureWorkspace()
+        let course = try #require(workspace.course(graphTheory))
+        var waiting = Chat(device: workspace.device, at: .now, title: "퀴즈 넣기")
+        let add = ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(course: graphTheory, title: "퀴즈 1")))
+        waiting.messages = [ChatMessage(role: .assistant, text: "", at: .now, proposals: [add])]
+        try course.store.save(StoredDocument(new: waiting))
+
+        let outside = ClaudeModel(workspace: workspace)
+        await outside.load(nil)
+        #expect(outside.waitingChats.isEmpty)
+        #expect(
+            outside.waitingCourses == [
+                ClaudeModel.WaitingCourse(id: graphTheory, title: course.title, count: 1, accent: workspace.accent(graphTheory))
+            ])
+        #expect(outside.waitingCount == 1)
+
+        let inside = ClaudeModel(workspace: workspace)
+        await inside.load(course)
+        #expect(inside.waitingCourses.isEmpty)
+        #expect(inside.waitingCount == 1)
+    }
+
+    @Test func applyingAllRunsInTheAnswersOrder() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let exam = UUID()
         workspace.run(ExamAdd(id: exam, course: graphTheory, title: "퀴즈"))
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let first = ActionProposal(
             command: ExamSet.command, input: try JSONValue(ExamSet(course: graphTheory, exam: exam, title: .set("첫째"))))
         let second = ActionProposal(
@@ -409,11 +511,11 @@ struct ClaudeModelTests {
         #expect(workspace.course(graphTheory)?.file.exams.map(\.title) == ["둘째"])
     }
 
-    @Test func aSupersededProposalIsNotOffered() throws {
+    @Test func aSupersededProposalIsNotOffered() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let path = course.store.notePath(of: try #require(model.notes.first).url)
         func write(_ text: String) throws -> ActionProposal {
             ActionProposal(command: NoteWrite.command, input: try JSONValue(NoteWrite(course: graphTheory, note: path, text: text)))
@@ -435,11 +537,11 @@ struct ClaudeModelTests {
         #expect(!page.contains("folio://action/applyall/"))
     }
 
-    @Test func aProposalRejectedAndThenSupersededCanStillBeRestored() throws {
+    @Test func aProposalRejectedAndThenSupersededCanStillBeRestored() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let path = course.store.notePath(of: try #require(model.notes.first).url)
         func write(_ text: String) throws -> ActionProposal {
             ActionProposal(command: NoteWrite.command, input: try JSONValue(NoteWrite(course: graphTheory, note: path, text: text)))
@@ -462,11 +564,11 @@ struct ClaudeModelTests {
         #expect(page.contains("대체됨") && !page.contains("folio://action/restore/"))
     }
 
-    @Test func aProposalOnAnEarlierOneWaitsForIt() throws {
+    @Test func aProposalOnAnEarlierOneWaitsForIt() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let exam = UUID()
         let add = ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(id: exam, course: graphTheory, title: "퀴즈")))
         let rename = ActionProposal(
@@ -489,13 +591,13 @@ struct ClaudeModelTests {
         #expect(workspace.course(graphTheory)?.file.exams.map(\.title) == ["쪽지 시험"])
     }
 
-    @Test func aProposalOnARefusedOneIsBlocked() throws {
+    @Test func aProposalOnARefusedOneIsBlocked() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let exam = UUID()
         workspace.run(ExamAdd(id: exam, course: graphTheory, title: "퀴즈"))
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let add = ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(id: exam, course: graphTheory, title: "또 퀴즈")))
         let rename = ActionProposal(
             command: ExamSet.command, input: try JSONValue(ExamSet(course: graphTheory, exam: UUID(), title: .set("x"))), after: [0])
@@ -505,11 +607,11 @@ struct ClaudeModelTests {
         #expect(ClaudeModel.offered(answer, superseded: [], describe: model.describe).isEmpty)
     }
 
-    @Test func applyingAllRunsAnEditOfANoteMadeBeforeIt() throws {
+    @Test func applyingAllRunsAnEditOfANoteMadeBeforeIt() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let note = UUID()
         let add = ActionProposal(
             command: NoteAdd.command, input: try JSONValue(NoteAdd(id: note, course: graphTheory, title: "증명 모음", body: "첫 줄\n")))
@@ -527,11 +629,11 @@ struct ClaudeModelTests {
     }
 
     // 답을 쓰는 동안 페이지를 1초에 두 번 그리므로, 제안의 dry run은 폴더가 바뀔 때만 다시 계산해야 한다.
-    @Test func proposalLinesAreWorkedOutOncePerFolderChange() throws {
+    @Test func proposalLinesAreWorkedOutOncePerFolderChange() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         _ = open([ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(course: graphTheory, title: "퀴즈")))], in: model)
         let chat = try #require(model.chat)
         _ = model.page(chat)
@@ -547,7 +649,7 @@ struct ClaudeModelTests {
         let provider = NumberedProvider()
         let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: provider) })
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         model.send("질문", course: course)
         try await until { !model.sending }
         #expect(model.chat?.messages.map(\.text) == ["질문", "답 1"])
@@ -577,11 +679,11 @@ struct ClaudeModelTests {
         #expect(model.statusIsError && model.failed == nil)
     }
 
-    @Test func aSelectionAndDroppedFilesJoinTheContext() throws {
+    @Test func aSelectionAndDroppedFilesJoinTheContext() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         func hasSelection() -> Bool { model.built(course).included.contains { $0.id == ContextBuilder.selectionID } }
 
         let picked = ContextBuilder.selection("첫 줄\n둘째 줄", in: "09-08(화) 매칭")
@@ -610,7 +712,7 @@ struct ClaudeModelTests {
         let workspace = try fixtureWorkspace()
         let provider = NumberedProvider()
         let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: provider) })
-        model.load(nil)
+        await model.load(nil)
         let semester = try #require(model.built(nil).included.first)
         #expect(semester.title == "이번 학기 과목")
         for course in workspace.currentCourses { #expect(semester.text.contains(course.file.course.title)) }
@@ -626,11 +728,11 @@ struct ClaudeModelTests {
         #expect(try #require(workspace.gist).chatFolder.chats().isEmpty)
     }
 
-    @Test func aProposalIsRejectedAndRestored() throws {
+    @Test func aProposalIsRejectedAndRestored() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         func add(_ title: String) throws -> ActionProposal {
             ActionProposal(id: UUID(), command: NoteAdd.command, input: try JSONValue(NoteAdd(course: graphTheory, title: title)))
         }
@@ -689,7 +791,7 @@ struct ClaudeModelTests {
 
     // 정리 하나와 그림이 든 증명이 있는 정리 노트다. `translated`면 정리와 노트 제목을 영어로 옮겨 두어 증명 문제집을 바로
     // 만들 수 있다. 그림은 `draws`가 주는 PDF로 그린다. nil이면 그리지 못한 것이다.
-    func hall(translated: Bool = true, draws pdf: Data? = ClaudeModelTests.page()) throws -> Hall {
+    func hall(translated: Bool = true, draws pdf: Data? = ClaudeModelTests.page()) async throws -> Hall {
         let workspace = try fixtureWorkspace()
         let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "Hall의 정리"))?.made)
         workspace.run(
@@ -726,7 +828,7 @@ struct ClaudeModelTests {
 
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
-        model.load(course)
+        await model.load(course)
         let made = Hall(workspace: workspace, model: model, course: course, note: note, theorem: theorem)
         let asked = made.asked
         workspace.drawsFigure = { svg in
@@ -755,7 +857,7 @@ struct ClaudeModelTests {
     // 승인한 문제집 제안은 액션을 그대로 돌리지 않는다. 앱은 액션 안에서 그림을 그리지 못하므로, 화면 밖에서 그림을 그리고
     // 빌드한 PDF를 넘겨 실행한다. 그 전에는 그림이 든 문제집이면 그릴 수 없다는 이유로 막혔다(#629).
     @Test func anApprovedBookletIsBuiltWithItsProofFigures() async throws {
-        let h = try hall()
+        let h = try await hall()
         let id = UUID()
         let proposal = try proofBooklet(h, id: id)
         // 그릴 그림이 있어도 승인 전에 막혔다고 보이지 않는다.
@@ -789,7 +891,7 @@ struct ClaudeModelTests {
     // 하나씩 그리지 못한 그림은 빼고 만들되, 어느 문제의 그림이 빠졌는지 알린다. 그림 없는 문제집이 성공으로만 보이면 빠진
     // 것을 PDF를 열어 봐야 안다.
     @Test func aFigureTheAppCannotDrawIsLeftOutAndNamed() async throws {
-        let h = try hall(draws: nil)
+        let h = try await hall(draws: nil)
         let answer = open([try proofBooklet(h)], in: h.model)
         h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
         try await until(within: .seconds(120)) { h.model.applying.isEmpty }
@@ -801,7 +903,7 @@ struct ClaudeModelTests {
 
     // 그릴 수 없다는 것 말고 다른 거절은 승인 전에 그대로 보이고, 승인해도 빌드하지 않고 그 이유를 남긴다.
     @Test func aBookletProposalIsStillRefusedForOtherReasons() async throws {
-        let h = try hall(translated: false)
+        let h = try await hall(translated: false)
         let untranslated = try proofBooklet(h)
         #expect(h.model.describe(untranslated).refusal?.contains("영어로 옮기지 않았습니다") == true)
         let answer = open([untranslated], in: h.model)
@@ -813,7 +915,7 @@ struct ClaudeModelTests {
         #expect(h.asked.svgs.isEmpty && h.workspace.course(graphTheory)?.file.booklets.isEmpty == true)
 
         // 손으로 만든 같은 이름의 PDF는 덮어쓰라고 한 제안만 바꾼다.
-        let made = try hall()
+        let made = try await hall()
         try FileManager.default.createDirectory(at: made.course.store.fileURL("Study"), withIntermediateDirectories: true)
         try Data("%PDF by hand".utf8).write(to: made.course.store.fileURL("Study/EC4207-기말 02 Hall의 정리-Proofs.pdf"))
         #expect(made.model.describe(try proofBooklet(made)).refusal?.contains("Folio가 만든 것이 아니라서") == true)
@@ -828,7 +930,7 @@ struct ClaudeModelTests {
     // 모두 적용은 답의 차례대로 한다. 문제집을 만드는 제안은 앞의 제안을 실행한 뒤에 빌드하고, 그동안 그 제안과 뒤의 제안이
     // 차례를 기다린다. 과목의 연습 문제집(`problem collect`)도 다시 그린 문제 그림을 넣는다.
     @Test func applyingAllBuildsACollectionInItsTurn() async throws {
-        let h = try hall()
+        let h = try await hall()
         let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect class="ink" width="20" height="20"/></svg>"#
         let set = UUID()
         let problem = Problem(number: "1", text: "Prove it.")
@@ -866,14 +968,14 @@ struct ClaudeModelTests {
         #expect(try String(contentsOf: files.problemsTeX, encoding: .utf8).contains("\\artfigure{art-\(problem.id.uuidString).pdf}"))
     }
 
-    @Test func aChatIsRenamedAndRemoved() throws {
+    @Test func aChatIsRenamedAndRemoved() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)
         let course = try #require(workspace.course(graphTheory))
         var chat = Chat(device: workspace.device, at: .now, title: "매칭")
         chat.messages = [ChatMessage(role: .user, text: "질문", at: .now), ChatMessage(role: .assistant, text: "답", at: .now)]
         try course.store.save(StoredDocument(new: chat))
-        model.load(course)
+        await model.load(course)
         model.select(chat.id)
 
         model.startRenaming()

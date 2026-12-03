@@ -36,16 +36,34 @@ public struct Chat: Entity {
 }
 
 extension Chat {
-    // 적용하지 않았고 뒤 제안에 대체되지 않은 제안이다. 다른 기기가 적용한 제안을 빼려면 먼저
-    // `markingApplied`를 거친다.
-    public func pending(course: UUID, targets: [String: ProposalTarget]) -> [Proposal] {
+    // 승인을 기다리는 제안이다. 적용하지도 거절하지도 않았고 뒤 제안에 대체되지 않았다. 다른 기기가 적용한 제안을 빼려면
+    // 먼저 `markingApplied`를 거친다.
+    public func waiting(targets: [String: ProposalTarget]) -> [ProposalRef] {
         let superseded = supersededProposals(targets: targets)
         return messages.flatMap { m in
-            (m.proposals ?? []).enumerated().compactMap { i, p -> Proposal? in
-                guard p.applied != true, p.dismissed != true, !superseded.contains(ProposalRef(message: m.id, index: i)) else { return nil }
-                let source = ChatProposal(course: course, chat: id, chatTitle: title, message: m.id, index: i, proposal: p)
-                return Proposal(kind: .claude, source: .claude(source), action: p)
+            (m.proposals ?? []).indices.compactMap { i -> ProposalRef? in
+                let ref = ProposalRef(message: m.id, index: i)
+                guard let p = m.proposals?[i], p.applied != true, p.dismissed != true, !superseded.contains(ref) else { return nil }
+                return ref
             }
         }
+    }
+
+    public func pending(course: UUID, targets: [String: ProposalTarget]) -> [Proposal] {
+        waiting(targets: targets).compactMap { ref -> Proposal? in
+            guard let p = messages.first(where: { $0.id == ref.message })?.proposals?[ref.index] else { return nil }
+            let source = ChatProposal(course: course, chat: id, chatTitle: title, message: ref.message, index: ref.index, proposal: p)
+            return Proposal(kind: .claude, source: .claude(source), action: p)
+        }
+    }
+
+    // 기다리는 제안을 모두 거절한다. 거절은 대화에만 남고 되돌릴 수 있다.
+    public func dismissingWaiting(targets: [String: ProposalTarget]) -> Chat {
+        var chat = self
+        for ref in waiting(targets: targets) {
+            guard let m = chat.messages.firstIndex(where: { $0.id == ref.message }) else { continue }
+            chat.messages[m].proposals?[ref.index].dismissed = true
+        }
+        return chat
     }
 }

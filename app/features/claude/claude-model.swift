@@ -124,8 +124,13 @@ final class ClaudeModel {
     }
 
     var chatOptions: [SelectOption<UUID?>] {
-        [SelectOption(id: UUID?.none, label: String(localized: .claudeNewChat))]
-            + chats.map { SelectOption(id: Optional($0.model.id), label: $0.model.title) }
+        let waiting = Dictionary(waitingChats.map { ($0.id, $0.count) }, uniquingKeysWith: { a, _ in a })
+        return [SelectOption(id: UUID?.none, label: String(localized: .claudeNewChat))]
+            + chats.map { chat in
+                SelectOption(
+                    id: Optional(chat.model.id), label: chat.model.title,
+                    badge: waiting[chat.model.id].map { String(localized: .claudeWaitingCount($0)) })
+            }
     }
 
     func select(_ id: UUID?) {
@@ -160,12 +165,92 @@ final class ClaudeModel {
     // MARK: Loading
 
     // 패널을 열 때마다 불린다. 고른 대화는 그대로 두므로 처음 열면 새 대화이고, 닫았다 열면 하던 대화다.
-    func load(_ course: LoadedCourse?) {
+    // 대화 파일은 main actor 밖에서 읽는다. 과목 하나에 수백 KB이고, main actor에서 읽으면 그동안 창이 멈춘다. 이 기기에
+    // 없는 대화는 기다리지 않고, 내려받기가 끝나는 대로 다시 읽어 채운다.
+    func load(_ course: LoadedCourse?) async {
         notes = course.map(Self.notes) ?? []
-        // 답을 기다리는 질문은 메모리에만 있다. 그동안 디스크에서 다시 읽으면 그 질문이 대화에서 빠진다.
-        guard !sending else { return }
-        chats = (try? folder(course)?.chats()) ?? []
+        if course == nil { await loadElsewhere() }
+        guard let folder = folder(course) else { return }
+        while !Task.isCancelled {
+            let before = edits
+            let read = await Task.detached(priority: .userInitiated) { folder.available() }.value
+            guard !Task.isCancelled else { return }
+            // 읽는 동안 이 패널이 대화를 고쳐 썼으면 읽은 것이 옛것일 수 있다.
+            guard before == edits else { continue }
+            merge(read.chats)
+            away = read.away
+            guard read.away > 0 else { return }
+            var left = read.away
+            while left >= read.away {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                left = await Task.detached { folder.away() }.value
+            }
+        }
+    }
+
+    // 답을 기다리는 질문은 메모리에만 있다. 그 대화를 디스크에서 읽은 것으로 바꾸면 질문이 대화에서 빠진다.
+    private func merge(_ read: [StoredDocument<Chat>]) {
+        let kept = sending ? chats.filter { $0.model.id == answering } : []
+        chats = kept + read.filter { doc in !kept.contains { $0.model.id == doc.model.id } }
         if !chats.contains(where: { $0.model.id == chatID }) { chatID = nil }
+    }
+
+    // 아직 iCloud에서 내려받는 중인 대화의 수다.
+    private(set) var away = 0
+    @ObservationIgnored private var edits = 0
+
+    struct WaitingChat: Identifiable, Equatable {
+        var id: UUID
+        var title: String
+        var count: Int
+    }
+
+    // 승인을 기다리는 제안이 있는 대화다. 대화를 떠나면 그 제안이 보이지 않으므로 패널이 따로 모아 보인다.
+    var waitingChats: [WaitingChat] {
+        let applied = Set(workspace.courses.flatMap { $0.file.appliedProposals ?? [] })
+        return chats.compactMap { doc in
+            let count = doc.model.markingApplied(applied).waiting(targets: Actions.targets).count
+            return count == 0 ? nil : WaitingChat(id: doc.model.id, title: doc.model.title, count: count)
+        }
+    }
+
+    // 과목 밖 패널(오늘, 성적)은 과목의 대화를 열 수 없다. 그래도 제안이 어느 과목에서 기다리는지는 여기서 보여야
+    // 그 과목으로 간다. 과목 패널은 채우지 않는다.
+    struct WaitingCourse: Identifiable, Equatable {
+        var id: UUID
+        var title: String
+        var count: Int
+        var accent: CourseAccent
+    }
+
+    private var elsewhere: [UUID: [Chat]] = [:]
+
+    private func loadElsewhere() async {
+        let folders = workspace.courses.map { ($0.id, $0.store.chatFolder) }
+        let read = await Task.detached(priority: .userInitiated) {
+            folders.map { ($0.0, $0.1.available().chats.map(\.model)) }
+        }.value
+        guard !Task.isCancelled else { return }
+        elsewhere = Dictionary(read, uniquingKeysWith: { a, _ in a })
+    }
+
+    var waitingCourses: [WaitingCourse] {
+        let applied = Set(workspace.courses.flatMap { $0.file.appliedProposals ?? [] })
+        return workspace.courses.compactMap { course in
+            let count = (elsewhere[course.id] ?? []).map { $0.markingApplied(applied).waiting(targets: Actions.targets).count }.reduce(0, +)
+            return count == 0 ? nil : WaitingCourse(id: course.id, title: course.title, count: count, accent: workspace.accent(course.id))
+        }
+    }
+
+    var waitingCount: Int { waitingChats.map(\.count).reduce(0, +) + waitingCourses.map(\.count).reduce(0, +) }
+
+    func dismissWaiting(in chat: UUID, course: LoadedCourse?) {
+        guard answering != chat, applying.isEmpty, var doc = document(chat) else { return }
+        let dismissed = doc.model.dismissingWaiting(targets: Actions.targets)
+        guard dismissed != doc.model else { return }
+        doc.model = dismissed
+        save(doc, course: course)
     }
 
     var recentChats: [SelectOption<UUID>] {
@@ -179,15 +264,16 @@ final class ClaudeModel {
     }
 
     static func notes(_ course: LoadedCourse) -> [NoteFile] {
-        ((try? course.store.notes()) ?? []).filter { $0.meta.id != nil }
+        course.store.notes(in: course.file).filter { $0.meta.id != nil }
     }
 
     func noteId(titled title: String, course: LoadedCourse?) -> UUID? {
-        ((try? course?.store.notes()) ?? []).linked(title)?.meta.id
+        course.map { $0.store.notes(in: $0.file) }?.linked(title)?.meta.id
     }
 
     func noteContext(_ id: UUID, course: LoadedCourse?, open: Bool) -> ContextItem? {
-        guard let course, let note = try? course.store.note(id: id), let text = try? course.store.read(note) else { return nil }
+        // 노트 목록은 이미 읽어 둔 과목 문서로 찾는다. `note(id:)`는 그때마다 `course.json`을 디스크에서 다시 읽는다.
+        guard let course, let note = course.store.note(id: id, in: course.file), let text = try? course.store.read(note) else { return nil }
         let body = Frontmatter.split(text).body
         let images = course.store.contextImages(of: note, body: body).map { ContextItem.Image(name: $0.name, data: $0.data) }
         return ContextBuilder.note(
@@ -231,8 +317,6 @@ final class ClaudeModel {
     // 섞인다. 키가 없거나 다른 답을 받는 중이면 보낼 수 없으므로 새 대화의 입력 칸에 둔다.
     func take(_ ask: ContextAsk, course: LoadedCourse?) {
         guard let question = ask.question else { return ask.items.forEach { add($0) } }
-        // 패널이 이 요청으로 처음 열리면 대화 목록을 아직 읽지 않았고, 보내는 동안에는 읽지 않는다.
-        load(course)
         select(nil)
         // 새 대화는 이 요청의 항목만 싣는다. 더해 둔 항목은 대화를 바꿔도 남으므로, 앞의 요청이 실은 다른 카드와 그 쪽 그림이
         // 함께 가면 어느 카드를 묻는지 흐려진다.
@@ -398,6 +482,9 @@ final class ClaudeModel {
         loadOpenNote(openNote, course: course)
         let context = built(course)
         var doc = base ?? StoredDocument(new: Chat(device: workspace.device, at: .now, title: String(question.prefix(40))))
+        // 고르지 않고 대화를 이어 가면 그 제안은 거절한 것으로 본다. 그러지 않으면 묵은 제안이 대화 위쪽에 쌓여 잊힌다.
+        // 거절은 되돌릴 수 있고, 되돌린 제안은 대화 끝에 다시 보인다.
+        doc.model = doc.model.dismissingWaiting(targets: Actions.targets)
         doc.model.messages.append(ChatMessage(role: .user, text: question, at: .now, context: context.included.map(\.title)))
 
         // 실패한 요청이 쓰다 만 대화를 남기지 않도록, 질문은 답이 올 때까지 메모리에만 둔다.
@@ -526,11 +613,13 @@ final class ClaudeModel {
         // folio:not-an-action chat history is not an action
         workspace.perform { try self.folder(course)?.remove(doc) }
         chats.removeAll { $0.model.id == doc.model.id }
+        edits += 1
         drafts[doc.model.id] = nil
         select(nil)
     }
 
     func replace(_ doc: StoredDocument<Chat>) {
+        edits += 1
         chats.removeAll { $0.model.id == doc.model.id }
         chats.insert(doc, at: 0)
     }
@@ -919,8 +1008,56 @@ final class ClaudeModel {
             let rows = items.map { "<li>" + escape($0) + "</li>" }.joined()
             return items.isEmpty ? "" : #"<div class="label">\#(escape(String(localized: title)))</div><ul>\#(rows)</ul>"#
         }
+        func card(_ m: ChatMessage, _ i: Int, _ p: ActionProposal) -> String {
+            var line = describe(p)
+            let ref = ProposalRef(message: m.id, index: i)
+            // 적용하는 중인 제안은 단추와 막힌 이유 대신 진행 중임만 보인다. 누를 것이 없어야 두 번 적용하지 않는다.
+            let running = p.applied != true && applying.contains(ref)
+            let replaced = p.applied != true && superseded.contains(ref)
+            if p.applied != true, !replaced, let waiting = Self.waiting(m, i, superseded: superseded, describe: describe) {
+                line.refusal = Self.reason(waiting)
+            }
+            let dismissed = p.applied != true && p.dismissed == true
+            // 적용할 수 없는 제안도 거절할 수 있다. 그렇지 않으면 기다리는 목록에서 뺄 길이 없다.
+            let reject = #"<a class="no" href="folio://action/dismiss/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalDismiss))</a>"#
+            let button =
+                p.applied == true
+                ? #"<span class="done">\#(String(localized: .claudeProposalApplied))</span>"#
+                : running
+                    ? #"<span class="busy">\#(String(localized: .claudeProposalApplying))</span>"#
+                    : dismissed
+                        ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
+                            + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
+                        : replaced
+                            ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
+                            : reject
+                                + (line.refusal.map { _ in
+                                    #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
+                                }
+                                    ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
+            let why = p.applied == true || running || replaced || dismissed ? nil : line.refusal ?? p.failure
+            let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
+            let change = replaced || dismissed ? "" : line.change.map { changeHTML($0, open: openChanges) } ?? ""
+            // 단추는 바뀌는 내용 뒤에 둔다. 카드의 격자가 이 순서로 자리를 정해 단추가 늘 오른쪽 아래에 온다.
+            return
+                #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="what">\#(escape(line.text))\#(reason)</div>\#(change)<span class="buttons">\#(button)</span></div>"#
+        }
+        // 앞의 답에 남은 제안은 대화가 길어지면 한참 위에 있다. 승인도 거절도 하지 않은 것은 대화 끝에 다시 보여, 올라가
+        // 찾지 않고 고르게 한다. 마지막 답의 제안은 이미 끝에 있으므로 뺀다.
+        let ending = chat.messages.last.flatMap { $0.role == .assistant ? $0.id : nil }
+        let earlier = chat.messages.filter { $0.id != ending }.flatMap { m in
+            (m.proposals ?? []).enumerated().compactMap { i, p -> String? in
+                let ref = ProposalRef(message: m.id, index: i)
+                guard p.applied != true, p.dismissed != true, !superseded.contains(ref) else { return nil }
+                return card(m, i, p)
+            }
+        }
+        let carried =
+            earlier.isEmpty
+            ? nil
+            : #"<div class="msg assistant carried" data-id="carried"><div class="label">\#(escape(String(localized: .claudeWaitingCarried(earlier.count))))</div>\#(earlier.joined())</div>"#
         let messages =
-            (writing.map { [$0] } ?? [])
+            (writing.map { [$0] } ?? []) + (carried.map { [$0] } ?? [])
             + chat.messages.enumerated().reversed().map { index, m in
                 let body = HTMLRenderer.render(answer: m.text, callouts: callouts)
                 switch m.role {
@@ -935,41 +1072,7 @@ final class ClaudeModel {
                     // 반환 타입을 적어 둔다. 추론에 맡기면 리터럴이 GRDB의 `SQL`이 되고(FolioIndex를 거쳐 그 확장이
                     // 들어온다), 그 `joined()`가 대화에 `SQL(elements: ...)`를 찍는다.
                     let offered = Self.offered(m, superseded: superseded, applying: applying, describe: describe).count
-                    let proposals = (m.proposals ?? []).enumerated().map { i, p -> String in
-                        var line = describe(p)
-                        let ref = ProposalRef(message: m.id, index: i)
-                        // 적용하는 중인 제안은 단추와 막힌 이유 대신 진행 중임만 보인다. 누를 것이 없어야 두 번 적용하지 않는다.
-                        let running = p.applied != true && applying.contains(ref)
-                        let replaced = p.applied != true && superseded.contains(ref)
-                        if p.applied != true, !replaced, let waiting = Self.waiting(m, i, superseded: superseded, describe: describe) {
-                            line.refusal = Self.reason(waiting)
-                        }
-                        let dismissed = p.applied != true && p.dismissed == true
-                        // 적용할 수 없는 제안도 거절할 수 있다. 그렇지 않으면 기다리는 목록에서 뺄 길이 없다.
-                        let reject =
-                            #"<a class="no" href="folio://action/dismiss/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalDismiss))</a>"#
-                        let button =
-                            p.applied == true
-                            ? #"<span class="done">\#(String(localized: .claudeProposalApplied))</span>"#
-                            : running
-                                ? #"<span class="busy">\#(String(localized: .claudeProposalApplying))</span>"#
-                                : dismissed
-                                    ? #"<span class="off">\#(String(localized: .claudeProposalDismissed))</span>"#
-                                        + #"<a class="undo" href="folio://action/restore/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalRestore))</a>"#
-                                    : replaced
-                                        ? #"<span class="off">\#(String(localized: .claudeProposalSuperseded))</span>"#
-                                        : reject
-                                            + (line.refusal.map { _ in
-                                                #"<span class="off">\#(String(localized: .claudeProposalUnavailable))</span>"#
-                                            }
-                                                ?? #"<a class="yes" href="folio://action/apply/\#(m.id)/\#(i)">\#(String(localized: .claudeProposalApply))</a>"#)
-                        let why = p.applied == true || running || replaced || dismissed ? nil : line.refusal ?? p.failure
-                        let reason = why.map { #"<span class="why">\#(escape($0))</span>"# } ?? ""
-                        let change = replaced || dismissed ? "" : line.change.map { changeHTML($0, open: openChanges) } ?? ""
-                        // 단추는 바뀌는 내용 뒤에 둔다. 카드의 격자가 이 순서로 자리를 정해 단추가 늘 오른쪽 아래에 온다.
-                        return
-                            #"<div class="proposal\#(dismissed ? " dismissed" : "")"><div class="what">\#(escape(line.text))\#(reason)</div>\#(change)<span class="buttons">\#(button)</span></div>"#
-                    }.joined()
+                    let proposals = (m.proposals ?? []).enumerated().map { i, p -> String in card(m, i, p) }.joined()
                     let waiting = (m.proposals ?? []).enumerated().count { i, p in
                         let ref = ProposalRef(message: m.id, index: i)
                         return p.applied != true && p.dismissed != true && !superseded.contains(ref) && !applying.contains(ref)
@@ -1028,7 +1131,8 @@ final class ClaudeModel {
         func mix(_ color: String, _ opacity: Double) -> String {
             "color-mix(in srgb, var(--\(color)) \(Int((opacity * 100).rounded()))%, transparent)"
         }
-        let wash = mix("text", Theme.Opacity.wash), tint = mix("accent", Theme.Opacity.tint), onFill = mix("on-fill", Theme.Opacity.onTint)
+        let wash = mix("text", Theme.Opacity.wash), tint = mix("accent", Theme.Opacity.tint)
+        let bubble = mix("accent", Theme.Opacity.bubble)
         return """
             :root { font-size: 14px; } html, body.note { height: 100%; margin: 0; padding: 0; max-width: none; overflow: hidden; --body: 14px; }
             .chat { --wash: \(wash); --fill: var(--wash); --code-fill: var(--wash);
@@ -1036,15 +1140,14 @@ final class ClaudeModel {
             .msg > :first-child, .user > :first-child { margin-top: 0; } .msg > :last-child, .user > :last-child { margin-bottom: 0; }
             .msg h1 { font-size: 19px; } .msg h2 { font-size: 16px; margin-top: 18px; }
             .mine { display: flex; flex-direction: column; align-items: flex-end; }
-            .user { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--accent-fill); color: var(--on-fill);
-              --text: var(--on-fill); --wash: \(onFill); --fill: var(--wash); --code-fill: var(--wash); }
-            .user a, .user a.wikilink.missing { color: inherit; background-image: none; text-decoration: underline; }
+            .user { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: \(bubble); }
             .actions { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
             .actions:has(.ends a) { margin-top: 6px; }
             .actions .icons, .mine .actions { display: flex; gap: 2px; }
             .mine .actions { justify-content: flex-end; margin-top: 10px; }
             .actions a.icon { display: inline-flex; padding: 6px; margin: -6px 0; border-radius: 8px; color: var(--text-3); background-image: none; }
             .sent { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--wash); font-size: 12px; color: var(--text-2); }
+            .carried .label { font-size: 12px; color: var(--text-3); }
             .sent .label { color: var(--text-3); } .sent .label:not(:first-child) { margin-top: 8px; }
             .sent ul { margin: 4px 0 0; padding-left: 16px; } .sent li { margin: 2px 0; }
             .actions a.icon:hover { color: var(--text); background: var(--wash); background-image: none; border-radius: 8px; }

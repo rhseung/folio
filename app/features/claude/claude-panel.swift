@@ -21,6 +21,7 @@ struct ClaudePanel: View {
     @Environment(\.screenRequests) private var requests
     @Environment(\.phoneShell) private var phone
     @FocusState private var renaming: Bool
+    @State private var showingContext = false
     // 과목이 없으면 과목 밖 대화다(오늘, 성적 같은 화면에서 연 패널).
     let course: LoadedCourse?
     let openNote: UUID?
@@ -29,6 +30,7 @@ struct ClaudePanel: View {
     var selection: ContextItem?
     @Binding var incoming: ContextAsk?
     let showNote: (UUID) -> Void
+    let showCourse: (UUID) -> Void
     let close: () -> Void
 
     var body: some View {
@@ -38,9 +40,9 @@ struct ClaudePanel: View {
         VStack(spacing: 0) {
             if !compact {
                 header
-                contextList(built)
+                contextLine(built)
                     .padding(.horizontal, Theme.Space.m)
-                    .padding(.bottom, Theme.Space.m)
+                    .padding(.bottom, Theme.Space.s)
                 Theme.Palette.lineSoft.frame(height: 1)
                 conversation
             }
@@ -50,7 +52,7 @@ struct ClaudePanel: View {
         .font(Theme.Typeface.body)
         .foregroundStyle(Theme.Palette.text)
         .task(id: course?.id) {
-            model.load(course)
+            await model.load(course)
             if requests.contains(.latestChat), model.chatID == nil { model.select(model.chats.first?.model.id) }
         }
         .task(id: [openNote] + alsoOpen.map(Optional.some)) { model.loadOpenNote(openNote, alsoOpen: alsoOpen, course: course) }
@@ -85,13 +87,21 @@ struct ClaudePanel: View {
         .padding(Theme.Space.m)
     }
 
-    @ViewBuilder var chatPicker: some View {
+    // 머리 줄에는 대화 고르기만 둔다. 제안 수, 더보기, 새 대화, 접기를 함께 두면 좁은 패널에서 줄이 패널 밖으로 넘쳤다.
+    // 새 대화는 목록의 첫 줄이고, 이름 바꾸기와 삭제, 접기는 맥락 줄 끝의 메뉴에 있다.
+    var chatPicker: some View {
         Combobox(selection: Binding(get: { model.chatID }, set: { model.select($0) }), options: model.chatOptions)
-        Spacer()
-        if model.chat != nil {
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder var chatMenu: some View {
+        if model.chat != nil || !phone {
             Menu {
-                Button(.claudeChatRename, systemImage: "pencil") { model.startRenaming() }
-                Button(.commonDelete, systemImage: "trash", role: .destructive) { model.removing = true }
+                if model.chat != nil {
+                    Button(.claudeChatRename, systemImage: "pencil") { model.startRenaming() }
+                    Button(.commonDelete, systemImage: "trash", role: .destructive) { model.removing = true }
+                }
+                if !phone { Button(.claudeCollapse, systemImage: "chevron.down") { model.compact = true } }
             } label: {
                 Image(systemName: "ellipsis").foregroundStyle(Theme.Palette.textSecondary)
                     .frame(width: Theme.Size.smallIcon, height: Theme.Size.smallIcon).contentShape(.rect)
@@ -100,22 +110,6 @@ struct ClaudePanel: View {
             .menuButton(indicator: .hidden)
             .disabled(model.sending)
             .help(Text(.claudeChatMenu))
-        }
-        Button {
-            model.select(nil)
-        } label: {
-            Image(systemName: "square.and.pencil").accessibilityLabel(Text(.claudeNewChat))
-        }
-        .buttonStyle(.ghost)
-        .help(Text(.claudeNewChat))
-        if !phone {
-            Button {
-                model.compact = true
-            } label: {
-                Image(systemName: "chevron.down").accessibilityLabel(Text(.claudeCollapse))
-            }
-            .buttonStyle(.ghost)
-            .help(Text(.claudeCollapse))
         }
     }
 
@@ -150,21 +144,39 @@ struct ClaudePanel: View {
         .accessibilityLabel(Text(.commonCancel))
     }
 
+    // 맥락은 한 줄만 차지한다. 항목마다 한 줄씩 쌓으면 항목이 늘수록 대화가 가려졌다. 항목은 아이콘을 포개어 보이고,
+    // 누르면 목록이 떠서 거기서 토큰 수를 보고 뺀다.
+    func contextLine(_ built: BuiltContext) -> some View {
+        let items = built.included + built.dropped
+        return HStack(spacing: Theme.Space.s) {
+            Button {
+                showingContext = true
+            } label: {
+                HStack(spacing: Theme.Space.s) {
+                    Caption(String(localized: .claudeContext))
+                    ContextStack(items: items, dropped: built.dropped)
+                }
+                .frame(minHeight: phone ? Theme.Size.touchTarget : nil)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pointing(.plain))
+            .accessibilityLabel(Text(.claudeContextCount(items.count)))
+            .popover(isPresented: $showingContext, arrowEdge: phone ? nil : .top) { contextList(built) }
+            Spacer(minLength: Theme.Space.xs)
+            Text(model.tokens(built))
+                .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).monospacedDigit().lineLimit(1)
+            #if os(iOS)
+            PasteButton(supportedContentTypes: [.image]) { providers in model.paste(providers) }
+                .labelStyle(.iconOnly).buttonBorderShape(.capsule).controlSize(.small)
+            #endif
+            if course != nil { addMenu }
+            chatMenu
+        }
+        .padding(.horizontal, Theme.Space.xs)
+    }
+
     func contextList(_ built: BuiltContext) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            HStack(spacing: Theme.Space.s) {
-                Caption(String(localized: .claudeContext))
-                Spacer()
-                Text(model.tokens(built))
-                    .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).monospacedDigit()
-                #if os(iOS)
-                PasteButton(supportedContentTypes: [.image]) { providers in model.paste(providers) }
-                    .labelStyle(.iconOnly).buttonBorderShape(.capsule).controlSize(.small)
-                #endif
-                if course != nil { addMenu }
-            }
-            .padding(.horizontal, Theme.Space.xs)
-            .padding(.bottom, Theme.Space.xxs)
             ScrollView {
                 VStack(spacing: Theme.Space.xs) {
                     ForEach(built.included + built.dropped) { item in
@@ -181,6 +193,9 @@ struct ClaudePanel: View {
                     .padding(.horizontal, Theme.Space.xs)
             }
         }
+        .padding(Theme.Space.m)
+        .frame(width: Theme.Size.claudePanel - Theme.Space.xl)
+        .presentationCompactAdaptation(.popover)
     }
 
     func contextRow(_ item: ContextItem, dropped: Bool) -> some View {
@@ -232,32 +247,68 @@ struct ClaudePanel: View {
                 openNote: { title in if let id = model.noteId(titled: title, course: course) { showNote(id) } },
                 onAction: { model.handle($0, course: course) })
         } else {
-            VStack(spacing: Theme.Space.s) {
-                Image(systemName: model.hasKey ? "sparkle" : "key")
-                    .font(Theme.Glyph.large.weight(.semibold))
-                    .foregroundStyle(model.hasKey ? accent.ink : Theme.Palette.textTertiary)
-                Text(model.hasKey ? (course == nil ? .claudeEmptyTitleGeneral : .claudeEmptyTitle) : .claudeSetupTitle)
-                    .font(Theme.Typeface.bodyStrong)
-                Text(model.hasKey ? .claudeEmptyDetail : .claudeSetupDetail)
-                    .font(Theme.Typeface.caption)
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .multilineTextAlignment(.center)
-                if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.claude) }.padding(.top, Theme.Space.xs) }
-                if model.hasKey, !model.recentChats.isEmpty { recentChats }
+            // 기다리는 대화가 많으면 목록이 패널보다 길어진다. 짧을 때는 가운데에 두고 길면 굴린다.
+            GeometryReader { room in
+                ScrollView {
+                    VStack(spacing: Theme.Space.l) {
+                        hero
+                        if model.hasKey, model.waitingCount > 0 { waitingChats }
+                        if model.hasKey, !model.recentChats.isEmpty { recentChats }
+                        if model.away > 0 {
+                            Text(.claudeChatsDownloading(model.away))
+                                .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                        }
+                    }
+                    .padding(Theme.Space.l)
+                    .frame(maxWidth: .infinity, minHeight: room.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(Theme.Space.xl)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    var hero: some View {
+        VStack(spacing: Theme.Space.s) {
+            Image(systemName: model.hasKey ? "sparkle" : "key")
+                .font(Theme.Glyph.large.weight(.semibold))
+                .foregroundStyle(model.hasKey ? accent.ink : Theme.Palette.textTertiary)
+                .accessibilityHidden(true)
+            Text(model.hasKey ? (course == nil ? .claudeEmptyTitleGeneral : .claudeEmptyTitle) : .claudeSetupTitle)
+                .font(Theme.Typeface.bodyStrong)
+            Text(model.hasKey ? .claudeEmptyDetail : .claudeSetupDetail)
+                .font(Theme.Typeface.caption)
+                .foregroundStyle(Theme.Palette.textSecondary)
+                .multilineTextAlignment(.center)
+            if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.claude) }.padding(.top, Theme.Space.xs) }
+        }
+        .padding(.horizontal, Theme.Space.m)
+    }
+
+    // 대화를 떠나면 그 대화의 제안이 보이지 않는다. 기다리는 제안이 있는 대화를 여기 모아, 가서 승인하거나 한 번에 거절하게 한다.
+    var waitingChats: some View {
+        PanelSection(title: String(localized: .claudeWaitingTitle)) {
+            ForEach(model.waitingChats) { chat in
+                PanelRow(
+                    icon: "bubble.left", title: chat.title, badge: String(chat.count),
+                    dismiss: { model.dismissWaiting(in: chat.id, course: course) },
+                    action: { model.select(chat.id) })
+            }
+            ForEach(model.waitingCourses) { waiting in
+                PanelRow(
+                    icon: "book.closed.fill", title: waiting.title, badge: String(waiting.count), accent: waiting.accent, leaves: true
+                ) {
+                    showCourse(waiting.id)
+                }
+            }
         }
     }
 
     var recentChats: some View {
-        VStack(spacing: Theme.Space.xs) {
-            Caption(String(localized: .claudeRecent))
+        PanelSection(title: String(localized: .claudeRecent)) {
             ForEach(model.recentChats) { chat in
-                Button(chat.label) { model.select(chat.id) }.buttonStyle(.ghost)
+                PanelRow(icon: "clock", title: chat.label) { model.select(chat.id) }
             }
         }
-        .padding(.top, Theme.Space.m)
     }
 
     var statusLine: some View {
@@ -287,5 +338,102 @@ struct ClaudePanel: View {
         case .related: "paperclip"
         case .search: "magnifyingglass"
         }
+    }
+}
+
+// 빈 화면과 제안 팝오버의 목록이다. 줄은 폭을 다 쓰고 제목은 왼쪽, 수는 줄 끝에 둔다. 가운데 정렬한 줄은 길이가
+// 제각각이라 목록으로 읽히지 않았다.
+private struct PanelSection<Rows: View>: View {
+    let title: String
+    @ViewBuilder var rows: Rows
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Caption(title).padding(.leading, Theme.Space.m)
+            VStack(spacing: 0) { rows }
+                .padding(.vertical, Theme.Space.xs)
+                .surface(Theme.Palette.fill, in: .rect(cornerRadius: Theme.Radius.card))
+        }
+    }
+}
+
+private struct PanelRow: View {
+    let icon: String
+    let title: String
+    var badge: String?
+    // 과목 줄은 아이콘과 수를 그 과목의 색으로 칠해 대화 줄과 가른다.
+    var accent: CourseAccent?
+    // 다른 화면으로 가는 줄이다.
+    var leaves = false
+    var dismiss: (() -> Void)?
+    let action: () -> Void
+    @Environment(\.phoneShell) private var phone
+    @Environment(\.accent) private var inherited
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Button(action: action) {
+                HStack(spacing: Theme.Space.s) {
+                    Image(systemName: icon).font(Theme.Glyph.regular)
+                        .foregroundStyle(accent?.color ?? Theme.Palette.textTertiary)
+                        .accessibilityHidden(true)
+                    Text(title).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: Theme.Space.s)
+                    if let badge { Badge(badge, tone: .accent) }
+                    if leaves { mark("chevron.right") }
+                }
+                .padding(.vertical, Theme.Space.s)
+                .frame(minHeight: phone ? Theme.Size.touchTarget : nil)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pointing(.plain))
+            if let dismiss {
+                Button(action: dismiss) {
+                    mark("xmark")
+                        .frame(minHeight: phone ? Theme.Size.touchTarget : nil).contentShape(TouchTarget())
+                }
+                .buttonStyle(.pointing(.plain))
+                .accessibilityLabel(Text(.claudeProposalDismissAll))
+                .help(Text(.claudeProposalDismissAll))
+            }
+        }
+        .padding(.horizontal, Theme.Space.m)
+        .courseAccent(accent ?? inherited)
+    }
+
+    // 줄 끝의 ×와 ›는 같은 크기와 색, 같은 폭의 자리에 둔다. 한쪽만 단추 모양이면 그 줄만 수의 칩이 어긋났다.
+    func mark(_ name: String) -> some View {
+        Image(systemName: name).font(Theme.Glyph.regular).foregroundStyle(Theme.Palette.textTertiary)
+            .frame(width: Theme.Size.smallIcon)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct ContextStack: View {
+    let items: [ContextItem]
+    let dropped: [ContextItem]
+
+    static let shown = 5
+
+    var body: some View {
+        HStack(spacing: -Theme.Space.s) {
+            ForEach(Array(items.prefix(Self.shown).enumerated()), id: \.element.id) { i, item in
+                Image(systemName: ClaudePanel.symbol(item.tier))
+                    .accessibilityHidden(true)
+                    .font(Theme.Glyph.small)
+                    .foregroundStyle(dropped.contains(item) ? Theme.Palette.warning : Theme.Palette.textSecondary)
+                    .frame(width: Theme.Size.tile, height: Theme.Size.tile)
+                    // 포갠 원은 아래 원을 가려야 한다. 유리 위의 옅은 바탕(`surface`)은 비쳐서 겹친 자리가 얼룩진다.
+                    .background(Theme.Palette.card, in: .circle)
+                    .overlay { Circle().strokeBorder(Theme.Palette.lineSoft) }
+                    .zIndex(Double(items.count - i))
+            }
+            if items.count > Self.shown {
+                Text(verbatim: "+\(items.count - Self.shown)")
+                    .font(Theme.Typeface.caption).monospacedDigit().foregroundStyle(Theme.Palette.textTertiary)
+                    .padding(.leading, Theme.Space.m)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
