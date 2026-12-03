@@ -131,7 +131,9 @@ import AppKit
     // 있고, 끄는 탭만 놓은 곳에서 제자리로 미끄러진다.
     private func settle(_ id: UUID, at index: Int) {
         start = nil
-        withAnimation(Theme.Motion.drop) {
+        // 탭 줄이 순서 변화를 움직이는 곡선(`TabBar`의 `Motion.standard`)과 같아야 한다. 다른 곡선이면 이웃의 새 자리와 비킨
+        // 거리가 서로 지워지지 않아, 놓는 순간 이웃이 반대쪽으로 튕겼다.
+        withAnimation(Theme.Motion.standard) {
             reorder(id, to: index)
             slot = nil
             dragged = nil
