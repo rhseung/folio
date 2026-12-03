@@ -72,6 +72,8 @@ enum Theme {
         static let duotone = 0.14
         static let ended = 0.45
         static let secondaryInk = 0.7
+        // 유리 패널 위의 내 말풍선이다. 뒤가 조금 비치되 흰 글자가 읽히는 정도다.
+        static let bubble = 0.7
         static let courseWash = 0.24
         static let voiceGlow = 0.5
         static let toneEdge = 0.25

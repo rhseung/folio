@@ -1086,6 +1086,7 @@ final class ClaudeModel {
             "color-mix(in srgb, var(--\(color)) \(Int((opacity * 100).rounded()))%, transparent)"
         }
         let wash = mix("text", Theme.Opacity.wash), tint = mix("accent", Theme.Opacity.tint), onFill = mix("on-fill", Theme.Opacity.onTint)
+        let bubble = mix("accent-fill", Theme.Opacity.bubble)
         return """
             :root { font-size: 14px; } html, body.note { height: 100%; margin: 0; padding: 0; max-width: none; overflow: hidden; --body: 14px; }
             .chat { --wash: \(wash); --fill: var(--wash); --code-fill: var(--wash);
@@ -1093,7 +1094,7 @@ final class ClaudeModel {
             .msg > :first-child, .user > :first-child { margin-top: 0; } .msg > :last-child, .user > :last-child { margin-bottom: 0; }
             .msg h1 { font-size: 19px; } .msg h2 { font-size: 16px; margin-top: 18px; }
             .mine { display: flex; flex-direction: column; align-items: flex-end; }
-            .user { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--accent-fill); color: var(--on-fill);
+            .user { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: \(bubble); color: var(--on-fill);
               --text: var(--on-fill); --wash: \(onFill); --fill: var(--wash); --code-fill: var(--wash); }
             .user a, .user a.wikilink.missing { color: inherit; background-image: none; text-decoration: underline; }
             .actions { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
