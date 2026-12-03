@@ -390,7 +390,7 @@ private struct PanelRow: View {
             if let dismiss {
                 Button(action: dismiss) {
                     mark("xmark")
-                        .frame(minHeight: phone ? Theme.Size.touchTarget : nil).contentShape(.rect)
+                        .frame(minHeight: phone ? Theme.Size.touchTarget : nil).contentShape(TouchTarget())
                 }
                 .buttonStyle(.pointing(.plain))
                 .accessibilityLabel(Text(.claudeProposalDismissAll))
