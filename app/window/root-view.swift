@@ -43,6 +43,10 @@ struct RootView: View {
 
     init(request: WindowRequest? = nil) {
         self.request = request
+        if request == nil, !SavedTabs.claimed, let saved = SavedTabs.atLaunch, let tabs = WindowTabs(saved) {
+            _tabs = State(initialValue: tabs)
+            return
+        }
         if let request, let histories = request.panes,
             let panes = TabPanes(histories: histories, shares: request.shares, focus: request.focus ?? 0, columns: request.columns)
         {
@@ -283,6 +287,7 @@ struct RootView: View {
                 )
                 .modifier(LayoutNaming(workspace: workspace, panes: $namingLayout))
                 .onAppear { MemoryPressure.start() }
+                .keepsTabs(tabs)
                 .onReceive(MemoryPressure.publisher) { _ in tabs.dropBackground() }
                 .onChange(of: workspace.liveNow) { tabs.tick() }
                 #if os(macOS)

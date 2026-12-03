@@ -40,6 +40,28 @@ final class WindowTabs {
 
     convenience init(_ first: Navigator) { self.init(TabPanes(first)) }
 
+    convenience init?(_ saved: SavedTabs) {
+        let all = saved.tabs.map { TabPanes(histories: $0.panes, shares: $0.shares, focus: $0.focus, columns: $0.columns) }
+        guard let first = all.compactMap(\.self).first else { return nil }
+        self.init(first)
+        var ids: [Int: UUID] = [:]
+        if let i = all.firstIndex(where: { $0 === first }) { ids[i] = selected }
+        for (i, panes) in all.enumerated() where panes !== first {
+            guard let panes else { continue }
+            open(panes)
+            ids[i] = selected
+        }
+        select(ids[saved.selected] ?? strip.tabs[0])
+    }
+
+    var saved: SavedTabs {
+        let all = strip.tabs.compactMap { tabs[$0] }.map { panes in
+            SavedTabs.Tab(
+                panes: panes.navigators.map(\.history), shares: panes.shares, focus: panes.focus, columns: panes.columns.map(\.names))
+        }
+        return SavedTabs(tabs: all, selected: strip.selectedIndex)
+    }
+
     init(_ first: TabPanes) {
         let id = UUID()
         strip = TabStrip(id)

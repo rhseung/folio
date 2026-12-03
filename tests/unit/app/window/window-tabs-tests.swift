@@ -227,6 +227,43 @@ struct ToolbarRowTests {
 }
 
 @MainActor
+struct SavedTabsTests {
+    let grades = Navigator.Entry(link: .place(.grades))
+    let people = Navigator.Entry(link: .place(.people))
+    let codes = Navigator.Entry(link: .place(.codes))
+
+    @Test func tabsComeBackWithTheirPanesHistoryAndSelection() throws {
+        let tabs = WindowTabs(TabPanes(Navigator(grades)))
+        tabs.current.go(people)
+        tabs.open(TabPanes(Navigator(codes)))
+        let second = tabs.selected
+        tabs.front?.openBeside(people)
+        tabs.open(TabPanes(Navigator(people)))
+        tabs.select(second)
+
+        let suite = "folio.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(SavedTabs.load(from: defaults) == nil)
+        tabs.saved.save(to: defaults)
+        let saved = try #require(SavedTabs.load(from: defaults))
+        #expect(saved == tabs.saved)
+
+        let back = try #require(WindowTabs(saved))
+        #expect(back.saved == saved && back.ids.count == 3 && back.selected == back.ids[1])
+        #expect(back.front?.navigators.map(\.current) == [codes, people])
+        #expect(back.navigator(back.ids[0])?.backList == [grades])
+    }
+
+    @Test func nothingIsWrittenWithoutAStore() {
+        let tabs = WindowTabs(TabPanes(Navigator(grades)))
+        tabs.saved.save(to: nil)
+        #expect(SavedTabs.load(from: nil) == nil)
+        #expect(WindowTabs(SavedTabs(tabs: [], selected: 0)) == nil)
+    }
+}
+
+@MainActor
 struct TabTitleTests {
     @Test func namesWhatTheTabShows() throws {
         let workspace = try fixtureWorkspace()
