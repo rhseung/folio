@@ -33,8 +33,17 @@ final class CardEditorModel {
 
     var kindOptions: [(CardKind, String)] { CardKind.allCases.map { ($0, $0.label) } }
     var answerOptions: [(Bool, String)] { [(true, String(localized: .solveTrue)), (false, String(localized: .solveFalse))] }
-    var frontLabel: String { String(localized: draft.kind == .trueFalse ? .cardsStatement : .cardsFront) }
-    var backLabel: String { String(localized: draft.kind == .trueFalse ? .cardsReason : .cardsBack) }
+    var frontLabel: String {
+        switch draft.kind {
+        case .flip: String(localized: .cardsFront)
+        case .trueFalse: String(localized: .cardsStatement)
+        case .choice: String(localized: .cardsQuestion)
+        }
+    }
+    var backLabel: String { String(localized: draft.kind == .flip ? .cardsBack : .cardsReason) }
+
+    // 정답은 적은 보기 가운데에서 고른다. 보기를 지워 정답이 가리키던 줄이 없어지면 저장할 수 없다.
+    var correctOptions: [(Int, String)] { draft.optionList.enumerated().map { ($0.offset, "\($0.offset + 1). \($0.element)") } }
 
     // 카드가 가리키던 절이 노트에서 없어졌으면 노트 전체에 이은 것으로 보인다.
     var sectionOptions: [(String?, String)] {

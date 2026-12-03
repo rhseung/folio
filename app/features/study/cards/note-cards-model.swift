@@ -10,8 +10,8 @@ final class NoteCardsModel {
     enum Face: Equatable {
         case front
         case back
-        // 참거짓 카드는 고른 답을 함께 든다.
-        case answered(known: Bool, picked: Bool?)
+        // 참거짓 카드는 고른 답을, 객관식 카드는 고른 보기의 차례를 함께 든다.
+        case answered(known: Bool, picked: Bool?, option: Int? = nil)
 
         var isAnswered: Bool { if case .answered = self { true } else { false } }
     }
@@ -62,14 +62,16 @@ final class NoteCardsModel {
         outline = NoteOutline(text).entries
     }
 
-    // 참거짓 카드의 로그는 맞혔는지만 적으므로 고른 답은 카드의 답에서 되짚는다.
+    // 참거짓 카드의 로그는 맞혔는지만 적으므로 고른 답은 카드의 답에서 되짚는다. 객관식 카드는 고른 보기를 로그에서 읽는다.
     private func loadAnswers() {
         var faces: [UUID: Face] = [:]
         for group in study?.noteDeck(noteId, sections: outline.map(\.anchor)).groups ?? [] {
             for record in group.cards {
-                guard let known = group.answers[record.card.id] else { continue }
-                let picked = record.card.kind == .trueFalse ? record.card.answer.map { known ? $0 : !$0 } : nil
-                faces[record.card.id] = .answered(known: known, picked: picked)
+                let card = record.card
+                guard let known = group.answers[card.id] else { continue }
+                let picked = card.kind == .trueFalse ? card.answer.map { known ? $0 : !$0 } : nil
+                let option = card.kind == .choice ? group.picks[card.id] ?? (known ? card.correct : nil) : nil
+                faces[card.id] = .answered(known: known, picked: picked, option: option)
             }
         }
         recorded = faces
@@ -146,6 +148,14 @@ final class NoteCardsModel {
         focus = .some(section(of: card))
     }
 
+    func choose(_ card: StudyCard, option: Int) {
+        guard card.kind == .choice, !face(of: card).isAnswered,
+            workspace.run(CardFlip(course: courseId, unit: card.unitId, card: card.id, pick: option + 1)) != nil
+        else { return }
+        faces[card.id] = .answered(known: card.knows(option: option), picked: nil, option: option)
+        focus = .some(section(of: card))
+    }
+
     // 답한 카드는 무르기를 보인다. 무를 수 있는 것은 오늘 넘긴 가장 최근 답 하나다(`CardFlips`).
     func canUndo(_ record: CourseStudy.CardRecord) -> Bool { face(of: record.card).isAnswered && record.undoable }
 
@@ -157,7 +167,8 @@ final class NoteCardsModel {
         focus = .some(section(of: card))
     }
 
-    // 화면 확인의 요청을 따른다. 답한 모습은 앞뒤 카드를 앎으로, 참거짓 카드를 참으로 답해 맞힌 카드와 틀린 카드를 함께 보인다.
+    // 화면 확인의 요청을 따른다. 답한 모습은 앞뒤 카드를 앎으로, 참거짓 카드를 참으로, 객관식 카드를 첫 보기로 답해 맞힌 카드와
+    // 틀린 카드를 함께 보인다.
     func show(_ show: ScreenRequest.CardsShow) {
         for record in study?.cards(ofNote: noteId) ?? [] {
             let card = record.card
@@ -167,6 +178,8 @@ final class NoteCardsModel {
                 if show == .answered { mark(card, known: true) }
             case .trueFalse:
                 if show == .answered { pick(card, answer: true) }
+            case .choice:
+                if show == .answered { choose(card, option: 0) }
             }
         }
     }

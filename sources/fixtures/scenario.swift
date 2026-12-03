@@ -456,13 +456,21 @@ private struct Builder {
                 feedback: ["The matching saturates $X$."], run: booklet), at: at(11, 4, 9, 30))
     }
 
-    // Hall의 정리 노트의 절에 이은 카드다. 공부 기간(11/3부터)에 여섯 장 가운데 석 장을 넘겨, 정독 칩이 넘긴 만큼 찬 모습과
-    // 노트 옆 카드 칸의 앞뒤 카드와 참거짓 카드를 보인다.
+    // Hall의 정리 노트의 절에 이은 카드다. 공부 기간(11/3부터)에 여덟 장 가운데 넉 장을 넘겨, 정독 칩이 넘긴 만큼 찬 모습과
+    // 노트 옆 카드 칸의 앞뒤 카드, 참거짓 카드, 객관식 카드(틀리게 고른 것과 풀지 않은 것)를 보인다.
     func noteCards(_ course: UUID, note: UUID, unit: UUID) throws {
         func card(_ front: String, _ back: String, _ section: String, answer: Bool? = nil) -> StudyCard {
             var card = StudyCard(
                 device: device, at: at(11, 2, 20), unitId: unit, kind: answer == nil ? .flip : .trueFalse, front: front, back: back,
                 answer: answer, source: .claude)
+            card.noteId = note
+            card.noteSection = section
+            return card
+        }
+        func choice(_ front: String, _ back: String, _ options: [String], correct: Int, _ section: String) -> StudyCard {
+            var card = StudyCard(
+                device: device, at: at(11, 2, 20), unitId: unit, kind: .choice, front: front, back: back, options: options,
+                correct: correct, source: .claude)
             card.noteId = note
             card.noteSection = section
             return card
@@ -477,11 +485,19 @@ private struct Builder {
                 answer: false),
             card("모든 $k$-정규 이분 그래프($k \\ge 1$)에는 완전 매칭이 있다.", "Hall의 조건을 만족하고 양쪽의 크기가 같다.", "정리와 증명", answer: true),
             card("극대 매칭은 최대 매칭이다.", "더 넣을 간선이 없어도 더 큰 매칭이 있을 수 있다.", "헷갈리는 것 비교", answer: false),
+            choice(
+                "이분 그래프 $G = (X \\cup Y, E)$에 $X$를 포화하는 매칭이 있을 필요충분조건은?", "Hall의 정리다.",
+                ["모든 $S \\subseteq X$에 대해 $|N(S)| \\ge |S|$", "$|X| = |Y|$", "$G$가 정규 그래프다", "모든 $v \\in X$에 대해 $\\deg v \\ge 1$"],
+                correct: 0, "정리와 증명"),
+            choice(
+                "최대 매칭의 크기와 항상 같은 것은?", "König의 정리다. 이분 그래프에서만 성립한다.",
+                ["최소 꼭짓점 덮개의 크기(이분 그래프)", "극대 매칭의 크기", "최소 변 덮개의 크기"], correct: 0, "헷갈리는 것 비교"),
         ]
         try run(CardSave(course: course, cards: cards), at: at(11, 2, 20))
         try run(CardFlip(course: course, unit: unit, card: cards[0].id), at: at(11, 3, 22))
         try run(CardFlip(course: course, unit: unit, card: cards[1].id, known: false), at: at(11, 4, 9))
         try run(CardFlip(course: course, unit: unit, card: cards[3].id, answer: true), at: at(11, 4, 9, 5))
+        try run(CardFlip(course: course, unit: unit, card: cards[6].id, pick: 2), at: at(11, 4, 9, 6))
     }
 
     func recording(_ course: UUID, session: UUID, start: Date) throws {

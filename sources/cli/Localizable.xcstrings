@@ -6508,7 +6508,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앞뒤"
+            "value": "기본"
           }
         }
       }
@@ -6519,7 +6519,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "참거짓"
+            "value": "TF"
           }
         }
       }
@@ -6674,6 +6674,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "PDF에 찍는 영어 제목 없음"
+          }
+        }
+      }
+    },
+    "card.kind.choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "객관식"
+          }
+        }
+      }
+    },
+    "card.list.choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld번 %2$@ · %3$@"
           }
         }
       }

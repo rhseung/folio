@@ -543,7 +543,7 @@ struct MaterialNoteStudyTests {
         // 노트로 거른 목록은 형식, 답, 노트와 절을 보인다.
         let listed = h.cli(["card", "list", "EC4207", "--note", "09-08"], gist: gist)
         #expect(listed.code == 0, "\(listed.err)")
-        #expect(listed.out.contains("참거짓") && listed.out.contains("거짓 · ") && listed.out.contains("› Definition"))
+        #expect(listed.out.contains("TF") && listed.out.contains("거짓 · ") && listed.out.contains("› Definition"))
         let json = h.cli(["card", "list", "EC4207", "--note", "09-08", "--json"], gist: gist)
         let decoded = try JSONDecoder.folio.decode([StudyCard].self, from: Data(json.out.utf8))
         #expect(decoded.map(\.id) == [Self.card, Self.claim])

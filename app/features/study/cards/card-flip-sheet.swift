@@ -3,9 +3,10 @@ import SwiftUI
 
 struct CardFlipSheet: View {
     @State private var model: CardFlipModel
-    // TF 카드에서 고른 단추가 반응하는 동안이다. 이유는 그 반응이 끝난 뒤에 펼친다.
+    // TF 카드와 객관식 카드에서 고른 단추가 반응하는 동안이다. 이유는 그 반응이 끝난 뒤에 펼친다.
     @State private var settling = false
     @State private var shakes = 0
+    @State private var optionShakes: [Int: Int] = [:]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openLink) private var openLink
     @Environment(\.screenRequests) private var requests
@@ -33,6 +34,14 @@ struct CardFlipSheet: View {
                 case .trueFalse:
                     claim(card)
                     choices(card)
+                case .choice:
+                    claim(card)
+                    CardOptions(
+                        card: card, picked: model.option, isAnswered: model.hasPicked, size: .large, keyed: true, shakes: optionShakes
+                    ) { i in
+                        choose(card, i)
+                    }
+                    .id(card.id)
                 }
                 footer
             } else if model.isDone {
@@ -85,12 +94,12 @@ struct CardFlipSheet: View {
         .opacity(model.flipped ? 1 : Theme.Opacity.disabled)
     }
 
-    // TF 카드는 뒤집을 면이 없다. 문장을 보이고, 답을 고르면 같은 자리에 이유를 펼친다. 무엇이 답인지는 아래의 단추가 보인다.
+    // TF 카드와 객관식 카드는 뒤집을 면이 없다. 문장을 보이고, 답을 고르면 같은 자리에 이유를 펼친다. 무엇이 답인지는 아래의 단추가 보인다.
     func claim(_ card: StudyCard) -> some View {
         VStack(spacing: Theme.Space.m) {
             Caption(card.kind.label)
             StudyText(text: card.front, look: .card).multilineTextAlignment(.center)
-            if model.picked != nil, !settling {
+            if model.hasPicked, !settling {
                 StudyText(text: card.back, look: .card).foregroundStyle(Theme.Palette.textSecondary).multilineTextAlignment(.center)
                     .transition(.opacity)
             }
@@ -132,7 +141,19 @@ struct CardFlipSheet: View {
         }
     }
 
-    // 왼쪽은 방금 답을 되돌리는 자리이고, 오른쪽은 답을 본 TF 카드에서 다음으로 넘어가는 자리다.
+    func choose(_ card: StudyCard, _ option: Int) {
+        guard !reduceMotion else { return model.choose(option) }
+        let right = card.knows(option: option)
+        settling = true
+        withAnimation(right ? Theme.Motion.standard : Theme.Motion.shake) {
+            model.choose(option)
+            if !right { optionShakes[option, default: 0] += 1 }
+        } completion: {
+            withAnimation(Theme.Motion.standard) { settling = false }
+        }
+    }
+
+    // 왼쪽은 방금 답을 되돌리는 자리이고, 오른쪽은 답을 본 TF 카드와 객관식 카드에서 다음으로 넘어가는 자리다.
     var footer: some View {
         HStack(spacing: Theme.Space.l) {
             undo
@@ -145,7 +166,7 @@ struct CardFlipSheet: View {
                 }
             }
             Spacer(minLength: 0)
-            if model.picked != nil, !settling {
+            if model.hasPicked, !settling {
                 Button(.cardsFlipNext) { model.next() }.buttonStyle(.prominent).keyboardShortcut(.defaultAction).controlSize(.large)
                     .transition(.opacity)
             }

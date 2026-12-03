@@ -125,6 +125,7 @@ extension CardKind {
         switch self {
         case .flip: String(localized: .cardsKindFlip)
         case .trueFalse: String(localized: .cardsKindTrueFalse)
+        case .choice: String(localized: .cardsKindChoice)
         }
     }
 }

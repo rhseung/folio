@@ -8,7 +8,7 @@ import Foundation
 extension GeneratedCommands {
     struct CardSave: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "add", abstract: "JSON 파일의 카드를 넣거나 같은 ID의 카드를 바꾸기", discussion: """
-            파일은 StudyCard 배열이다(unitId, front, back, source). 참거짓 카드는 kind가 true_false이고 front가 문장, answer가 답(true, false), back이 답을 고른 뒤에 보이는 이유 한 줄이다. kind를 빼면 앞뒤 카드(flip)다. 정리 노트에 이으려면 noteId를 적거나 --note를 주고, noteSection에 그 노트의 절 제목을 적는다. 단원을 옮긴 카드는 --moved-from에 예전 단원을 준다.
+            파일은 StudyCard 배열이다(unitId, front, back, source). TF 카드는 kind가 true_false이고 front가 문장, answer가 답(true, false), back이 답을 고른 뒤에 보이는 이유 한 줄이다. 객관식 카드는 kind가 choice이고 front가 물음, options가 서로 다른 보기 2~5개, correct가 정답 보기의 차례(0부터), back이 이유 한 줄이다. kind를 빼면 기본 카드(flip)다. 정리 노트에 이으려면 noteId를 적거나 --note를 주고, noteSection에 그 노트의 절 제목을 적는다. 단원을 옮긴 카드는 --moved-from에 예전 단원을 준다.
 
             예시:
               folio card add EC4207 --file cards.json

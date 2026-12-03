@@ -140,6 +140,29 @@ struct RuleTests {
         #expect(CardFile(unitId: unit, cards: [card]).violations.map(\.rule.name) == ["Card.answer"])
     }
 
+    // 객관식 카드는 서로 다른 보기 2~5개와 그 가운데 하나인 정답을 가진다. 다른 형식에는 보기가 없다.
+    @Test func onlyChoiceCardsCarryOptions() {
+        let unit = UUID()
+        var card = StudyCard(
+            device: Self.device, at: Self.now, unitId: unit, kind: .choice, front: "트리의 변의 수는?", back: "연결이고 사이클이 없다.",
+            options: ["$n-1$", "$n$", "$n+1$"], correct: 0)
+        #expect(CardFile(unitId: unit, cards: [card]).violations.isEmpty)
+        for (options, correct) in [
+            (["$n-1$"], 0), (["$n-1$", "$n$"], 2), (["a", "a "], 0), (["a", " "], 0), (["1", "2", "3", "4", "5", "6"], 0),
+        ] {
+            card.options = options
+            card.correct = correct
+            #expect(CardFile(unitId: unit, cards: [card]).violations.map(\.rule.name) == ["Card.options"])
+        }
+        card.options = nil
+        #expect(CardFile(unitId: unit, cards: [card]).violations.map(\.rule.name) == ["Card.options"])
+        card.kind = .flip
+        card.correct = nil
+        #expect(CardFile(unitId: unit, cards: [card]).violations.isEmpty)
+        card.options = ["a", "b"]
+        #expect(CardFile(unitId: unit, cards: [card]).violations.map(\.rule.name) == ["Card.options"])
+    }
+
     @Test func removingAComponentTakesItsScoresAndFreesItsExams() throws {
         var f = Self.course
         f.exams[0].componentId = Self.component.id

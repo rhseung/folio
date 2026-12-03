@@ -21,8 +21,9 @@ struct SuggestCardsModelTests {
         #expect(model.choices.map(\.material) == [.note, .lecture, .textbook])
         #expect(model.choices.map(\.isAvailable) == [true, false, false])
         #expect(model.choices.map(\.detail) == ["기말 02 Hall의 정리", "단원에 나눈 쪽 없음", "단원에 나눈 쪽 없음"])
-        #expect(model.kindOptions.map(\.1) == ["기본", "TF", "둘 다"])
-        #expect(SuggestCardsModel.Kinds.allCases.map(\.kinds) == [[.flip], [.trueFalse], [.flip, .trueFalse]])
+        // 기본 카드는 스스로 맞음을 누르기만 하게 되어, 고르는 형식(TF와 객관식)을 섞는 것이 처음 고른 값이고 맨 앞에 온다.
+        #expect(model.kindOptions.map(\.1) == ["TF와 객관식", "객관식", "TF", "기본"])
+        #expect(SuggestCardsModel.Kinds.allCases.map(\.kinds) == [[.flip], [.trueFalse], [.choice], [.trueFalse, .choice]])
         // 테스트는 Claude에 닿지 않으므로 만들 수 없다.
         #expect(!model.hasKey && !model.canConfirm)
     }

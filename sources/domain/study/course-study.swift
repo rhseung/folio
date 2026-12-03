@@ -17,17 +17,12 @@ public struct CourseStudy: Sendable {
     public struct CardRecord: Sendable, Equatable {
         public var card: StudyCard
         // 무른 줄을 뺀, 세는 줄이다(`CardFlips`).
-        public var flips: [(day: LocalDate, known: Bool)]
+        public var flips: [CardFlips.Flip]
         public var status: WrongStatus
         // 오늘 무를 수 있는 답(가장 최근에 넘긴 줄)의 로그 ID다. 무를 답이 없으면 nil이다.
         public var undoableFlip: UUID?
 
         public var undoable: Bool { undoableFlip != nil }
-
-        public static func == (a: Self, b: Self) -> Bool {
-            a.card == b.card && a.status == b.status && a.undoableFlip == b.undoableFlip && a.flips.map(\.day) == b.flips.map(\.day)
-                && a.flips.map(\.known) == b.flips.map(\.known)
-        }
     }
 
     public let file: CourseFile
@@ -73,13 +68,15 @@ public struct CourseStudy: Sendable {
         var undos: [UUID: [CardFlips.Undo]] = [:]
         // 시각이 같은 줄은 로그의 차례를 지킨다. 가장 최근 줄이 무엇인지가 그 차례에 달려 있다.
         for (_, flip) in log.flips.enumerated().sorted(by: { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }) {
-            flips[flip.event.cardId, default: []].append(CardFlips.Flip(id: flip.event.id, day: day(flip.at), known: flip.event.known))
+            flips[flip.event.cardId, default: []].append(
+                CardFlips.Flip(
+                    id: flip.event.id, day: day(flip.at), known: flip.event.known, pick: flip.event.pick))
         }
         for (at, e) in log.unflips { undos[e.cardId, default: []].append(CardFlips.Undo(flipId: e.flipId, day: day(at))) }
         for card in cards {
             let lines = CardFlips(flips: flips[card.id] ?? [], undos: undos[card.id] ?? [])
             self.cards[card.id] = CardRecord(
-                card: card, flips: lines.kept.map { (day: $0.day, known: $0.known) },
+                card: card, flips: lines.kept,
                 status: WrongFlow.status(lines.kept.map { ($0.day, $0.known) }), undoableFlip: lines.undoable(on: today))
             cardOrder.append(card.id)
         }

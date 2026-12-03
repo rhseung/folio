@@ -12,8 +12,11 @@ final class CardFlipModel {
     private(set) var deck: [StudyCard]
     var index = 0
     var flipped = false
-    // 참거짓 카드에서 고른 답이다. 고르면 답과 이유를 보이고 다음 카드로 넘어가기를 기다린다.
+    // 참거짓 카드에서 고른 답과 객관식 카드에서 고른 보기다. 고르면 답과 이유를 보이고 다음 카드로 넘어가기를 기다린다.
     private(set) var picked: Bool?
+    private(set) var option: Int?
+
+    var hasPicked: Bool { picked != nil || option != nil }
     // 이번에 답한 카드와 그 결과다. 무르기는 가장 최근 답부터 되돌린다.
     private(set) var answered: [(id: UUID, known: Bool)] = []
 
@@ -59,9 +62,16 @@ final class CardFlipModel {
         picked = answer
     }
 
-    // 무를 답은 방금 답한 카드 하나다. 참거짓 카드는 답을 보인 채 머무는 지금 카드이고, 앞뒤 카드는 답하자마자 넘어간 앞 카드다.
+    func choose(_ option: Int) {
+        guard let card = current, card.kind == .choice, !hasPicked else { return }
+        workspace.run(CardFlip(course: courseId, unit: card.unitId, card: card.id, pick: option + 1))
+        answered.append((card.id, card.knows(option: option)))
+        self.option = option
+    }
+
+    // 무를 답은 방금 답한 카드 하나다. 고르는 카드는 답을 보인 채 머무는 지금 카드이고, 앞뒤 카드는 답하자마자 넘어간 앞 카드다.
     private var lastAnswered: StudyCard? {
-        let card = picked != nil ? current : deck.indices.contains(index - 1) ? deck[index - 1] : nil
+        let card = hasPicked ? current : deck.indices.contains(index - 1) ? deck[index - 1] : nil
         return card?.id == answered.last?.id ? card : nil
     }
 
@@ -74,8 +84,9 @@ final class CardFlipModel {
     func undo() {
         guard let card = lastAnswered, workspace.run(CardUnflip(course: courseId, unit: card.unitId, card: card.id)) != nil else { return }
         answered.removeLast()
-        if picked == nil { index -= 1 }
+        if !hasPicked { index -= 1 }
         picked = nil
+        option = nil
         flipped = card.kind == .flip
     }
 
@@ -83,6 +94,7 @@ final class CardFlipModel {
         index += 1
         flipped = false
         picked = nil
+        option = nil
     }
 
     // 화면 확인의 요청을 따른다. 답한 모습은 참거짓 카드가 나올 때까지 앞뒤 카드를 넘기고 그 카드에 답한다.
@@ -103,5 +115,6 @@ final class CardFlipModel {
         index = 0
         flipped = false
         picked = nil
+        option = nil
     }
 }

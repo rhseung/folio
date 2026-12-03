@@ -33,6 +33,11 @@ struct CardEditorSheet: View {
                         SegmentedControl(selection: $model.draft.answer, options: model.answerOptions, size: .small)
                     }
                 }
+                if model.draft.kind == .choice, !model.correctOptions.isEmpty {
+                    FormRow(label: String(localized: .cardsCorrect)) {
+                        Select(selection: $model.draft.correct, options: model.correctOptions)
+                    }
+                }
                 if !model.sections.isEmpty {
                     FormRow(label: String(localized: .cardsNoteSection)) {
                         Select(selection: $model.section, options: model.sectionOptions)
@@ -51,6 +56,9 @@ struct CardEditorSheet: View {
                 }
             }
             TextArea(label: model.frontLabel, text: $model.draft.front)
+            if model.draft.kind == .choice {
+                TextArea(label: String(localized: .cardsOptions), detail: String(localized: .cardsOptionsHint), text: $model.draft.options)
+            }
             TextArea(label: model.backLabel, text: $model.draft.back)
         } onConfirm: {
             guard model.confirm() else { return }

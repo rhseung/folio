@@ -8,10 +8,13 @@ struct CardDraft: Identifiable {
     var original: StudyCard?
     var unitId: UUID
     var kind = CardKind.flip
-    // 참거짓 카드는 앞이 문장이고 뒤가 이유다.
+    // 참거짓 카드는 앞이 문장이고 뒤가 이유다. 객관식 카드는 앞이 물음이고 뒤가 이유다.
     var front = ""
     var back = ""
     var answer = true
+    // 객관식 카드의 보기다. 한 줄에 보기 하나이고 빈 줄은 보기가 아니다.
+    var options = ""
+    var correct = 0
     var source = CardSource.manual
     var noteId: UUID?
     var noteSection: String?
@@ -47,6 +50,8 @@ struct CardDraft: Identifiable {
         front = card.front
         back = card.back
         answer = card.answer ?? true
+        options = (card.options ?? []).joined(separator: "\n")
+        correct = card.correct ?? 0
         source = card.source
         noteId = card.noteId
         noteSection = card.noteSection
@@ -54,8 +59,13 @@ struct CardDraft: Identifiable {
         noteBlockHash = card.noteBlockHash
     }
 
+    var optionList: [String] {
+        options.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
     var isValid: Bool {
         !front.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !back.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (kind != .choice || StudyCard.validOptions(optionList, correct: correct))
     }
 
     func card(device: DeviceID, at now: Date) -> StudyCard {
@@ -63,6 +73,8 @@ struct CardDraft: Identifiable {
         card.unitId = unitId
         card.kind = kind
         card.answer = kind == .trueFalse ? answer : nil
+        card.options = kind == .choice ? optionList : nil
+        card.correct = kind == .choice ? correct : nil
         card.noteId = noteId
         card.noteSection = noteId == nil ? nil : noteSection
         card.noteBlockId = noteBlockId

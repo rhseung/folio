@@ -10,11 +10,15 @@ public struct StudyCard: Entity {
 
     public var unitId: UUID
     public var kind: CardKind
-    // 마크다운이고 수식은 LaTeX다. 참·거짓 카드는 앞이 문장이고 뒤가 답을 고른 뒤에 보이는 이유 한 줄이다.
+    // 마크다운이고 수식은 LaTeX다. 참·거짓 카드와 객관식 카드는 앞이 물음이고 뒤가 답을 고른 뒤에 보이는 이유 한 줄이다.
     public var front: String
     public var back: String
-    // 참·거짓 카드의 답이다. 앞뒤 카드에는 없다.
+    // 참·거짓 카드의 답이다. 다른 카드에는 없다.
     public var answer: Bool?
+    // 객관식 카드의 보기와 정답 보기의 차례(0부터)다. 다른 카드에는 둘 다 없다. 보기는 적은 차례 그대로 보이므로 정답의 자리는 쓰는
+    // 쪽이 정한다.
+    public var options: [String]?
+    public var correct: Int?
     public var source: CardSource
     public var materialId: UUID?
     public var page: Int?
@@ -28,7 +32,7 @@ public struct StudyCard: Entity {
 
     public init(
         id: UUID = UUID(), device: DeviceID, at date: Date, unitId: UUID, kind: CardKind = .flip, front: String, back: String,
-        answer: Bool? = nil, source: CardSource = .manual
+        answer: Bool? = nil, options: [String] = [], correct: Int? = nil, source: CardSource = .manual
     ) {
         self.id = id
         self.createdAt = date
@@ -39,6 +43,8 @@ public struct StudyCard: Entity {
         self.front = front
         self.back = back
         self.answer = kind == .trueFalse ? answer : nil
+        self.options = kind == .choice ? options : nil
+        self.correct = kind == .choice ? correct : nil
         self.source = source
     }
 
@@ -55,6 +61,8 @@ public struct StudyCard: Entity {
         front = try c.decode(String.self, forKey: .front)
         back = try c.decode(String.self, forKey: .back)
         answer = try c.decodeIfPresent(Bool.self, forKey: .answer)
+        options = try c.decodeIfPresent([String].self, forKey: .options)
+        correct = try c.decodeIfPresent(Int.self, forKey: .correct)
         source = try c.decodeIfPresent(CardSource.self, forKey: .source) ?? .manual
         materialId = try c.decodeIfPresent(UUID.self, forKey: .materialId)
         page = try c.decodeIfPresent(Int.self, forKey: .page)
@@ -68,6 +76,29 @@ public struct StudyCard: Entity {
 extension StudyCard {
     // 넘긴 결과다. 참·거짓 카드는 고른 답이 맞으면 앎이고 틀리면 모름이다. 답이 없는 카드에 고른 답은 맞힌 것이 아니다.
     public func knows(picking picked: Bool) -> Bool { answer == picked }
+
+    public var correctOption: String? {
+        guard let options, let correct, options.indices.contains(correct) else { return nil }
+        return options[correct]
+    }
+
+    // 객관식 카드에서 고른 보기가 정답인지다.
+    public func knows(option: Int) -> Bool { correct == option }
+
+    // 객관식 카드가 저장될 수 있는 모양인지다. 보기는 2개에서 5개이고, 비거나 겹치는 보기가 없으며, 정답이 그 가운데 하나다.
+    // 넘겨 볼 때 번호 키로 고르므로 보기 수에 위 끝이 있다.
+    public static let optionCount = 2...5
+    public var hasValidOptions: Bool {
+        guard kind == .choice else { return options == nil && correct == nil }
+        guard let options, let correct else { return false }
+        return Self.validOptions(options, correct: correct)
+    }
+
+    public static func validOptions(_ options: [String], correct: Int) -> Bool {
+        let trimmed = options.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return optionCount.contains(options.count) && options.indices.contains(correct) && !trimmed.contains("")
+            && Set(trimmed).count == trimmed.count
+    }
 
     // 카드의 출처로 가는 노트 링크다. 카드를 만든 블록이 노트에 남아 있으면 그 블록이고, 없으면 카드를 이은 절이다. 블록과 절은
     // 노트 파일을 읽어야 알 수 있어서 부르는 쪽이 넘긴다. 지워지거나 이름이 바뀐 블록과 절을 가리키면 노트가 열리기만 하고 그

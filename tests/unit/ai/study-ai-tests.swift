@@ -73,6 +73,30 @@ struct StudyAITests {
         #expect(drafts[0].card(unitId: unit, sections: sections, device: device, at: now)?.noteSection == nil)
     }
 
+    // 객관식 카드는 보기와 정답의 차례를 받는다. 보기가 맞지 않는 카드는 버린다.
+    @Test func choiceCardsKeepOnlyValidOptions() async throws {
+        let reply = #"""
+            {"cards":[
+            {"kind":"choice","front":"안정 매칭을 만드는 알고리즘은?","back":"제안과 거절을 되풀이한다.","answer":null,"options":["Hungarian"," Gale–Shapley ","Edmonds"],"correct":1,"section":null,"page":null},
+            {"kind":"choice","front":"보기가 하나","back":"이유","answer":null,"options":["하나"],"correct":0,"section":null,"page":null},
+            {"kind":"choice","front":"정답이 밖","back":"이유","answer":null,"options":["가","나"],"correct":2,"section":null,"page":null},
+            {"kind":"choice","front":"정답이 없음","back":"이유","answer":null,"options":["가","나"],"correct":null,"section":null,"page":null}
+            ]}
+            """#
+        let fake = FakeProvider(responses: [FakeProvider.reply(reply)])
+        let request = CardRequest(title: "안정 매칭", material: .note, kinds: [.trueFalse, .choice], count: 4)
+        let drafts = try await ClaudeClient(provider: fake).suggestCards(request, context: [])
+        let ask = try #require(
+            await fake.requests.first?.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.last)
+        #expect(ask.contains("참거짓 카드(true_false)와 객관식 카드(choice)를 섞어"))
+
+        let unit = UUID()
+        let cards = drafts.compactMap { $0.card(unitId: unit, device: device, at: now) }
+        #expect(cards.map(\.front) == ["안정 매칭을 만드는 알고리즘은?"])
+        #expect(cards.first?.options == ["Hungarian", "Gale–Shapley", "Edmonds"] && cards.first?.correctOption == "Gale–Shapley")
+        #expect(CardFile(unitId: unit, cards: cards).violations.isEmpty)
+    }
+
     @Test func aCardRequestAsksOnlyForTheChosenKind() {
         let only = ClaudeClient.ask(CardRequest(title: "매칭", material: .textbook, kinds: [.trueFalse], count: 8))
         #expect(only.contains("교재 쪽") && only.contains("참거짓 카드(true_false)만") && only.contains("8장") && !only.contains("노트의 절"))

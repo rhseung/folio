@@ -3956,7 +3956,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "카드 '{name}'의 답이 형식과 맞지 않습니다. 참거짓 카드에는 답이 있어야 하고 앞뒤 카드에는 답이 없어야 합니다"
+            "value": "카드 '{name}'의 답이 형식과 맞지 않습니다. TF 카드에는 답이 있어야 하고 다른 카드에는 답이 없어야 합니다"
           }
         }
       }
@@ -4023,6 +4023,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "영어로 옮긴 글은 노트의 정리에서 온 문제에만 둡니다"
+          }
+        }
+      }
+    },
+    "rule.card.options": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카드 '{name}'의 보기가 맞지 않습니다. 객관식 카드는 서로 다른 보기 2~5개와 그 가운데 하나인 정답을 가지고, 다른 카드에는 보기가 없어야 합니다"
           }
         }
       }

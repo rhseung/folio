@@ -63,6 +63,27 @@ struct CardFlipModelTests {
     }
 
     // 무르기는 방금 답한 카드로 돌아간다. 앞뒤 카드는 답하자마자 넘어가므로 앞 카드의 뒤집어 본 면이다.
+    // 객관식 카드는 보기를 고른다. 고른 뒤에는 다른 보기를 고를 수 없고, 되돌리면 같은 카드에서 다시 고른다.
+    @Test func aChoiceCardIsAnsweredByChoosingAnOption() throws {
+        let workspace = try fixtureWorkspace()
+        let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
+        let card = StudyCard(
+            device: workspace.device, at: .now, unitId: unit, kind: .choice, front: "완전 매칭이 있을 조건", back: "Hall의 정리다.",
+            options: ["Tutte", "Hall", "König"], correct: 1)
+        _ = try workspace.runThrowing(CardSave(course: graphTheory, cards: [card], movedFrom: nil))
+
+        let model = CardFlipModel(workspace: workspace, courseId: graphTheory, unitId: unit)
+        model.choose(0)
+        model.choose(1)
+        #expect(model.option == 0 && model.hasPicked && model.unknown == [card.id] && model.canUndo)
+        model.undo()
+        #expect(model.option == nil && model.index == 0 && !model.flipped && model.answered.isEmpty)
+        model.choose(1)
+        #expect(model.known == [card.id] && workspace.study(of: graphTheory)?.cards[card.id]?.flips.map(\.pick) == [1])
+        model.next()
+        #expect(model.isDone && model.option == nil)
+    }
+
     @Test func undoStepsBackToTheCardJustAnswered() throws {
         let workspace = try fixtureWorkspace()
         let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
