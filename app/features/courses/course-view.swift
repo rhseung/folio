@@ -35,7 +35,15 @@ struct CourseView: View {
             .navigationSubtitle(model.section.title)
             .studyTime(course: model.courseId)
             .onChange(of: place, initial: true) { _, entry in if let entry { model.follow(entry) } }
-            .onChange(of: model.place) { _, link in openLink(link, course: model.courseId) }
+            .onChange(of: model.place) { _, link in
+                // 창이 이미 그 자리면 알리지 않는다. 아래에서 원래 자리로 돌아갈 때 같은 누르기로 탭을 또 열었다.
+                guard link != place?.link else { return }
+                let elsewhere = LinkPlacement(LinkClicks.current) != .here
+                openLink(link, course: model.courseId)
+                // ⌘-클릭은 창이 새 탭이나 옆 칸에 열었으므로, 먼저 옮겨 간 이 화면은 창이 가리키는 자리로 돌아간다.
+                if elsewhere, let place { model.follow(place) }
+            }
+            .onChange(of: model.reopens) { openLink(model.place, course: model.courseId) }
         } else {
             ContentUnavailableView(String(localized: .courseNotFound), systemImage: "questionmark.folder")
         }

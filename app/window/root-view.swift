@@ -70,7 +70,9 @@ struct RootView: View {
         Binding {
             navigator.screen
         } set: { new in
-            if let new, new != navigator.screen, let link = new.link { open(link) }
+            // 지금 화면의 줄도 ⌘-클릭이면 새 탭으로 한 번 더 연다.
+            let elsewhere = LinkPlacement(LinkClicks.current) != .here
+            if let new, new != navigator.screen || elsewhere, let link = new.link { open(link) }
         }
     }
 
