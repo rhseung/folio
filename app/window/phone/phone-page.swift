@@ -30,8 +30,13 @@ struct PhonePage<Tools: View>: View {
                 PhoneBar(title: title, trail: panes.focusedTrail, back: back, showsTitle: panes.count < 2) {
                     PhonePaneSwitcher(workspace: workspace, panes: panes)
                 } tools: {
-                    Button(.courseClaudeAsk, systemImage: "sparkle") { claude = true }
-                    tools
+                    // 위 막대의 오른쪽은 늘 "…" 하나다. 도구를 나란히 두면 화면마다 캡슐 폭이 달라지고 가운데 제목을 밀어낸다.
+                    Menu {
+                        Button(.courseClaudeAsk, systemImage: "sparkle") { claude = true }
+                        tools
+                    } label: {
+                        Label(.menuMore, systemImage: "ellipsis")
+                    }
                 }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {

@@ -129,19 +129,9 @@ extension RootView {
         case .today, .plan, .grades, .requirements, .people, .codes, .semester, .course, .missing:
             Button(.rootQuickAdd, systemImage: "plus") { quickAdding = true }
         }
+        if let course { Section { CourseMenu(courseId: course, host: .own) } }
         // 넓은 창은 칸의 오른쪽 클릭 메뉴로 칸을 닫는다. iPhone에서 열린 칸은 띠가 아니라 누를 메뉴가 없으므로 여기에 둔다.
-        if course != nil || panes.count > 1 {
-            phoneMenu {
-                if let course { CourseMenu(courseId: course, host: .own) }
-                if panes.count > 1 {
-                    Section { PaneMenu(panes: panes, index: panes.focus) }
-                }
-            }
-        }
-    }
-
-    func phoneMenu(@ViewBuilder _ items: () -> some View) -> some View {
-        Menu(content: items) { Label(.menuMore, systemImage: "ellipsis") }
+        if panes.count > 1 { Section { PaneMenu(panes: panes, index: panes.focus) } }
     }
 
     // iOS 27부터 검색 탭은 다른 탭과 한 묶음이 되고, 따로 선 원은 prominent만 만든다.
