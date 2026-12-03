@@ -13,51 +13,6 @@ struct TabBar: View {
 
     static let gap = Theme.Space.s
     static let plus = "plus"
-    // image의 폭이 아니라 실제로 칠한 폭을 쓴다. image 폭에는 기호의 side bearing이 양쪽 2point씩 들어 있어, +가 capsule
-    // 사이의 간격보다 더 멀리 놓였다.
-    static let plusInk = inkWidth(of: plus, size: Theme.Glyph.toolbarSize)
-
-    static func inkWidth(of symbol: String, size: CGFloat) -> CGFloat {
-        #if os(iOS)
-        guard let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .regular)),
-            let cg = image.cgImage
-        else { return size }
-        let width = cg.width, height = cg.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        guard
-            let context = CGContext(
-                data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return size }
-        context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
-        let inked = (0..<width).filter { x in (0..<height).contains { pixels[($0 * width + x) * 4 + 3] > 127 } }
-        guard let first = inked.first, let last = inked.last else { return size }
-        return CGFloat(last + 1 - first) / image.scale
-        #else
-        guard
-            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: size, weight: .regular))
-        else { return size }
-        let scale = 4
-        guard
-            let rep = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: Int(image.size.width) * scale,
-                pixelsHigh: Int(image.size.height) * scale, bitsPerSample: 8, samplesPerPixel: 4,
-                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-        else { return size }
-        rep.size = image.size
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        image.draw(in: NSRect(origin: .zero, size: image.size))
-        NSGraphicsContext.restoreGraphicsState()
-        let inked = (0..<rep.pixelsWide).filter { x in
-            (0..<rep.pixelsHigh).contains { (rep.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.5 }
-        }
-        guard let first = inked.first, let last = inked.last else { return size }
-        return CGFloat(last + 1 - first) / CGFloat(scale)
-        #endif
-    }
-
     var body: some View {
         let others = tabs.ids.filter { $0 != tabs.selected }
         // 맞춤이 바뀔 때만 바뀌고, 창이 지나는 모든 폭마다 바뀌지는 않는다. live resize의 frame마다 탭을 다시 그리는 비용은
@@ -98,7 +53,6 @@ struct TabBar: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.toolbar)
                 .help(Text(.tabsNewHelp))
-                .padding(.leading, placement.newTabSpacing - Self.gap)
                 #if os(macOS) && (DEBUG || RESIZE_PROBE)
             .background { ResizeMarker(name: "newTab") }
                 #endif

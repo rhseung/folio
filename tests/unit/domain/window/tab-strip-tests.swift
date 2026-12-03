@@ -270,16 +270,6 @@ struct TabFitTests {
             }
         }
     }
-
-    @Test func theNewTabGlyphSitsOneGapAfterTheLastCapsule() {
-        // 32pt 버튼 가운데에 놓인 12pt의 +는 양쪽에 10씩 남으므로, 버튼은 capsule보다 2만큼 앞에서 시작한다.
-        #expect(TabFit.newTabSpacing(gap: 8, button: 32, glyph: 12) == -2)
-        #expect(TabFit.newTabSpacing(gap: 8, button: 32, glyph: 16) == 0)
-        for glyph in stride(from: 8.0, through: 32, by: 2) {
-            let spacing = TabFit.newTabSpacing(gap: 8, button: 32, glyph: glyph)
-            #expect(spacing + (32 - glyph) / 2 == 8)
-        }
-    }
 }
 
 struct TabKeepTests {

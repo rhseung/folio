@@ -114,11 +114,4 @@ public enum TabFit {
         }
         return widths
     }
-
-    // 기본 간격만 두면 글리프 둘레의 버튼 여백 때문에 간격이 더 넓어 보인다. 그래서 `button` 폭 버튼의 가운데에
-    // 놓인 글리프가 캡슐 사이 간격처럼 마지막 캡슐에서 `gap`만큼 떨어지게 한다. 여백이 `gap`보다 넓으면 값이
-    // 음수가 되고, 이때 버튼의 히트 영역이 캡슐 가장자리 아래까지 닿는다.
-    public static func newTabSpacing(gap: Double, button: Double, glyph: Double) -> Double {
-        gap - (button - glyph) / 2
-    }
 }

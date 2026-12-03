@@ -160,8 +160,7 @@ struct ToolbarRowTests {
 
     // 새 탭 +와 그 앞 간격을 뺀, 탭이 쓸 수 있는 폭이다.
     func space(_ row: ToolbarRow) -> CGFloat {
-        row.room - Theme.Size.toolbarButton
-            - CGFloat(TabFit.newTabSpacing(gap: TabBar.gap, button: Theme.Size.toolbarButton, glyph: TabBar.plusInk))
+        row.room - Theme.Size.toolbarButton - TabBar.gap
     }
 
     @Test func aRowAtTheWidestHoldsItsPlaceAsTheWindowResizes() {
@@ -198,11 +197,6 @@ struct ToolbarRowTests {
         let alone = ((space(row) - TabBar.gap - 60) / 4).rounded(.down) * 4
         #expect(row.placement.fit == TabFit.Layout(share: min(alone, Theme.Size.tab), shown: 0, hidden: 3))
         #expect(row.placement.lead == CGFloat(TabFit.lead(panelEdge: Theme.Size.sidebar, after: row.historyEnd, gap: Theme.Space.s)))
-    }
-
-    @Test func theNewTabGlyphIsMeasuredByItsInk() {
-        // 툴바 크기에서 +의 이미지는 폭이 약 17이고, 잉크는 약 13이다.
-        #expect((11...14).contains(TabBar.plusInk))
     }
 
     @Test func theStripNeverTakesTheSearchFieldsRoom() {
