@@ -59,7 +59,7 @@ struct PhonePage<Tools: View>: View {
             }
             .overlay(alignment: .leading) { if let back { EdgeSwipe(back: back) } }
             .background(Theme.Palette.page)
-            .background { TabBarFold(folded: folded, folds: front && folds) }
+            .background { TabBarFold(folded: folded, folds: folds, front: front) }
             .statusBarHidden(folded)
             .onChange(of: navigator.current) { folded = false }
             .onChange(of: voiceOver) { folded = false }
