@@ -31,6 +31,8 @@ import AppKit
     @ObservationIgnored private var settlesAt = Date.distantPast
     var settling: Bool { Date.now < settlesAt }
     static let settleTime = 0.4
+    // 놓은 탭의 순서를 바꾸는 갱신 동안이다. 탭 줄은 이때 순서 변화를 애니메이션하지 않는다.
+    private(set) var placing: UUID?
     @ObservationIgnored private var start: (minX: CGFloat, grab: CGPoint)?
 
     #if os(macOS)
@@ -57,6 +59,7 @@ import AppKit
     func changed(_ item: TabDrop.Item, location: CGPoint, start startLocation: CGPoint, translation: CGFloat) {
         guard !yields(item), let frame = frames[item.tab] else { return }
         if dragged != item {
+            placing = nil
             dragged = item
             raised = item
             start = (frame.minX, global(startLocation))
@@ -133,30 +136,53 @@ import AppKit
         finish()
     }
 
-    // 순서, 비켜 있던 이웃, 끄는 탭의 offset을 한 애니메이션으로 함께 푼다. 이웃은 새 자리와 비킨 거리가 서로 지워져 제자리에
-    // 있고, 끄는 탭만 놓은 곳에서 제자리로 미끄러진다.
+    // 놓는 순간 순서를 애니메이션 없이 바꾼다. 이웃은 비켜 있던 자리가 곧 새 자리라 움직일 것이 없고, 끄는 탭은 새 자리에서
+    // 놓은 곳까지의 거리를 offset으로 받아 제자리에 그대로 보인다. 그다음에 그 offset만 0으로 애니메이션한다. 순서와
+    // offset을 한 애니메이션으로 함께 풀면 줄이 탭을 옮기는 것과 offset이 줄어드는 것이 서로 지워져야 하는데, 실제로는
+    // 지워지지 않아 놓은 탭이 원래 자리로 튀었다가 날아왔다.
     private func settle(_ id: UUID, at index: Int) {
         start = nil
         settlesAt = .now + Self.settleTime
-        // 탭 줄이 순서 변화를 움직이는 곡선(`TabBar`의 `Motion.standard`)과 같아야 한다. 다른 곡선이면 이웃의 새 자리와 비킨
-        // 거리가 서로 지워지지 않아, 놓는 순간 이웃이 반대쪽으로 튕겼다.
-        withAnimation(Theme.Motion.standard) {
+        let from = (frames[id]?.minX ?? 0) + offset
+        let to = place(of: id, at: index)
+        placing = id
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
             reorder(id, to: index)
             slot = nil
-            dragged = nil
-            offset = 0
             lifted = false
-        } completion: { [weak self] in
-            MainActor.assumeIsolated {
-                self?.settlesAt = .distantPast
-                self?.tabs.select(id)
+            offset = to.map { from - $0 } ?? 0
+        }
+        // 같은 갱신에 넣으면 순서 바꾸기까지 애니메이션되므로 다음 차례에 푼다.
+        // 창이 그사이 닫히면 탭 모델이 먼저 사라지므로 둘 다 약하게 잡는다.
+        Task { @MainActor [weak self, weak tabs] in
+            guard let self, tabs != nil, self.placing == id else { return }
+            self.placing = nil
+            withAnimation(Theme.Motion.standard) {
+                self.offset = 0
+                self.dragged = nil
+            } completion: { [weak self, weak tabs] in
+                MainActor.assumeIsolated {
+                    guard let self, let tabs, self.dragged == nil else { return }
+                    self.settlesAt = .distantPast
+                    tabs.select(id)
+                }
             }
         }
     }
 
+    // 놓은 뒤 탭 줄이 그 탭을 둘 자리다.
+    private func place(of id: UUID, at index: Int) -> CGFloat? {
+        var order = tabs.ids.filter { $0 != id }
+        order.insert(id, at: min(index, order.count))
+        guard let first = row.compactMap({ frames[$0]?.minX }).min() else { return nil }
+        return order.filter(row.contains).prefix { $0 != id }.reduce(first) { $0 + (frames[$1]?.width ?? 0) + TabBar.gap }
+    }
+
     func finish() {
         TabDragHub.shared.clear()
-        guard dragged != nil else { return }
+        guard dragged != nil, placing == nil else { return }
         start = nil
         withAnimation(Theme.Motion.standard) {
             dragged = nil

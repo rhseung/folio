@@ -111,7 +111,7 @@ struct TabBar: View {
             report()
             tabs.dragging.keep(Set(ids))
         }
-        .animation(Theme.Motion.standard, value: tabs.ids)
+        .animation(tabs.dragging.placing == nil ? Theme.Motion.standard : nil, value: tabs.ids)
         .animation(Theme.Motion.quick, value: hovered)
         #if os(macOS)
         .modifier(MarksClearing(tabs: tabs))

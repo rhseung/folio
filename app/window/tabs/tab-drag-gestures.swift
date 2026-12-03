@@ -24,7 +24,6 @@ private struct TabDragGesture: ViewModifier {
             // 줄 안에서 끄는 탭은 조금 커지고 그림자가 져서 이웃 위에 떠 보인다. 줄을 떠나면 흐려지는 것으로 대신한다.
             .scaleEffect(moving && !drag.lifted ? Theme.Motion.liftScale : 1)
             .shadow(Theme.Shadow.lifted, shown: moving && !drag.lifted)
-            .animation(Theme.Motion.quick, value: moving)
             // offset 밖에서 잰다. 끄는 탭의 자리는 줄이 놓은 자리여야 끄는 거리에서 offset을 다시 셀 수 있다.
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .named(TabBar.space))
