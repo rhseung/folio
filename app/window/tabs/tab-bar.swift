@@ -144,7 +144,7 @@ struct TabBar: View {
 
     func frontLabel(width: CGFloat?) -> some View {
         let entry = entry(tabs.selected)
-        let place = workspace.placeCrumb(of: entry)
+        let place = workspace.tabMark(of: entry)
         return HStack(spacing: Theme.Space.tight) {
             PlaceIcon(place: place)
             TabName(name: workspace.tabTitle(of: entry))
@@ -339,7 +339,7 @@ struct TabBar: View {
     )
         -> some View
     {
-        let place = workspace.placeCrumb(of: entry)
+        let place = workspace.tabMark(of: entry)
         HStack(spacing: Theme.Space.tight) {
             PlaceIcon(place: place)
             TabName(name: title)
@@ -377,7 +377,7 @@ struct TabBar: View {
 
     func menuItem(_ id: UUID) -> (name: String, symbol: String) {
         let entry = entry(id)
-        let place = workspace.placeCrumb(of: entry)
+        let place = workspace.tabMark(of: entry)
         let name = tabs.panes(id).flatMap(workspace.presetName(of:)) ?? workspace.tabTitle(of: entry)
         return (name, tabs.playing.contains(id) ? Self.speakerSymbol : place.symbol ?? CourseMark.defaultIcon)
     }

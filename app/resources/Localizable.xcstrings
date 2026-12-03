@@ -18470,6 +18470,17 @@
         }
       }
     },
+    "tabs.course-page": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "tabs.pause": {
       "extractionState": "manual",
       "localizations": {

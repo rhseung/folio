@@ -491,10 +491,10 @@ private struct Sideways: Layout {
 
 extension Workspace {
     func paneMark(of entry: Navigator.Entry, trail: CrumbTrail?) -> Crumb {
-        let place = placeCrumb(of: entry)
+        let place = tabMark(of: entry)
         let steps = if case .course = Screen(entry) { trail?.crumbs ?? [] } else { [Crumb]() }
         let symbol = steps.last { $0.symbol != nil }?.symbol ?? place.symbol
-        return Crumb(title: tabTitle(of: entry), symbol: symbol, dot: place.dot, isFile: entry.link.kind == .material)
+        return Crumb(title: place.title, symbol: symbol, dot: place.dot, isFile: entry.link.kind == .material)
     }
 }
 

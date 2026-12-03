@@ -12,7 +12,7 @@ public enum LinkName: Equatable, Sendable {
     case booklet(note: String, kind: ProblemKind)
     case page(AppLink.CoursePage)
 
-    // 항목 자신의 이름이다. 과목 페이지는 항목이 아니라 과목 안의 자리라서, 탭은 과목 이름을 보인다.
+    // 항목 자신의 이름이다. 과목 페이지는 항목이 아니라 과목 안의 자리라서, 탭은 구역 이름 뒤에 과목 이름을 붙인다.
     public var namesItem: Bool {
         switch self {
         case .item, .replay, .noteCards, .booklet: true

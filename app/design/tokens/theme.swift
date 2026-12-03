@@ -349,6 +349,12 @@ enum Theme {
         static let paneSpring = Spring.smooth(duration: 0.34)
         static let pane = Animation.spring(paneSpring)
         static let nudge = Animation.easeOut(duration: 0.08)
+        // 끄는 탭에 자리를 내주는 이웃 탭과, 놓은 탭이 제자리로 들어가는 움직임이다. 살짝 넘쳤다 돌아와야 탭이 밀려나는
+        // 것으로 읽힌다(SlidingTabs의 값이다).
+        static let slide = Animation.spring(response: 0.35, dampingFraction: 0.78)
+        static let drop = Animation.spring(response: 0.35, dampingFraction: 0.85)
+        // 끌려고 집어 든 것이 이웃 위에 떠 보이는 배율이다.
+        static let liftScale = 1.04
         static let pop = Animation.spring(duration: 0.32, bounce: 0.35)
         static let pulse = Animation.easeInOut(duration: 0.5)
         static let fade = Animation.easeOut(duration: 0.8)

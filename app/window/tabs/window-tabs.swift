@@ -295,9 +295,21 @@ extension Workspace {
 
     private func crumb(_ place: AppLink.Kind) -> Crumb { Crumb(title: place.place?.title ?? "", symbol: place.place?.symbol) }
 
-    // 항목은 그 이름을, 장소와 과목 페이지는 위치 표시의 이름을 보인다.
+    // 항목은 그 이름을, 장소는 위치 표시의 이름을 보인다. 과목의 구역은 구역 이름을 앞에, 과목 이름을 뒤에 둔다. 과목
+    // 이름만 두면 한 과목의 과제, 수업, 노트 탭이 모두 같은 이름이었다. 좁은 탭에서 잘리는 쪽이 과목 이름이어야 한다.
     func tabTitle(of entry: Navigator.Entry) -> String {
-        if let name = linkName(of: entry), name.namesItem { return name.text }
-        return placeCrumb(of: entry).title
+        let place = placeCrumb(of: entry).title
+        guard let name = linkName(of: entry) else { return place }
+        if name.namesItem { return name.text }
+        if case .page(let page) = name, page != .overview { return String(localized: .tabsCoursePage(page.title, place)) }
+        return place
+    }
+
+    // 과목 안을 보는 탭은 그 구역의 아이콘을 과목 색으로 둔다. 과목 아이콘은 개요 탭만 쓴다.
+    func tabMark(of entry: Navigator.Entry) -> Crumb {
+        let place = placeCrumb(of: entry)
+        let page: AppLink.CoursePage? = if case .course = Screen(entry) { entry.link.page ?? entry.link.kind.coursePage } else { nil }
+        let symbol = page.flatMap { $0 == .overview ? nil : $0.tab.symbol } ?? place.symbol
+        return Crumb(title: tabTitle(of: entry), symbol: symbol, dot: place.dot)
     }
 }

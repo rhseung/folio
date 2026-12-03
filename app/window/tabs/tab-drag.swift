@@ -69,7 +69,7 @@ import AppKit
                     of: frame.offsetBy(dx: strip.minX + held(translation, frame), dy: strip.minY),
                     from: frame.offsetBy(dx: strip.minX, dy: strip.minY), in: area, moving: item.tab)
             } else { nil }
-        if self.slot != slot { withAnimation(Theme.Motion.standard) { self.slot = slot } }
+        if self.slot != slot { withAnimation(Theme.Motion.slide) { self.slot = slot } }
         if lifted == staying { withAnimation(Theme.Motion.quick) { lifted = !staying } }
         offset = slot == nil ? translation : held(translation, frame)
     }
@@ -131,7 +131,7 @@ import AppKit
     // 있고, 끄는 탭만 놓은 곳에서 제자리로 미끄러진다.
     private func settle(_ id: UUID, at index: Int) {
         start = nil
-        withAnimation(Theme.Motion.standard) {
+        withAnimation(Theme.Motion.drop) {
             reorder(id, to: index)
             slot = nil
             dragged = nil
