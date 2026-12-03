@@ -49,13 +49,22 @@ struct TabBar: View {
                 .contextMenu { menu(id) }
             }
             if !hidden.isEmpty { more(hidden) }
-            Button(.tabsNew, systemImage: Self.plus) { tabs.open() }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.toolbar)
-                .help(Text(.tabsNewHelp))
-                #if os(macOS) && (DEBUG || RESIZE_PROBE)
+            // 탭과 같은 바탕과 테두리를 쓴다. 툴바 버튼 모양이면 포인터를 올릴 때만 원이 생겨 탭 줄에서 혼자 달라 보였다.
+            Button {
+                tabs.open()
+            } label: {
+                Image(systemName: Self.plus).font(Theme.Glyph.toolbar)
+                    .foregroundStyle(Theme.Palette.chromeText)
+                    .frame(width: Theme.Size.toolbarButton, height: Theme.Size.toolbarButton)
+                    .tabSurface(front: false)
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.pointing(.plain))
+            .help(Text(.tabsNewHelp))
+            .accessibilityLabel(Text(.tabsNew))
+            #if os(macOS) && (DEBUG || RESIZE_PROBE)
             .background { ResizeMarker(name: "newTab") }
-                #endif
+            #endif
         }
         .coordinateSpace(.named(Self.space))
         .tabDragStrip(tabs.dragging, row: row)
