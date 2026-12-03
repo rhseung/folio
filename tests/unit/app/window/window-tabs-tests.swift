@@ -271,7 +271,7 @@ struct TabTitleTests {
         #expect(workspace.tabTitle(of: Navigator.Entry(link: AppLink(.exam, exam), course: graphTheory)) == "중간고사")
         let course = try #require(workspace.course(graphTheory))
         let notes = Navigator.Entry(link: .course(graphTheory, page: .notes), course: graphTheory)
-        #expect(workspace.tabTitle(of: notes) == "\(AppLink.CoursePage.notes.title) · \(course.title)")
+        #expect(workspace.tabTitle(of: notes) == AppLink.CoursePage.notes.title)
         #expect(workspace.tabMark(of: notes).symbol == CourseTab.notes.symbol && workspace.tabMark(of: notes).dot != nil)
         let overview = Navigator.Entry(link: .course(graphTheory), course: graphTheory)
         #expect(workspace.tabTitle(of: overview) == course.title && workspace.tabMark(of: overview).symbol == course.file.course.icon)
