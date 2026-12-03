@@ -118,6 +118,32 @@ struct RootView: View {
         }
     }
 
+    func open(_ link: AppLink, beside: AppLink, course hint: UUID?, from pane: Navigator) {
+        let placement = LinkPlacement(LinkClicks.current)
+        var inWindow = false
+        #if os(iOS)
+        inWindow = sizeClass != .regular
+        #endif
+        guard placement == .tab || placement == .tabBehind, !inWindow || multipleWindows,
+            let entry = workspace.entry(for: link, hint: hint)
+        else {
+            // 새 창을 열 수 없는 기기의 ⌘-클릭은 링크 하나일 때처럼 지금 칸에서 연다.
+            let here = inWindow && !multipleWindows && (placement == .tab || placement == .tabBehind)
+            open(link, in: here ? .window : .here, course: hint, from: pane)
+            return open(beside, in: .beside, course: hint, from: pane)
+        }
+        let tab = TabPanes(Navigator(entry))
+        restoresSession(entry, in: tab)
+        if let side = workspace.entry(for: beside, hint: hint) { tab.openBeside(side) }
+        if inWindow {
+            openWindow(id: FolioApp.mainWindow, value: WindowRequest(moving: tab))
+        } else if placement == .tabBehind {
+            tabs.openBehind(tab)
+        } else {
+            tabs.open(tab, fromLink: true)
+        }
+    }
+
     func manageLayouts() { open(.settings(.general)) }
 
     #if os(macOS)
@@ -186,7 +212,9 @@ struct RootView: View {
 
     // 앞 탭 뒤에 남아 있는 화면이나 초점 칸 옆의 화면도 자기 칸을 움직여야 하므로 칸마다 따로 만든다.
     func openLink(from pane: Navigator) -> OpenLinkAction {
-        OpenLinkAction { link, placement, course in open(link, in: placement, course: course, from: pane) }
+        var action = OpenLinkAction { link, placement, course in open(link, in: placement, course: course, from: pane) }
+        action.pairHandler = { link, beside, course in open(link, beside: beside, course: course, from: pane) }
+        return action
     }
 
     func moveToWindow(_ id: UUID) {
