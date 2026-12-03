@@ -10,6 +10,9 @@ extension EnvironmentValues {
     @Entry var phoneShell = false
     // 떠 있는 막대 밑까지 그리는 UIKit 스크롤 뷰가 내용을 내려 둘 높이다. SwiftUI가 안전 영역을 넘겨주지 않아서 직접 준다.
     @Entry var obscuredTop: CGFloat = 0
+    // iPhone 틀이 읽는 화면에 주는 막대 접기다. nil이면 접지 않는다.
+    @Entry var foldBars: (@MainActor (Bool) -> Void)?
+    @Entry var barsFolded = false
 }
 
 extension EnvironmentValues {

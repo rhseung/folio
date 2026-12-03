@@ -11,8 +11,20 @@ struct PhonePage<Tools: View>: View {
     let openRecording: () -> Void
     @ViewBuilder let tools: Tools
     @State private var claude = false
+    @State private var folded = false
+    @State private var folds = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var navigator: Navigator { panes.focused }
+
+    // VoiceOver의 세 손가락 스크롤로는 막대를 다시 펼 방법이 없으므로 접지 않는다.
+    var fold: (@MainActor (Bool) -> Void)? {
+        guard !voiceOver else { return nil }
+        return { folding in
+            guard folding != folded else { return }
+            withAnimation(Theme.Motion.standard) { folded = folding }
+        }
+    }
 
     // 강의실을 고르면 기록에 남지만 LMS 탭의 첫 화면은 그대로이므로 뒤로를 두지 않는다.
     var back: (() -> Void)? {
@@ -27,6 +39,8 @@ struct PhonePage<Tools: View>: View {
             .environment(\.tabFront, front)
             .environment(\.phoneShell, true)
             .environment(\.pageGutter, Theme.Space.l)
+            .environment(\.foldBars, fold)
+            .environment(\.barsFolded, folded)
             .safeAreaBar(edge: .top, spacing: 0) {
                 PhoneBar(title: title, trail: panes.focusedTrail, back: back, showsTitle: panes.count < 2) {
                     PhonePaneSwitcher(workspace: workspace, panes: panes)
@@ -39,6 +53,7 @@ struct PhonePage<Tools: View>: View {
                         Label(.menuMore, systemImage: "ellipsis")
                     }
                 }
+                .folded(folded)
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 if workspace.recorder.isActive {
@@ -52,6 +67,11 @@ struct PhonePage<Tools: View>: View {
             }
             .overlay(alignment: .leading) { if let back { EdgeSwipe(back: back) } }
             .background(Theme.Palette.page)
+            .background { TabBarFold(folded: folded, folds: folds, front: front) }
+            .statusBarHidden(folded)
+            .onChange(of: navigator.current) { folded = false }
+            .onChange(of: voiceOver) { folded = false }
+            .onPreferenceChange(FoldsBars.self) { folds = $0 }
     }
 }
 

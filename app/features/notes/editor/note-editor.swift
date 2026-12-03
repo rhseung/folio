@@ -31,6 +31,8 @@ struct NoteEditor: View {
     @Environment(\.paneFocused) private var paneFocused
     @Environment(\.phoneShell) private var phone
     @State private var obscuredTop: CGFloat = 0
+    @Environment(\.foldBars) private var foldBars
+    @Environment(\.barsFolded) private var barsFolded
     @Environment(CrumbTrail.self) private var trail: CrumbTrail?
     let moves: MoveUndo?
 
@@ -129,7 +131,11 @@ struct NoteEditor: View {
             }
         }
         // iPhone에서는 도구 막대가 본문 위에 떠서, 본문이 막대 아래로 지나간다.
-        .safeAreaBar(edge: .top, spacing: 0) { if phone { bar } }
+        .safeAreaBar(edge: .top, spacing: 0) { if phone { bar.folded(barsFolded) } }
+        // 읽는 동안에만 접는다. 쓰기로 바꾸면 도구가 필요하므로 펴 둔다.
+        .environment(\.foldBars, phone && shown == .read ? foldBars : nil)
+        .onChange(of: shown) { foldBars?(false) }
+        .preference(key: FoldsBars.self, value: phone && shown == .read)
         .onGeometryChange(for: Bool.self) {
             $0.size.width >= NotePanes.sideBySide
         } action: {
