@@ -85,8 +85,7 @@ struct PlanRowView: View {
     func open(_ stage: PlanStage?) {
         switch model.destination(row, stage: stage) {
         case .link(let link, let beside):
-            openLink(link, course: row.courseId)
-            if let beside { openLink(beside, in: .beside, course: row.courseId) }
+            openLink(link, beside: beside, course: row.courseId)
         case .solve(let request): openLink.solve(request)
         case nil: break
         }
