@@ -19,6 +19,21 @@ struct CourseModelTests {
         #expect(model.section == .materials && model.place == material && model.noteAnchor == nil)
     }
 
+    @Test func aCommandClickOnTheSectionInViewAsksForItAgain() throws {
+        let model = CourseModel(workspace: try fixtureWorkspace(), courseId: graphTheory)
+        model.section = .grades
+        model.section = .grades
+        #expect(model.reopens == 0)
+        LinkClicks.with([.command]) {
+            model.section = .grades
+            #expect(model.reopens == 1)
+            // 새 탭의 화면이 같은 누르기 안에서 창을 따라갈 때는 세지 않는다.
+            model.follow(Navigator.Entry(link: .course(graphTheory, page: .units), course: graphTheory))
+            model.follow(Navigator.Entry(link: .course(graphTheory, page: .units), course: graphTheory))
+        }
+        #expect(model.reopens == 1 && model.section == .units)
+    }
+
     @Test func reportsItsOwnMovesButNotTheOnesItFollows() throws {
         let model = CourseModel(workspace: try fixtureWorkspace(), courseId: graphTheory)
         let unit = AppLink(.unit, UUID())

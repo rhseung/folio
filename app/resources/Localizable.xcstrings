@@ -18459,6 +18459,17 @@
         }
       }
     },
+    "tabs.merge-marked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고른 탭 %lld개를 칸으로 합치기"
+          }
+        }
+      }
+    },
     "tabs.pause": {
       "extractionState": "manual",
       "localizations": {

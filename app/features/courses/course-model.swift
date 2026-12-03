@@ -10,7 +10,14 @@ final class CourseModel {
     let workspace: Workspace
     var pending: PendingAction?
     let courseId: UUID
-    var section: AppLink.CoursePage = .overview { didSet { if section != oldValue { settle() } } }
+    var section: AppLink.CoursePage = .overview {
+        didSet {
+            if section != oldValue { settle() } else if !following, LinkPlacement(LinkClicks.current) != .here { reopens += 1 }
+        }
+    }
+    // 지금 보는 구역을 ⌘-클릭하면 자리가 바뀌지 않아 창에 알릴 것이 없다. 이 값으로 같은 자리를 새 탭에 열라고 알린다.
+    // 창이 연 자리를 따라가는 중에는 세지 않는다. 새 탭의 화면이 같은 누르기 안에서 따라가며 탭을 또 열었다.
+    private(set) var reopens = 0
     var openNote: UUID? { didSet { if openNote != oldValue { settle() } } }
     private(set) var noteAnchor: AppLink.Anchor?
     var openUnit: UUID?

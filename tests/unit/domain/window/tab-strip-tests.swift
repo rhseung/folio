@@ -270,19 +270,18 @@ struct TabFitTests {
             }
         }
     }
-
-    @Test func theNewTabGlyphSitsOneGapAfterTheLastCapsule() {
-        // 32pt 버튼 가운데에 놓인 12pt의 +는 양쪽에 10씩 남으므로, 버튼은 capsule보다 2만큼 앞에서 시작한다.
-        #expect(TabFit.newTabSpacing(gap: 8, button: 32, glyph: 12) == -2)
-        #expect(TabFit.newTabSpacing(gap: 8, button: 32, glyph: 16) == 0)
-        for glyph in stride(from: 8.0, through: 32, by: 2) {
-            let spacing = TabFit.newTabSpacing(gap: 8, button: 32, glyph: glyph)
-            #expect(spacing + (32 - glyph) / 2 == 8)
-        }
-    }
 }
 
 struct TabKeepTests {
+    @Test func aDeviceWithMoreMemoryKeepsMoreTabsBehind() {
+        let gigabyte: UInt64 = 1 << 30
+        #expect(TabKeep.limit(memory: 4 * gigabyte) == 3)
+        #expect(TabKeep.limit(memory: 8 * gigabyte) == 3)
+        #expect(TabKeep.limit(memory: 16 * gigabyte) == 7)
+        #expect(TabKeep.limit(memory: 24 * gigabyte) == 10)
+        #expect(TabKeep.limit(memory: 64 * gigabyte) == 10)
+    }
+
     let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
     let policy = TabKeep.Policy(limit: 2, idle: 600)
 

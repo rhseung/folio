@@ -160,16 +160,15 @@ struct ToolbarRowTests {
 
     // 새 탭 +와 그 앞 간격을 뺀, 탭이 쓸 수 있는 폭이다.
     func space(_ row: ToolbarRow) -> CGFloat {
-        row.room - Theme.Size.toolbarButton
-            - CGFloat(TabFit.newTabSpacing(gap: TabBar.gap, button: Theme.Size.toolbarButton, glyph: TabBar.plusInk))
+        row.room - Theme.Size.toolbarButton - TabBar.gap
     }
 
     @Test func aRowAtTheWidestHoldsItsPlaceAsTheWindowResizes() {
         let row = row(width: 2000)
         let wide = row.placement
-        #expect(wide.fit == TabFit.Layout(share: Theme.Size.tabMax, shown: 3, hidden: 0))
+        #expect(wide.fit == TabFit.Layout(share: Theme.Size.tab, shown: 3, hidden: 0))
         let changes = Changes()
-        // 탭 셋이 280씩 받는 동안에는 창 폭이 바뀌어도 탭이 그대로다.
+        // 탭이 모두 들어가는 동안에는 창 폭이 바뀌어도 탭이 그대로다.
         for width in stride(from: 2000, through: 1600, by: -4) {
             withObservationTracking {
                 _ = row.placement
@@ -182,24 +181,22 @@ struct ToolbarRowTests {
         #expect(row.placement == wide)
     }
 
-    @Test func itSharesTheRowAndFoldsIntoTheMenu() {
-        let row = row(width: 1400)
-        // 이름이 있는 탭 셋이 오늘(32)과 간격 셋(24)을 뺀 폭을 나누고, 4의 배수로 내린다.
-        let share = ((space(row) - 32 - TabBar.gap * 3) / 3 / 4).rounded(.down) * 4
-        #expect(row.placement.fit == TabFit.Layout(share: share, shown: 3, hidden: 0))
-        #expect(row.placement.width <= row.room)
+    @Test func tabsKeepOneWidthAndFoldIntoTheMenu() {
+        let row = row(width: 2000)
+        var shown: [Int] = []
+        for width in stride(from: 2000, through: 900, by: -20) {
+            row.windowWidth = CGFloat(width)
+            let fit = row.placement.fit
+            #expect(fit.shown + fit.hidden == 3 && row.placement.width <= row.room)
+            if fit.shown > 0 { #expect(fit.share == Double(Theme.Size.tab), "width \(width) shown \(fit.shown) share \(fit.share)") }
+            shown.append(fit.shown)
+        }
+        #expect(shown.first == 3 && shown.last == 0 && shown == shown.sorted(by: >))
 
-        // 900에서는 다른 탭이 모두 메뉴로 가고, 고른 탭은 메뉴와 그 간격을 뺀 폭을 받는다.
-        row.windowWidth = 900
+        // 900에서는 다른 탭이 모두 메뉴로 가고, 고른 탭만 메뉴와 그 간격을 뺀 폭까지 줄어든다.
         let alone = ((space(row) - TabBar.gap - 60) / 4).rounded(.down) * 4
-        #expect(row.placement.fit == TabFit.Layout(share: min(alone, Theme.Size.tabMax), shown: 0, hidden: 3))
-        #expect(row.placement.width <= row.room)
+        #expect(row.placement.fit == TabFit.Layout(share: min(alone, Theme.Size.tab), shown: 0, hidden: 3))
         #expect(row.placement.lead == CGFloat(TabFit.lead(panelEdge: Theme.Size.sidebar, after: row.historyEnd, gap: Theme.Space.s)))
-    }
-
-    @Test func theNewTabGlyphIsMeasuredByItsInk() {
-        // 툴바 크기에서 +의 이미지는 폭이 약 17이고, 잉크는 약 13이다.
-        #expect((11...14).contains(TabBar.plusInk))
     }
 
     @Test func theStripNeverTakesTheSearchFieldsRoom() {
@@ -213,12 +210,50 @@ struct ToolbarRowTests {
     }
 
     @Test func aWiderSearchGroupTakesItsRoomFromTheTabs() {
-        let row = row(width: 1000)
+        // 고른 탭만 남아 줄어든 폭에서는 뒤쪽 묶음이 넓어진 만큼 그 탭이 더 준다.
+        let row = row(width: 900)
         let room = row.room
         let width = row.placement.width
         row.trailingWidth += 60
         #expect(row.room == room - 60)
         #expect(row.placement.width < width && row.placement.width <= row.room)
+    }
+}
+
+@MainActor
+struct SavedTabsTests {
+    let grades = Navigator.Entry(link: .place(.grades))
+    let people = Navigator.Entry(link: .place(.people))
+    let codes = Navigator.Entry(link: .place(.codes))
+
+    @Test func tabsComeBackWithTheirPanesHistoryAndSelection() throws {
+        let tabs = WindowTabs(TabPanes(Navigator(grades)))
+        tabs.current.go(people)
+        tabs.open(TabPanes(Navigator(codes)))
+        let second = tabs.selected
+        tabs.front?.openBeside(people)
+        tabs.open(TabPanes(Navigator(people)))
+        tabs.select(second)
+
+        let suite = "folio.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(SavedTabs.load(from: defaults) == nil)
+        tabs.saved.save(to: defaults)
+        let saved = try #require(SavedTabs.load(from: defaults))
+        #expect(saved == tabs.saved)
+
+        let back = try #require(WindowTabs(saved))
+        #expect(back.saved == saved && back.ids.count == 3 && back.selected == back.ids[1])
+        #expect(back.front?.navigators.map(\.current) == [codes, people])
+        #expect(back.navigator(back.ids[0])?.backList == [grades])
+    }
+
+    @Test func nothingIsWrittenWithoutAStore() {
+        let tabs = WindowTabs(TabPanes(Navigator(grades)))
+        tabs.saved.save(to: nil)
+        #expect(SavedTabs.load(from: nil) == nil)
+        #expect(WindowTabs(SavedTabs(tabs: [], selected: 0)) == nil)
     }
 }
 
@@ -229,9 +264,13 @@ struct TabTitleTests {
         let exam = try #require(workspace.run(ExamAdd(course: graphTheory, title: "중간고사"))?.made)
         #expect(workspace.tabTitle(of: Navigator.Entry(link: AppLink(.exam, exam), course: graphTheory)) == "중간고사")
         let course = try #require(workspace.course(graphTheory))
-        #expect(workspace.tabTitle(of: Navigator.Entry(link: .course(graphTheory, page: .notes), course: graphTheory)) == course.title)
+        let notes = Navigator.Entry(link: .course(graphTheory, page: .notes), course: graphTheory)
+        #expect(workspace.tabTitle(of: notes) == AppLink.CoursePage.notes.title)
+        #expect(workspace.tabMark(of: notes).symbol == CourseTab.notes.symbol && workspace.tabMark(of: notes).dot != nil)
+        let overview = Navigator.Entry(link: .course(graphTheory), course: graphTheory)
+        #expect(workspace.tabTitle(of: overview) == course.title && workspace.tabMark(of: overview).symbol == course.file.course.icon)
         #expect(workspace.tabTitle(of: Navigator.Entry(link: .place(.grades))) == String(localized: .rootNavGrades))
-        #expect(workspace.tabTitle(of: Navigator.Entry(link: .place(.today))) == nil)
+        #expect(workspace.tabTitle(of: Navigator.Entry(link: .place(.today))) == String(localized: .rootNavToday))
     }
 
     @Test func aCourseTabWearsTheCoursesMarkAndColor() throws {

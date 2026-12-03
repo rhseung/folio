@@ -20,6 +20,8 @@ final class WindowTabs {
     @ObservationIgnored var policy = WindowTabs.keep
     @ObservationIgnored var contentFrame: CGRect = .zero
     var drop: MergeDrop?
+    // 합치려고 함께 고른 탭이다. 고른 탭이 바뀌면 그때의 표시는 쓰지 않는다.
+    private var marks: (from: UUID, ids: Set<UUID>)?
     private(set) var phone: [PhoneTab: UUID] = [:]
     @ObservationIgnored private(set) lazy var dragging = TabDrag(tabs: self)
 
@@ -34,9 +36,31 @@ final class WindowTabs {
 
     // 노트 탭이 가장 비싸다. 미리보기 페이지가 별도의 WebKit process에서 돌아 보통 노트는 약 80MB, 수식과 그림이 많은 긴
     // 노트는 270MB를 쓰고, 과목 페이지는 10MB를 쓴다(`TabMemoryProbe`로 쟀다).
-    static let keep = TabKeep.Policy(limit: 3, idle: 30 * 60)
+    static let keep = TabKeep.Policy(limit: TabKeep.limit(memory: ProcessInfo.processInfo.physicalMemory), idle: 30 * 60)
 
     convenience init(_ first: Navigator) { self.init(TabPanes(first)) }
+
+    convenience init?(_ saved: SavedTabs) {
+        let all = saved.tabs.map { TabPanes(histories: $0.panes, shares: $0.shares, focus: $0.focus, columns: $0.columns) }
+        guard let first = all.compactMap(\.self).first else { return nil }
+        self.init(first)
+        var ids: [Int: UUID] = [:]
+        if let i = all.firstIndex(where: { $0 === first }) { ids[i] = selected }
+        for (i, panes) in all.enumerated() where panes !== first {
+            guard let panes else { continue }
+            open(panes)
+            ids[i] = selected
+        }
+        select(ids[saved.selected] ?? strip.tabs[0])
+    }
+
+    var saved: SavedTabs {
+        let all = strip.tabs.compactMap { tabs[$0] }.map { panes in
+            SavedTabs.Tab(
+                panes: panes.navigators.map(\.history), shares: panes.shares, focus: panes.focus, columns: panes.columns.map(\.names))
+        }
+        return SavedTabs(tabs: all, selected: strip.selectedIndex)
+    }
 
     init(_ first: TabPanes) {
         let id = UUID()
@@ -118,6 +142,27 @@ final class WindowTabs {
     func closeOthers(than id: UUID) {
         strip.closeOthers(than: id)
         tabs = tabs.filter { $0.key == id }
+    }
+
+    var marked: Set<UUID> {
+        guard let marks, marks.from == selected else { return [] }
+        return marks.ids.intersection(strip.tabs).subtracting([selected])
+    }
+
+    func mark(_ id: UUID) {
+        guard id != selected, tabs[id] != nil else { return }
+        marks = (selected, marked.symmetricDifference([id]))
+    }
+
+    func clearMarks() { if marks != nil { marks = nil } }
+
+    // 고른 탭과 함께 고른 탭을 탭 줄의 순서대로 한 탭의 칸으로 모은다.
+    func mergeMarked(into target: UUID) {
+        let group = strip.tabs.filter { $0 == selected || marked.contains($0) }
+        guard group.count > 1, let at = group.firstIndex(of: target) else { return }
+        for id in group[..<at].reversed() { merge(id, into: target, at: .leading) }
+        for id in group[(at + 1)...] { merge(id, into: target, at: .trailing) }
+        marks = nil
     }
 
     func canMerge(_ id: UUID, into target: UUID) -> Bool {
@@ -214,6 +259,9 @@ final class WindowTabs {
 }
 
 extension EnvironmentValues {
+    // 탭이 앞에 있는지는 prop이 아니라 이 값으로, 그것을 쓰는 잎(칸의 누름, Claude 패널의 단축키)만 읽는다. 칸 줄의 prop으로
+    // 넘기면 탭을 고를 때마다 칸 줄이 화면마다 closure를 새로 만들어, 바뀐 것이 없는 화면의 body가 모두 다시 실행되었다.
+    @Entry var tabFront = true
     @Entry var tabPlaying: @MainActor ((@MainActor () -> Void)?) -> Void = { _ in }
 }
 
@@ -247,10 +295,21 @@ extension Workspace {
 
     private func crumb(_ place: AppLink.Kind) -> Crumb { Crumb(title: place.place?.title ?? "", symbol: place.place?.symbol) }
 
-    // 오늘 탭은 아이콘만 보인다. 항목은 그 이름을, 장소와 과목 페이지는 위치 표시의 이름을 보인다.
-    func tabTitle(of entry: Navigator.Entry) -> String? {
-        guard entry.link.kind != .today else { return nil }
-        if let name = linkName(of: entry), name.namesItem { return name.text }
-        return placeCrumb(of: entry).title
+    // 항목은 그 이름을, 장소는 위치 표시의 이름을 보인다. 과목의 구역은 구역 이름만 두고, 어느 과목인지는 아이콘의 과목
+    // 색이 말한다. 과목 이름만 두면 한 과목의 과제, 수업, 노트 탭이 모두 같은 이름이었다.
+    func tabTitle(of entry: Navigator.Entry) -> String {
+        let place = placeCrumb(of: entry).title
+        guard let name = linkName(of: entry) else { return place }
+        if name.namesItem { return name.text }
+        if case .page(let page) = name, page != .overview { return page.title }
+        return place
+    }
+
+    // 과목 안을 보는 탭은 그 구역의 아이콘을 과목 색으로 둔다. 과목 아이콘은 개요 탭만 쓴다.
+    func tabMark(of entry: Navigator.Entry) -> Crumb {
+        let place = placeCrumb(of: entry)
+        let page: AppLink.CoursePage? = if case .course = Screen(entry) { entry.link.page ?? entry.link.kind.coursePage } else { nil }
+        let symbol = page.flatMap { $0 == .overview ? nil : $0.tab.symbol } ?? place.symbol
+        return Crumb(title: tabTitle(of: entry), symbol: symbol, dot: place.dot)
     }
 }

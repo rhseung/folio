@@ -42,16 +42,71 @@ struct TabDragTests {
         tabs.dragging.ended(item, location: to)
     }
 
-    @Test func aTabMovesAlongItsStripWhileDragged() {
+    // 끄는 동안에는 순서가 그대로이고 이웃이 끄는 탭의 폭과 간격만큼 비킨다. 순서는 놓을 때 바뀐다.
+    @Test func neighboursMakeRoomWhileATabIsDraggedAndTheOrderChangesOnDrop() async throws {
         let tabs = window([grades, people, codes])
         tabs.dragging.find = { [weak tabs] in (tabs?.dragging, $0) }
         let (a, b, c) = (tabs.ids[0], tabs.ids[1], tabs.ids[2])
+        let step = 120 + TabBar.gap
+        pull(tabs, .tab(a), from: CGPoint(x: 60, y: 16), to: CGPoint(x: 200, y: 16))
+        #expect(tabs.ids == [a, b, c] && tabs.dragging.slot == 1)
+        #expect(tabs.dragging.shift(of: b) == -step && tabs.dragging.shift(of: c) == 0 && tabs.dragging.offset == 140)
         pull(tabs, .tab(a), from: CGPoint(x: 60, y: 16), to: CGPoint(x: 330, y: 16))
-        #expect(tabs.ids == [b, c, a])
+        #expect(tabs.ids == [a, b, c] && tabs.dragging.slot == 2)
+        #expect(tabs.dragging.shift(of: b) == -step && tabs.dragging.shift(of: c) == -step)
         #expect(tabs.dragging.dragged == .tab(a) && !tabs.dragging.lifted && tabs.dragging.caret == nil)
         tabs.dragging.ended(.tab(a), location: CGPoint(x: 330, y: 16))
+        // 순서는 놓는 순간 바뀌고, 놓은 탭은 놓은 곳에서 새 자리까지의 거리만큼 떨어져 있다가 다음 차례에 제자리로 간다.
         #expect(tabs.ids == [b, c, a] && tabs.count == 3)
-        #expect(tabs.dragging.dragged == nil && tabs.dragging.offset == 0)
+        #expect(tabs.dragging.slot == nil && tabs.dragging.shift(of: b) == 0)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(tabs.dragging.dragged == nil && tabs.dragging.offset == 0 && tabs.dragging.slot == nil)
+        #expect(tabs.dragging.shift(of: b) == 0)
+    }
+
+    // 잡은 곳과 상관없이, 끄는 탭의 앞선 가장자리가 이웃의 가운데를 넘으면 자리가 바뀐다.
+    @Test func aTabSwapsWhenItsEdgePassesTheNeighboursMiddle() async throws {
+        let tabs = window([grades, people, codes])
+        tabs.dragging.find = { [weak tabs] in (tabs?.dragging, $0) }
+        let (a, b) = (tabs.ids[0], tabs.ids[1])
+        for grab in [CGFloat(5), 60, 115] {
+            pull(tabs, .tab(a), from: CGPoint(x: grab, y: 16), to: CGPoint(x: grab + 60, y: 16))
+            #expect(tabs.dragging.slot == 0)
+            pull(tabs, .tab(a), from: CGPoint(x: grab, y: 16), to: CGPoint(x: grab + 80, y: 16))
+            #expect(tabs.dragging.slot == 1)
+            tabs.dragging.cancel(.tab(a))
+        }
+        pull(tabs, .tab(b), from: CGPoint(x: 240, y: 16), to: CGPoint(x: 180, y: 16))
+        #expect(tabs.dragging.slot == 1)
+        tabs.dragging.ended(.tab(b), location: CGPoint(x: 160, y: 16))
+        #expect(tabs.ids[0] == a)
+        try await Task.sleep(for: .milliseconds(50))
+        drop(tabs, .tab(b), from: CGPoint(x: 240, y: 16), to: CGPoint(x: 160, y: 16))
+        #expect(tabs.ids[0] == b)
+    }
+
+    @Test func aTabDraggedBackwardsPushesItsNeighboursForward() {
+        let tabs = window([grades, people, codes])
+        tabs.dragging.find = { [weak tabs] in (tabs?.dragging, $0) }
+        let (a, b, c) = (tabs.ids[0], tabs.ids[1], tabs.ids[2])
+        pull(tabs, .tab(c), from: CGPoint(x: 320, y: 16), to: CGPoint(x: 40, y: 16))
+        #expect(tabs.dragging.shift(of: a) == 120 + TabBar.gap && tabs.dragging.shift(of: b) == 120 + TabBar.gap)
+        tabs.dragging.ended(.tab(c), location: CGPoint(x: 40, y: 16))
+        #expect(tabs.ids == [c, a, b])
+    }
+
+    // 줄 안에서는 끄는 탭이 줄의 양 끝을 넘지 않고, 줄을 떠나면 이웃이 제자리로 돌아온다.
+    @Test func aDraggedTabStaysInsideItsStripUntilItLeaves() {
+        let tabs = window([grades, people, codes])
+        tabs.dragging.find = { [weak tabs] in (tabs?.dragging, $0) }
+        let (a, b) = (tabs.ids[0], tabs.ids[1])
+        pull(tabs, .tab(a), from: CGPoint(x: 60, y: 16), to: CGPoint(x: 700, y: 16))
+        #expect(tabs.dragging.offset == 260)
+        pull(tabs, .tab(a), from: CGPoint(x: 60, y: 16), to: CGPoint(x: -300, y: 16))
+        #expect(tabs.dragging.offset == 0)
+        pull(tabs, .tab(a), from: CGPoint(x: 60, y: 16), to: CGPoint(x: 700, y: 400))
+        #expect(tabs.dragging.slot == nil && tabs.dragging.shift(of: b) == 0 && tabs.dragging.offset == 640 && tabs.dragging.lifted)
+        tabs.dragging.finish()
     }
 
     @Test func aTabDroppedOnAnotherWindowsStripJoinsItThere() throws {

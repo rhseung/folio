@@ -57,6 +57,19 @@ enum TabDrop: Equatable {
         return others.last.flatMap { rest.firstIndex(of: $0) }.map { $0 + 1 } ?? rest.count
     }
 
+    // 줄 안에서 끄는 탭은 포인터가 아니라 탭의 앞선 가장자리가 이웃의 가운데를 넘을 때 자리를 바꾼다(사파리와 같다).
+    // 포인터로 정하면 잡은 곳에 따라 탭 하나의 폭을 다 끌어야 바뀌었다.
+    static func index(of dragged: CGRect, from origin: CGRect, in area: Area, moving: UUID) -> Int {
+        let others = area.row.filter { $0 != moving }
+        let before = others.filter { id in
+            guard let frame = area.frames[id] else { return false }
+            return frame.midX < (frame.midX > origin.midX ? dragged.maxX : dragged.minX)
+        }.count
+        let rest = area.ids.filter { $0 != moving }
+        if before < others.count { return rest.firstIndex(of: others[before]) ?? 0 }
+        return others.last.flatMap { rest.firstIndex(of: $0) }.map { $0 + 1 } ?? rest.count
+    }
+
     // 다른 창에서 들어오는 탭이 설 자리를 가리키는 선의 x다.
     static func caret(at x: CGFloat, in area: Area, gap: CGFloat) -> CGFloat? {
         let frames = area.row.compactMap { area.frames[$0] }

@@ -14,10 +14,19 @@ private struct TabDragGesture: ViewModifier {
     // 길게 누르기 메뉴보다 짧아야 한다. 들어 올린 뒤 손가락을 움직이면 끌기가 되고, 그대로 더 누르고 있으면 메뉴가 뜬다.
     static let lift = 0.25
 
+    var shift: CGFloat { if case .tab(let id) = item { drag.shift(of: id) } else { 0 } }
+
     func body(content: Content) -> some View {
         let moving = drag.dragged == item
+        // 줄 안에서 끄는 탭은 조금 커지고 그림자가 져서 이웃 위에 떠 보인다. 줄을 떠나면 흐려지는 것으로 대신한다.
+        let floating = moving && !drag.lifted
         content
-            .offset(x: moving ? drag.offset : 0)
+            // 배율과 그림자만 이 값으로 애니메이션한다. offset보다 안쪽에 두어 끄는 거리는 여기에 걸리지 않는다. 놓을 때의
+            // 애니메이션에 맡기면 배율만 한 번에 풀려, 놓은 탭이 한 프레임 옆으로 밀렸다 돌아왔다.
+            .scaleEffect(floating ? Theme.Motion.liftScale : 1)
+            .shadow(Theme.Shadow.lifted, shown: floating)
+            .animation(Theme.Motion.quick, value: floating)
+            .offset(x: moving ? drag.offset : shift)
             .opacity(moving && drag.lifted ? Theme.Opacity.soft : 1)
             // offset 밖에서 잰다. 끄는 탭의 자리는 줄이 놓은 자리여야 끄는 거리에서 offset을 다시 셀 수 있다.
             .onGeometryChange(for: CGRect.self) {
@@ -25,7 +34,7 @@ private struct TabDragGesture: ViewModifier {
             } action: { frame in
                 if case .tab(let id) = item { drag.frames[id] = frame }
             }
-            .zIndex(moving ? 1 : 0)
+            .zIndex(drag.raised == item ? 1 : 0)
             .simultaneousGesture(gesture)
             .onChange(of: active) { _, now in
                 // 같은 사건의 `onEnded`가 먼저 놓도록 다음 차례에 정리한다.

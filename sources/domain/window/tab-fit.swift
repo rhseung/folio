@@ -1,6 +1,7 @@
 import Foundation
 
-// 사파리처럼 탭 줄 폭을 이름이 있는 탭 수로 나눈다. 탭의 폭은 이름 길이를 따르지 않으므로, 탭을 열고 닫을 때만 바뀐다.
+// 탭 줄 폭을 이름이 있는 탭 수로 나누고 `Bounds` 사이로 묶는다. 앱은 `min`과 `max`를 같은 값으로 주어 탭의 폭을 하나로
+// 정하고, 들어가지 않는 탭을 더 보기 메뉴로 보낸다.
 public enum TabFit {
     public enum Tab: Equatable, Sendable {
         // 나눈 폭을 받는 몫의 수다. 칸이 여럿인 고른 탭은 칸마다 한 몫을 받는다.
@@ -112,12 +113,5 @@ public enum TabFit {
             open.subtract(small)
         }
         return widths
-    }
-
-    // 기본 간격만 두면 글리프 둘레의 버튼 여백 때문에 간격이 더 넓어 보인다. 그래서 `button` 폭 버튼의 가운데에
-    // 놓인 글리프가 캡슐 사이 간격처럼 마지막 캡슐에서 `gap`만큼 떨어지게 한다. 여백이 `gap`보다 넓으면 값이
-    // 음수가 되고, 이때 버튼의 히트 영역이 캡슐 가장자리 아래까지 닿는다.
-    public static func newTabSpacing(gap: Double, button: Double, glyph: Double) -> Double {
-        gap - (button - glyph) / 2
     }
 }

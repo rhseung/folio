@@ -43,6 +43,10 @@ struct RootView: View {
 
     init(request: WindowRequest? = nil) {
         self.request = request
+        if request == nil, !SavedTabs.claimed, let saved = SavedTabs.atLaunch, let tabs = WindowTabs(saved) {
+            _tabs = State(initialValue: tabs)
+            return
+        }
         if let request, let histories = request.panes,
             let panes = TabPanes(histories: histories, shares: request.shares, focus: request.focus ?? 0, columns: request.columns)
         {
@@ -66,7 +70,9 @@ struct RootView: View {
         Binding {
             navigator.screen
         } set: { new in
-            if let new, new != navigator.screen, let link = new.link { open(link) }
+            // 지금 화면의 줄도 ⌘-클릭이면 새 탭으로 한 번 더 연다.
+            let elsewhere = LinkPlacement(LinkClicks.current) != .here
+            if let new, new != navigator.screen || elsewhere, let link = new.link { open(link) }
         }
     }
 
@@ -283,6 +289,7 @@ struct RootView: View {
                 )
                 .modifier(LayoutNaming(workspace: workspace, panes: $namingLayout))
                 .onAppear { MemoryPressure.start() }
+                .keepsTabs(tabs)
                 .onReceive(MemoryPressure.publisher) { _ in tabs.dropBackground() }
                 .onChange(of: workspace.liveNow) { tabs.tick() }
                 #if os(macOS)
@@ -336,6 +343,7 @@ struct RootView: View {
             await MemoryProbe.run()
             await TabMemoryProbe.run(tabs: tabs, workspace: workspace)
             await TabDragProbe.run(tabs: tabs, workspace: workspace)
+            await TabSwitchProbe.run(tabs: tabs, workspace: workspace)
             await PaneSessionProbe.run(tabs: tabs, workspace: workspace, memory: paneMemory) { open($0, in: .tab) }
             if SnapshotDriver.directory != nil { workspace.gradesUnlocked = true }
             if SnapshotDriver.recording, let course = workspace.currentCourses.first, let session = course.file.sessions.first {
