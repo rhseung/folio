@@ -128,7 +128,8 @@ struct TabBar: View {
                 if segment.index > 0 { SegmentRule() }
                 TabSegment(
                     mark: segment.mark, focused: segment.index == panes.focus, playing: segment.playing, showsName: names,
-                    lead: Self.segmentLead(names: names, first: segment.index == 0),
+                    lead: Self.segmentInset(outer: segment.index == 0),
+                    trail: Self.segmentInset(outer: segment.index == panes.count - 1),
                     select: { panes.press(pane: segment.id) }, close: { panes.close(pane: segment.id) },
                     pause: { [tabs] in tabs.pause(pane: segment.id) }
                 )
@@ -229,10 +230,10 @@ struct TabBar: View {
         TabFit.namesPanes(count, width: Double(width), least: Double(Theme.Size.paneName))
     }
 
-    // 첫 마디는 탭의 가장자리 여백(`Space.xs`)을 이미 지나 있다. 이름이 있을 때 여기에 `Space.s`를 더하면 첫 아이콘이
-    // 칸 하나인 탭의 아이콘보다 `Space.xs`만큼 안쪽에 놓였다.
-    static func segmentLead(names: Bool, first: Bool) -> CGFloat {
-        names && !first ? Theme.Space.s : Theme.Space.xs
+    // 마디의 내용은 양쪽 경계에서 `Space.s`만큼 떨어진다. 탭의 가장자리 쪽은 탭의 여백 `Space.xs`를, 구분선 쪽은 구분선의
+    // 여백 `Space.xxs`를 이미 지나 있어 그만큼 뺀다. 그래야 첫 아이콘이 칸 하나인 탭의 아이콘과 같은 자리에 놓인다.
+    static func segmentInset(outer: Bool) -> CGFloat {
+        outer ? Theme.Space.xs : Theme.Space.tight
     }
 
     func joinedLabel(_ id: UUID, panes: TabPanes, width: CGFloat, closes: Bool) -> some View {
@@ -269,8 +270,8 @@ struct TabBar: View {
                         }
                         // 고른 탭의 마디(`TabSegment`)와 같은 여백이어야 탭을 고를 때 아이콘과 이름이 옆으로 밀리지 않는다.
                         .frame(maxWidth: .infinity, alignment: names ? .leading : .center)
-                        .padding(.leading, Self.segmentLead(names: names, first: segment.index == 0))
-                        .padding(.trailing, Theme.Space.xs)
+                        .padding(.leading, Self.segmentInset(outer: segment.index == 0))
+                        .padding(.trailing, Self.segmentInset(outer: segment.index == panes.count - 1))
                         .layoutValue(key: SegmentRow.Shares.self, value: true)
                     }
                 }
@@ -455,6 +456,7 @@ private struct TabSegment: View {
     let playing: Bool
     let showsName: Bool
     let lead: CGFloat
+    let trail: CGFloat
     let select: () -> Void
     let close: () -> Void
     let pause: () -> Void
@@ -474,7 +476,7 @@ private struct TabSegment: View {
             closeButton.opacity(hovering ? 1 : 0).allowsHitTesting(hovering)
         }
         .padding(.leading, lead)
-        .padding(.trailing, Theme.Space.xs)
+        .padding(.trailing, trail)
         .frame(height: Self.height)
         .contentShape(.rect)
         .onTapGesture(perform: select)
