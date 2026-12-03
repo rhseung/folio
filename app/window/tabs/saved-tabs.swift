@@ -53,6 +53,7 @@ private struct TabsKeeper: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // folio:not-an-action this device's open tabs in UserDefaults, outside the GIST folder
             .onChange(of: tabs.saved) { _, saved in saved.save(to: SavedTabs.defaults) }
             .onAppear { SavedTabs.claimed = true }
     }
