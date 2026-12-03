@@ -167,9 +167,9 @@ struct ToolbarRowTests {
     @Test func aRowAtTheWidestHoldsItsPlaceAsTheWindowResizes() {
         let row = row(width: 2000)
         let wide = row.placement
-        #expect(wide.fit == TabFit.Layout(share: Theme.Size.tabMax, shown: 3, hidden: 0))
+        #expect(wide.fit == TabFit.Layout(share: Theme.Size.tab, shown: 3, hidden: 0))
         let changes = Changes()
-        // 탭 셋이 280씩 받는 동안에는 창 폭이 바뀌어도 탭이 그대로다.
+        // 탭이 모두 들어가는 동안에는 창 폭이 바뀌어도 탭이 그대로다.
         for width in stride(from: 2000, through: 1600, by: -4) {
             withObservationTracking {
                 _ = row.placement
@@ -182,18 +182,21 @@ struct ToolbarRowTests {
         #expect(row.placement == wide)
     }
 
-    @Test func itSharesTheRowAndFoldsIntoTheMenu() {
-        let row = row(width: 1400)
-        // 이름이 있는 탭 셋이 오늘(32)과 간격 셋(24)을 뺀 폭을 나누고, 4의 배수로 내린다.
-        let share = ((space(row) - 32 - TabBar.gap * 3) / 3 / 4).rounded(.down) * 4
-        #expect(row.placement.fit == TabFit.Layout(share: share, shown: 3, hidden: 0))
-        #expect(row.placement.width <= row.room)
+    @Test func tabsKeepOneWidthAndFoldIntoTheMenu() {
+        let row = row(width: 2000)
+        var shown: [Int] = []
+        for width in stride(from: 2000, through: 900, by: -20) {
+            row.windowWidth = CGFloat(width)
+            let fit = row.placement.fit
+            #expect(fit.shown + fit.hidden == 3 && row.placement.width <= row.room)
+            if fit.shown > 0 { #expect(fit.share == Double(Theme.Size.tab), "width \(width) shown \(fit.shown) share \(fit.share)") }
+            shown.append(fit.shown)
+        }
+        #expect(shown.first == 3 && shown.last == 0 && shown == shown.sorted(by: >))
 
-        // 900에서는 다른 탭이 모두 메뉴로 가고, 고른 탭은 메뉴와 그 간격을 뺀 폭을 받는다.
-        row.windowWidth = 900
+        // 900에서는 다른 탭이 모두 메뉴로 가고, 고른 탭만 메뉴와 그 간격을 뺀 폭까지 줄어든다.
         let alone = ((space(row) - TabBar.gap - 60) / 4).rounded(.down) * 4
-        #expect(row.placement.fit == TabFit.Layout(share: min(alone, Theme.Size.tabMax), shown: 0, hidden: 3))
-        #expect(row.placement.width <= row.room)
+        #expect(row.placement.fit == TabFit.Layout(share: min(alone, Theme.Size.tab), shown: 0, hidden: 3))
         #expect(row.placement.lead == CGFloat(TabFit.lead(panelEdge: Theme.Size.sidebar, after: row.historyEnd, gap: Theme.Space.s)))
     }
 
@@ -213,7 +216,8 @@ struct ToolbarRowTests {
     }
 
     @Test func aWiderSearchGroupTakesItsRoomFromTheTabs() {
-        let row = row(width: 1000)
+        // 고른 탭만 남아 줄어든 폭에서는 뒤쪽 묶음이 넓어진 만큼 그 탭이 더 준다.
+        let row = row(width: 900)
         let room = row.room
         let width = row.placement.width
         row.trailingWidth += 60

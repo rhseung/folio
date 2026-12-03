@@ -9,6 +9,7 @@ struct TabBar: View {
     var nameLayout: (TabPanes) -> Void = { _ in }
     var manageLayouts: () -> Void = {}
     @State private var sizes = TabSizes()
+    @State private var hovered: UUID?
 
     static let gap = Theme.Space.s
     static let icon = Theme.Size.toolbarButton
@@ -83,6 +84,9 @@ struct TabBar: View {
                     if id == tabs.selected { LayoutSnapshots.selectedTab = $0 }
                 }
                 #endif
+                .onHover { inside in
+                    if inside { hovered = id } else if hovered == id { hovered = nil }
+                }
                 .tabDrag(tabs.dragging, .tab(id))
                 // iPad의 창은 위쪽 가운데 손잡이로만 끌려 탭과 겹치지 않는다.
                 #if os(macOS)
@@ -109,6 +113,7 @@ struct TabBar: View {
             tabs.dragging.keep(Set(ids))
         }
         .animation(Theme.Motion.standard, value: tabs.ids)
+        .animation(Theme.Motion.quick, value: hovered)
         .frame(width: placement.width, alignment: .leading)
         .padding(.leading, placement.lead)
     }
@@ -151,7 +156,7 @@ struct TabBar: View {
         let place = workspace.placeCrumb(of: entry)
         return HStack(spacing: Theme.Space.tight) {
             PlaceIcon(place: place)
-            TabName(name: workspace.tabTitle(of: entry) ?? place.title, isFile: entry.link.kind == .material)
+            TabName(name: workspace.tabTitle(of: entry) ?? place.title)
                 .font(Theme.Typeface.bodyStrong)
                 .foregroundStyle(Theme.Palette.text)
             if tabs.count > 1 { closeButton(tabs.selected) }
@@ -184,8 +189,9 @@ struct TabBar: View {
                 }
                 .layoutValue(key: SegmentRow.Shares.self, value: true)
             }
-            if tabs.count > 1 { closeButton(tabs.selected).padding(.leading, Theme.Space.xxs) }
         }
+        // 칸이 여럿인 탭에는 탭을 닫는 ×를 두지 않는다. 칸마다 닫는 ×와 나란히 있으면 어느 것이 탭을 닫는지 알 수 없었다.
+        // 탭은 메뉴와 ⌘W로 닫는다.
         .padding(.horizontal, Theme.Space.xs)
         .frame(width: share, height: Theme.Size.toolbarButton)
         .tabSurface(front: true)
@@ -222,25 +228,32 @@ struct TabBar: View {
         .accessibilityLabel(Text(.tabsClose))
     }
 
+    // 고르지 않은 탭도 포인터를 올리면 닫는 ×가 이름 끝에 겹쳐 뜬다. 자리를 따로 두지 않아 이름이 좁아지지 않는다. 아이콘만
+    // 있는 탭은 ×가 아이콘을 덮어 고르려던 클릭이 탭을 닫으므로 두지 않고, 재생 중인 탭은 그 자리에 스피커가 있다.
     @ViewBuilder func tab(_ id: UUID, share: CGFloat) -> some View {
         let entry = entry(id)
         let title = workspace.tabTitle(of: entry)
         let name = tabs.panes(id).flatMap(workspace.presetName(of:)) ?? title ?? workspace.placeCrumb(of: entry).title
+        let playing = tabs.playing.contains(id)
         if let panes = tabs.panes(id), panes.count > 1 {
-            joinedLabel(id, panes: panes, width: share)
+            let closes = hovered == id
+            joinedLabel(id, panes: panes, width: share, closes: closes)
+                .overlay(alignment: .trailing) { if closes { closeButton(id).padding(.trailing, Theme.Space.xs) } }
                 .help(name)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(name)
         } else {
-            let playing = tabs.playing.contains(id)
+            let closes = hovered == id && title != nil && !playing
             Button {
                 tabs.select(id)
             } label: {
-                label(entry, title: title, width: share, playing: playing)
+                label(entry, title: title, width: share, playing: playing, closes: closes)
             }
             .buttonStyle(.pointing(.plain))
             // 탭의 label 안에 둔 버튼은 탭을 고르므로, label이 남긴 자리 위에 별도의 버튼으로 둔다.
-            .overlay(alignment: .trailing) { if playing && title != nil { speaker(id) } }
+            .overlay(alignment: .trailing) {
+                if playing && title != nil { speaker(id) } else if closes { closeButton(id).padding(.trailing, Theme.Space.xs) }
+            }
             .help(name)
             .accessibilityLabel(name)
         }
@@ -251,7 +264,7 @@ struct TabBar: View {
         TabFit.namesPanes(count, width: Double(width), least: Double(Theme.Size.paneName))
     }
 
-    func joinedLabel(_ id: UUID, panes: TabPanes, width: CGFloat) -> some View {
+    func joinedLabel(_ id: UUID, panes: TabPanes, width: CGFloat, closes: Bool) -> some View {
         let segments = Segment.all(panes, workspace: workspace, playing: tabs.playingPanes)
         return Group {
             if let preset = workspace.presetName(of: panes) {
@@ -263,7 +276,7 @@ struct TabBar: View {
                     Button {
                         tabs.select(id)
                     } label: {
-                        TabName(name: preset, isFile: false)
+                        TabName(name: preset)
                     }
                     .padding(.leading, Theme.Space.xxs)
                     .padding(.trailing, Theme.Space.xs)
@@ -279,7 +292,7 @@ struct TabBar: View {
                                 Button {
                                     tabs.select(id)
                                 } label: {
-                                    TabName(name: segment.mark.title, isFile: segment.mark.isFile)
+                                    TabName(name: segment.mark.title)
                                 }
                             }
                         }
@@ -291,6 +304,7 @@ struct TabBar: View {
             }
         }
         .buttonStyle(.pointing(.plain))
+        .fadesTrailing(over: closes ? Theme.Space.s : 0, hiding: closes ? Self.closeSize : 0)
         .padding(.horizontal, Theme.Space.xs)
         .font(Theme.Typeface.body)
         .foregroundStyle(Theme.Palette.chromeText)
@@ -319,14 +333,20 @@ struct TabBar: View {
         }
     }
 
-    @ViewBuilder func label(_ entry: Navigator.Entry, title: String?, width: CGFloat, playing: Bool = false) -> some View {
+    @ViewBuilder func label(_ entry: Navigator.Entry, title: String?, width: CGFloat, playing: Bool = false, closes: Bool = false)
+        -> some View
+    {
         let place = workspace.placeCrumb(of: entry)
         Group {
             if let title {
                 HStack(spacing: Theme.Space.tight) {
                     PlaceIcon(place: place)
-                    TabName(name: title, isFile: entry.link.kind == .material)
+                    TabName(name: title)
                 }
+                // ×는 캡슐 끝에서 `Space.xs`만큼 들어와 있고, 이름은 `Space.m`만큼 들어와 있다.
+                .fadesTrailing(
+                    over: closes ? Theme.Space.s : 0, hiding: closes ? Self.closeSize + Theme.Space.xs - Theme.Space.m : 0
+                )
                 .padding(.leading, Theme.Space.s)
                 .padding(.trailing, playing ? Theme.Space.xs + Self.closeSize + Theme.Space.xs : Theme.Space.m)
                 .frame(width: width)
@@ -449,27 +469,24 @@ private struct TabSegment: View {
     static let height = Theme.Size.toolbarButton - Theme.Space.s
     static let close = Theme.Space.l
 
-    // 이름이 없는 칸은 닫기 버튼에 자리를 따로 두지 않고 아이콘 자리에 겹쳐, 마우스를 올리면 아이콘 대신 보인다. 자리를 두면
-    // 안 보이는 버튼 몫만큼 아이콘이 칸 가운데에서 밀려, 고른 탭과 고르지 않은 탭의 아이콘 자리가 달랐다.
+    // 닫기 버튼에 자리를 따로 두지 않고 마우스를 올린 칸의 끝에 겹친다. 자리를 두면 안 보이는 버튼 몫만큼 이름이 좁아지고,
+    // 이름이 없는 칸은 아이콘이 가운데에서 밀려 고른 탭과 고르지 않은 탭의 아이콘 자리가 달랐다.
     var body: some View {
-        HStack(spacing: Theme.Space.xxs) {
-            if showsName {
-                content
-                closeButton.opacity(hovering ? 1 : 0).allowsHitTesting(hovering)
-            } else {
-                ZStack {
-                    content.opacity(hovering ? 0 : 1)
-                    closeButton.opacity(hovering ? 1 : 0).allowsHitTesting(hovering)
-                }
-            }
+        ZStack(alignment: showsName ? .trailing : .center) {
+            content
+                .frame(maxWidth: .infinity, alignment: showsName ? .leading : .center)
+                .opacity(hovering && !showsName ? 0 : 1)
+                .fadesTrailing(over: hovering && showsName ? Theme.Space.s : 0, hiding: hovering && showsName ? Self.close : 0)
+            closeButton.opacity(hovering ? 1 : 0).allowsHitTesting(hovering)
         }
         .padding(.leading, showsName ? Theme.Space.s : Theme.Space.xs)
         .padding(.trailing, Theme.Space.xs)
-        .frame(maxWidth: showsName ? nil : .infinity)
         .frame(height: Self.height)
         .contentShape(.rect)
         .onTapGesture(perform: select)
+        .accessibilityAddTraits(.isButton)
         .onHover { hovering = $0 }
+        .animation(Theme.Motion.quick, value: hovering)
     }
 
     var content: some View {
@@ -480,7 +497,7 @@ private struct TabSegment: View {
             Button(action: select) {
                 HStack(spacing: Theme.Space.tight) {
                     if !playing { PlaceIcon(place: mark, tint: focused ? nil : Theme.Palette.textSecondary) }
-                    if showsName { TabName(name: mark.title, isFile: mark.isFile) }
+                    if showsName { TabName(name: mark.title) }
                 }
                 .contentShape(.rect)
             }
@@ -499,7 +516,7 @@ private struct TabSegment: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.pointing(.plain))
-        .foregroundStyle(Theme.Palette.textTertiary)
+        .foregroundStyle(Theme.Palette.textSecondary)
         .help(Text(.panesClose))
         .accessibilityLabel(Text(.panesClose))
     }
@@ -514,18 +531,37 @@ private struct TabSegment: View {
     }
 }
 
-// 끝이 아니라 가운데를 줄여 마지막 글자(확장자, 번호)를 남긴다. 파일 이름은 `FileName`과 같은 규칙으로 확장자를 떼어 둔다.
-// 이름 뒤에 `Spacer`를 두지 않고 이름이 남는 폭을 모두 받는다. `Spacer`를 두면 HStack이 남는 폭을 둘에 나눠, 자리가 있는데도
-// 이름이 줄었다.
+// 넘치는 이름은 말줄임표 없이 끝을 흐리게 지운다. 탭이 좁으면 "기…"처럼 말줄임표가 이름보다 눈에 띄었다. 이름 뒤에
+// `Spacer`를 두지 않고 이름이 남는 폭을 모두 받는다. `Spacer`를 두면 HStack이 남는 폭을 둘에 나눠, 자리가 있는데도 이름이
+// 줄었다.
 private struct TabName: View {
     let name: String
-    let isFile: Bool
 
     var body: some View {
-        Group {
-            if isFile { FileName(name, lineLimit: 1) } else { Text(name).lineLimit(1).truncationMode(.middle) }
+        ViewThatFits(in: .horizontal) {
+            Text(name).lineLimit(1).fixedSize()
+            // 숨긴 글이 줄어들 수 있는 폭과 한 줄 높이를 정하고, 그 위에 줄이지 않은 글을 잘라 그린다.
+            Text(name).lineLimit(1).hidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .leading) { Text(name).lineLimit(1).fixedSize() }
+                .clipped()
+                .fadesTrailing(over: Theme.Space.l)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    // 끝의 `hiding`만큼은 보이지 않고, 그 앞 `over`만큼이 점점 흐려진다.
+    fileprivate func fadesTrailing(over: CGFloat, hiding: CGFloat = 0) -> some View {
+        mask {
+            HStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: over)
+                Color.clear.frame(width: hiding)
+            }
+        }
     }
 }
 

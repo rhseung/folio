@@ -20,6 +20,11 @@ import AppKit
     private(set) var offset: CGFloat = 0
     private(set) var lifted = false
     private(set) var caret: CGFloat?
+    // 끄는 동안에는 탭 순서를 바꾸지 않고 놓을 자리만 둔다. 끄는 중에 순서를 바꾸면 줄이 탭을 새 자리로 옮기는 동안 끄는
+    // 탭이 포인터에서 떨어졌다 돌아왔고, 순서가 바뀔 때마다 창 전체가 다시 그려져 끌기가 끊겼다.
+    private(set) var slot: Int?
+    // 놓은 탭이 제자리로 미끄러지는 동안에도 이웃 위에 그려지도록, 끌기가 끝나도 다음 끌기까지 남긴다.
+    private(set) var raised: TabDrop.Item?
     @ObservationIgnored private var start: (minX: CGFloat, grab: CGPoint)?
 
     #if os(macOS)
@@ -47,6 +52,7 @@ import AppKit
         guard !yields(item), let frame = frames[item.tab] else { return }
         if dragged != item {
             dragged = item
+            raised = item
             start = (frame.minX, global(startLocation))
         }
         let (target, point) = locate(global(location))
@@ -56,10 +62,28 @@ import AppKit
                 TabDrop.caret(at: point.x, in: target.area, gap: TabBar.gap).map { $0 - target.strip.minX }
             } else { nil }
         TabDragHub.shared.show(place, in: target, caret: caret)
-        if case .tab(let id) = item, target === self, case .strip(let i) = place { reorder(id, to: i) }
         let staying: Bool = if target === self, case .strip = place { true } else { false }
+        let slot: Int? = if !isPane(item), target === self, case .strip(let i) = place { i } else { nil }
+        if self.slot != slot { withAnimation(Theme.Motion.standard) { self.slot = slot } }
         if lifted == staying { withAnimation(Theme.Motion.quick) { lifted = !staying } }
-        offset = isPane(item) ? translation : translation - ((frames[item.tab]?.minX ?? frame.minX) - (start?.minX ?? frame.minX))
+        offset = slot == nil ? translation : held(translation, frame)
+    }
+
+    // 줄 안에서 끄는 탭은 줄의 양 끝을 넘지 않는다.
+    private func held(_ translation: CGFloat, _ frame: CGRect) -> CGFloat {
+        let shown = row.compactMap { frames[$0] }
+        guard let first = shown.first, let last = shown.last else { return translation }
+        return min(max(translation, first.minX - frame.minX), max(first.minX - frame.minX, last.maxX - frame.maxX))
+    }
+
+    // 끄는 탭이 놓일 자리를 비우도록 그 사이의 탭이 끄는 탭의 폭만큼 비킨다.
+    func shift(of id: UUID) -> CGFloat {
+        guard case .tab(let moving)? = dragged, let slot, id != moving, let from = tabs.ids.firstIndex(of: moving),
+            let at = tabs.ids.filter({ $0 != moving }).firstIndex(of: id), let width = frames[moving]?.width
+        else { return 0 }
+        if from <= at, at < slot { return -(width + TabBar.gap) }
+        if slot <= at, at < from { return width + TabBar.gap }
+        return 0
     }
 
     func ended(_ item: TabDrop.Item, location: CGPoint) {
@@ -70,7 +94,7 @@ import AppKit
         switch resolve(item, at: point, in: target) {
         case .none: break
         case .strip(let i):
-            if case .tab = item, target === self { break }
+            if case .tab(let id) = item, target === self { return settle(id, at: i) }
             if let target { move(item, to: target) { $0.tabs.insert($1, at: i) } }
         case .merge(let drop):
             if case .tab(let id) = item, target === self {
@@ -98,12 +122,26 @@ import AppKit
         finish()
     }
 
+    // 순서, 비켜 있던 이웃, 끄는 탭의 offset을 한 애니메이션으로 함께 푼다. 이웃은 새 자리와 비킨 거리가 서로 지워져 제자리에
+    // 있고, 끄는 탭만 놓은 곳에서 제자리로 미끄러진다.
+    private func settle(_ id: UUID, at index: Int) {
+        start = nil
+        withAnimation(Theme.Motion.standard) {
+            reorder(id, to: index)
+            slot = nil
+            dragged = nil
+            offset = 0
+            lifted = false
+        }
+    }
+
     func finish() {
         TabDragHub.shared.clear()
         guard dragged != nil else { return }
         start = nil
-        withAnimation(Theme.Motion.quick) {
+        withAnimation(Theme.Motion.standard) {
             dragged = nil
+            slot = nil
             offset = 0
             lifted = false
         }

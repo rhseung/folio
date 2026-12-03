@@ -194,14 +194,9 @@ enum Theme {
         #else
         static let searchField: CGFloat = 120
         #endif
-        // 탭은 탭 줄을 이름이 있는 탭 수로 나눈 폭이고, 이 두 값 사이로 묶는다(`TabFit`, 사파리와 같다).
-        static let tabMin: CGFloat = chrome(120)
-        // iPad는 창이 좁고 탭이 하나일 때가 많아 Mac의 280pt에 배율을 곱하면 탭 하나가 줄의 절반을 차지했다.
-        #if os(iOS)
-        static let tabMax: CGFloat = 200
-        #else
-        static let tabMax: CGFloat = 280
-        #endif
+        // 탭의 폭은 하나로 정해 둔다. 탭 줄을 탭 수로 나누면 탭을 열고 닫거나 오늘 탭을 고를 때마다 모든 탭의 폭이 바뀌었다.
+        // 들어가지 않는 탭은 더 보기 메뉴로 간다(`TabFit`).
+        static let tab: CGFloat = chrome(160)
         // 칸이 여럿인 탭에서 칸 하나가 아이콘 옆에 이름 몇 글자를 둘 수 있는 폭이다. 이보다 좁으면 칸 아이콘만 둔다.
         static let paneName: CGFloat = chrome(72)
         // `windowMin`보다 좁으면 세 열이 페이지의 그림을 가늘게 눌렀다. 고정된 기본 크기가 노트북 화면보다 넓으면

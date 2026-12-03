@@ -17,7 +17,7 @@ import SwiftUI
         var newTabSpacing: CGFloat
     }
 
-    static let bounds = TabFit.Bounds(min: Theme.Size.tabMin, max: Theme.Size.tabMax, grid: Theme.Space.xs)
+    static let bounds = TabFit.Bounds(min: Theme.Size.tab, max: Theme.Size.tab, grid: Theme.Space.xs)
 
     private(set) var placement = Placement(
         lead: 0, fit: TabFit.Layout(share: 0, shown: 0, hidden: 0), width: 0, newTabSpacing: TabBar.gap)
