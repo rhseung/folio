@@ -19,6 +19,7 @@ struct PaneRow: View {
     @State private var claudeSelection: PaneSelection?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.screenRequests) private var requests
+    @Environment(\.phoneShell) private var phone
 
     static let gap = Theme.Size.panelInset
     static let space = "panes"
@@ -76,6 +77,7 @@ struct PaneRow: View {
                 workspace: workspace, panes: panes, folded: folded, front: front, shown: claudeShown ?? $claudeHere, incoming: $claudeAsk,
                 selection: claudeSelection?.item, openLink: openLink)
         }
+        .onChange(of: phone, initial: true) { _, phone in panes.hidesFolded = phone }
         .onChange(of: requests.contains(.claude), initial: true) { old, new in if old || new { claude = new } }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
             sizes.row = width
@@ -112,6 +114,8 @@ struct PaneRow: View {
                 .accessibilityHidden(folded)
             switch look {
             case .open, .hidden:
+                EmptyView()
+            case _ where panes.hidesFolded:
                 EmptyView()
             case .strip:
                 strip(i, byHand: true)
@@ -191,7 +195,7 @@ struct PaneRow: View {
     func dragged(_ d: Int, by translation: CGFloat, folded: Set<Int>) {
         if drag.from == nil {
             let widths = panes.layout.widths(
-                room: sizes.row, fold: panes.fold, minWidth: Theme.Size.paneMin, strip: Theme.Size.paneStrip, gap: Self.gap)
+                room: sizes.row, fold: panes.fold, minWidth: Theme.Size.paneMin, strip: panes.strip, gap: panes.gap)
             guard widths.indices.contains(d + 1) else { return }
             drag.from = PaneDrag.Start(divider: d, layout: panes.layout, left: widths[d], pair: widths[d] + widths[d + 1])
         }
@@ -223,7 +227,7 @@ private struct LivePaneStack<Content: View>: View {
         let glide = live == nil ? panes.glide.flatMap { $0.from.panes.count == panes.count ? $0 : nil } : nil
         TimelineView(.animation(paused: glide == nil)) { context in
             PaneStack(
-                layout: live ?? panes.layout, shares: live?.shares ?? panes.shares, fold: fold,
+                layout: live ?? panes.layout, shares: live?.shares ?? panes.shares, fold: fold, strip: panes.strip, gap: panes.gap,
                 from: glide.map { ($0.from, $0.fold) }, progress: glide?.progress(at: context.date) ?? 1
             ) { content }
         }
@@ -234,15 +238,14 @@ private struct PaneStack: Layout {
     let layout: PaneLayout
     let shares: [Double]
     let fold: PaneLayout.Fold
+    let strip: Double
+    let gap: Double
     var from: (layout: PaneLayout, fold: PaneLayout.Fold)?
     var progress = 1.0
 
-    static func sizes(_ layout: PaneLayout, _ fold: PaneLayout.Fold, room: CGFloat) -> (widths: [Double], gaps: [Double]) {
+    func sizes(_ layout: PaneLayout, _ fold: PaneLayout.Fold, room: CGFloat) -> (widths: [Double], gaps: [Double]) {
         let drawn = fold.count == layout.panes.count ? fold : layout.unfolded
-        return (
-            layout.widths(room: room, fold: drawn, minWidth: Theme.Size.paneMin, strip: Theme.Size.paneStrip, gap: PaneRow.gap),
-            drawn.gaps(PaneRow.gap)
-        )
+        return (layout.widths(room: room, fold: drawn, minWidth: Theme.Size.paneMin, strip: strip, gap: gap), drawn.gaps(gap))
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -260,16 +263,16 @@ private struct PaneStack: Layout {
     { nil }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var (widths, gaps) = Self.sizes(layout, fold, room: bounds.width)
+        var (widths, gaps) = sizes(layout, fold, room: bounds.width)
         if let from, progress < 1 {
-            let start = Self.sizes(from.layout, from.fold, room: bounds.width)
+            let start = sizes(from.layout, from.fold, room: bounds.width)
             widths = zip(start.widths, widths).map { $0 + ($1 - $0) * progress }
             gaps = zip(start.gaps, gaps).map { $0 + ($1 - $0) * progress }
         }
         var x = bounds.minX
         for (k, view) in subviews.enumerated() {
             let i = k / 2
-            let width = k % 2 == 0 ? (widths.indices.contains(i) ? widths[i] : 0) : (gaps.indices.contains(i) ? gaps[i] : PaneRow.gap)
+            let width = k % 2 == 0 ? (widths.indices.contains(i) ? widths[i] : 0) : (gaps.indices.contains(i) ? gaps[i] : gap)
             view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
             x += width
         }
@@ -293,7 +296,7 @@ private struct PaneScreenWidth: ViewModifier {
         guard let glide = panes.glide, glide.fold.folded.contains(index) else { return nil }
         guard !panes.folded.contains(index) else { return nil }
         let widths = panes.layout.widths(
-            room: sizes.row, fold: panes.fold, minWidth: Theme.Size.paneMin, strip: Theme.Size.paneStrip, gap: PaneRow.gap)
+            room: sizes.row, fold: panes.fold, minWidth: Theme.Size.paneMin, strip: panes.strip, gap: panes.gap)
         return widths.indices.contains(index) ? widths[index] : nil
     }
 }
@@ -330,7 +333,8 @@ private struct PaneDivider: View {
             }
             .accessibilityHidden(true)
         #else
-        Theme.Palette.line
+        // 칸이 둥근 패널이나 카드로 서므로 Mac처럼 틈을 칠하지 않는다. 터치로 잡을 자리만 넓힌다.
+        Color.clear
             .overlay { Color.clear.frame(width: Theme.Space.l).contentShape(.rect) }
             .accessibilityHidden(true)
         #endif

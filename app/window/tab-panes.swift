@@ -18,6 +18,12 @@ final class TabPanes {
     @ObservationIgnored private var width: Double?
     private(set) var fold: PaneLayout.Fold
     private(set) var glide: PaneGlide?
+    // iPhone은 접힌 칸에 폭을 주지 않고 위 막대의 칸 캡슐로만 바꾼다. 세로 띠는 390pt 폭에서 너무 많이 차지한다.
+    var hidesFolded = false {
+        didSet { if hidesFolded != oldValue { refold() } }
+    }
+    var strip: Double { hidesFolded ? 0 : Theme.Size.paneStrip }
+    var gap: Double { hidesFolded ? 0 : PaneRow.gap }
 
     init(_ navigator: Navigator, columns: ColumnPrefs? = nil, memory: ColumnMemory = .shared) {
         let layout = PaneLayout(navigator.current.link)
@@ -134,7 +140,7 @@ final class TabPanes {
 
     private func refold() {
         let new =
-            width.map { layout.fold(room: $0, minWidth: Theme.Size.paneMin, strip: Theme.Size.paneStrip, gap: PaneRow.gap) }
+            width.map { layout.fold(room: $0, minWidth: Theme.Size.paneMin, strip: strip, gap: gap) }
             ?? layout.unfolded
         if fold != new { fold = new }
     }

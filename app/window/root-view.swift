@@ -498,6 +498,10 @@ struct RootView: View {
                         Text(.rootSemesters).foregroundStyle(Theme.Palette.chromeText).frame(maxWidth: .infinity, alignment: .leading)
                             .rowTools(add: String(localized: .rootAddSemester)) { addingSemester = true }
                             .padding(.leading, Theme.Space.xs)
+                            #if os(iOS)
+                        // 행은 양쪽 16pt이고 머리의 기본 여백은 8pt라, 머리의 +가 학기 행의 +보다 8pt 오른쪽에 섰다.
+                        .padding(.trailing, Theme.Space.s)
+                            #endif
                     }
                 }
                 .overflowFade(.vertical)

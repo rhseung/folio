@@ -26,12 +26,29 @@ struct ItemPanel<Source: ItemMenuSource>: View {
 
     @ViewBuilder func row(_ row: MenuRow) -> some View {
         switch row.kind {
-        case .action(let action), .open(_, _, let action):
+        case .action(let action):
             Button {
                 run(action)
             } label: {
                 line(row)
             }.buttonStyle(.pointing(.plain)).disabled(row.disabled)
+        case .open(let link, let course, let action):
+            Button {
+                run(action)
+            } label: {
+                line(row)
+            }.buttonStyle(.pointing(.plain)).disabled(row.disabled)
+            // 오른쪽 클릭 메뉴(`MenuRowView`)와 같은 자리들이다. iPhone 시트에는 다른 길이 없어 빠지면 옆 칸을 열 수 없다.
+            if let link {
+                ForEach(LinkMenu.placements(multipleWindows: multipleWindows).filter { $0 == .tab || $0 == .beside }, id: \.self) {
+                    placement in
+                    Button {
+                        run { openLink(link, in: placement, course: course) }
+                    } label: {
+                        line(title: placement.title, symbol: placement.symbol)
+                    }.buttonStyle(.pointing(.plain)).disabled(row.disabled)
+                }
+            }
         case .check(let on, let set):
             Button {
                 run { set(!on) }
@@ -61,10 +78,14 @@ struct ItemPanel<Source: ItemMenuSource>: View {
     }
 
     func line(_ row: MenuRow, checked: Bool = false, more: Bool = false) -> some View {
+        line(title: row.title, symbol: row.symbol, destructive: row.role == .destructive, checked: checked, more: more)
+    }
+
+    func line(title: String, symbol: String, destructive: Bool = false, checked: Bool = false, more: Bool = false) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: row.symbol).frame(width: Theme.Size.smallIcon).accessibilityHidden(true)
-                .foregroundStyle(row.role == .destructive ? Theme.Palette.danger : Theme.Palette.textSecondary)
-            Text(row.title).foregroundStyle(row.role == .destructive ? Theme.Palette.danger : Theme.Palette.text).lineLimit(1)
+            Image(systemName: symbol).frame(width: Theme.Size.smallIcon).accessibilityHidden(true)
+                .foregroundStyle(destructive ? Theme.Palette.danger : Theme.Palette.textSecondary)
+            Text(title).foregroundStyle(destructive ? Theme.Palette.danger : Theme.Palette.text).lineLimit(1)
             Spacer(minLength: Theme.Space.s)
             if checked { Image(systemName: "checkmark").foregroundStyle(Theme.Palette.textSecondary).accessibilityHidden(true) }
             if more {

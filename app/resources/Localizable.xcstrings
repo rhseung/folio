@@ -18899,6 +18899,28 @@
         }
       }
     },
+    "panes.position": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "panes.switch-list": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열린 칸 %lld개 보기"
+          }
+        }
+      }
+    },
     "panes.more-count": {
       "extractionState": "manual",
       "localizations": {

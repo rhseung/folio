@@ -2,10 +2,13 @@
 import FolioDomain
 import SwiftUI
 
-struct PhoneBar<Tools: View>: View {
+struct PhoneBar<Center: View, Tools: View>: View {
     let title: String
     let trail: CrumbTrail
     let back: (() -> Void)?
+    // 가운데에 다른 것(칸 캡슐)이 서면 제목을 숨긴다. 양 옆에 나란히 두면 제목이 가운데에서 밀려난다.
+    var showsTitle = true
+    @ViewBuilder let center: Center
     @ViewBuilder let tools: Tools
 
     var body: some View {
@@ -17,7 +20,10 @@ struct PhoneBar<Tools: View>: View {
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity)
-            titleView.layoutPriority(1)
+            Group {
+                if showsTitle { titleView } else { center.fixedSize() }
+            }
+            .layoutPriority(1)
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
                 HStack(spacing: 0) { tools }
