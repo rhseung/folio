@@ -61,6 +61,26 @@ struct TabDragTests {
         #expect(tabs.dragging.shift(of: b) == 0)
     }
 
+    // 잡은 곳과 상관없이, 끄는 탭의 앞선 가장자리가 이웃의 가운데를 넘으면 자리가 바뀐다.
+    @Test func aTabSwapsWhenItsEdgePassesTheNeighboursMiddle() {
+        let tabs = window([grades, people, codes])
+        tabs.dragging.find = { [weak tabs] in (tabs?.dragging, $0) }
+        let (a, b) = (tabs.ids[0], tabs.ids[1])
+        for grab in [CGFloat(5), 60, 115] {
+            pull(tabs, .tab(a), from: CGPoint(x: grab, y: 16), to: CGPoint(x: grab + 60, y: 16))
+            #expect(tabs.dragging.slot == 0)
+            pull(tabs, .tab(a), from: CGPoint(x: grab, y: 16), to: CGPoint(x: grab + 80, y: 16))
+            #expect(tabs.dragging.slot == 1)
+            tabs.dragging.cancel(.tab(a))
+        }
+        pull(tabs, .tab(b), from: CGPoint(x: 240, y: 16), to: CGPoint(x: 180, y: 16))
+        #expect(tabs.dragging.slot == 1)
+        tabs.dragging.ended(.tab(b), location: CGPoint(x: 160, y: 16))
+        #expect(tabs.ids[0] == a)
+        drop(tabs, .tab(b), from: CGPoint(x: 240, y: 16), to: CGPoint(x: 160, y: 16))
+        #expect(tabs.ids[0] == b)
+    }
+
     @Test func aTabDraggedBackwardsPushesItsNeighboursForward() {
         let tabs = window([grades, people, codes])
         tabs.dragging.find = { [weak tabs] in (tabs?.dragging, $0) }

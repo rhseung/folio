@@ -63,7 +63,12 @@ import AppKit
             } else { nil }
         TabDragHub.shared.show(place, in: target, caret: caret)
         let staying: Bool = if target === self, case .strip = place { true } else { false }
-        let slot: Int? = if !isPane(item), target === self, case .strip(let i) = place { i } else { nil }
+        let slot: Int? =
+            if !isPane(item), target === self, case .strip = place {
+                TabDrop.index(
+                    of: frame.offsetBy(dx: strip.minX + held(translation, frame), dy: strip.minY),
+                    from: frame.offsetBy(dx: strip.minX, dy: strip.minY), in: area, moving: item.tab)
+            } else { nil }
         if self.slot != slot { withAnimation(Theme.Motion.standard) { self.slot = slot } }
         if lifted == staying { withAnimation(Theme.Motion.quick) { lifted = !staying } }
         offset = slot == nil ? translation : held(translation, frame)
@@ -94,7 +99,7 @@ import AppKit
         switch resolve(item, at: point, in: target) {
         case .none: break
         case .strip(let i):
-            if case .tab(let id) = item, target === self { return settle(id, at: i) }
+            if case .tab(let id) = item, target === self { return settle(id, at: slot ?? i) }
             if let target { move(item, to: target) { $0.tabs.insert($1, at: i) } }
         case .merge(let drop):
             if case .tab(let id) = item, target === self {
