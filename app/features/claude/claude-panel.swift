@@ -22,6 +22,7 @@ struct ClaudePanel: View {
     @Environment(\.phoneShell) private var phone
     @FocusState private var renaming: Bool
     @State private var showingContext = false
+    @State private var showingWaiting = false
     // 과목이 없으면 과목 밖 대화다(오늘, 성적 같은 화면에서 연 패널).
     let course: LoadedCourse?
     let openNote: UUID?
@@ -30,6 +31,7 @@ struct ClaudePanel: View {
     var selection: ContextItem?
     @Binding var incoming: ContextAsk?
     let showNote: (UUID) -> Void
+    let showCourse: (UUID) -> Void
     let close: () -> Void
 
     var body: some View {
@@ -89,6 +91,20 @@ struct ClaudePanel: View {
     @ViewBuilder var chatPicker: some View {
         Combobox(selection: Binding(get: { model.chatID }, set: { model.select($0) }), options: model.chatOptions)
         Spacer()
+        // 대화를 읽는 중에도 다른 대화나 과목에서 기다리는 제안을 찾게 한다. 빈 화면의 목록은 대화를 열면 사라진다.
+        if model.waitingCount > 0 {
+            Button {
+                showingWaiting = true
+            } label: {
+                Badge(String(localized: .claudeWaitingCount(model.waitingCount)), tone: .accent)
+                    .frame(minHeight: phone ? Theme.Size.touchTarget : nil).contentShape(.rect)
+            }
+            .buttonStyle(.pointing(.plain))
+            .accessibilityLabel(Text(.claudeWaitingBadge(model.waitingCount)))
+            .popover(isPresented: $showingWaiting, arrowEdge: phone ? nil : .top) {
+                waitingChats.padding(Theme.Space.m).frame(minWidth: Theme.Size.popoverList)
+            }
+        }
         if model.chat != nil {
             Menu {
                 Button(.claudeChatRename, systemImage: "pencil") { model.startRenaming() }
@@ -264,7 +280,7 @@ struct ClaudePanel: View {
                     .foregroundStyle(Theme.Palette.textSecondary)
                     .multilineTextAlignment(.center)
                 if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.claude) }.padding(.top, Theme.Space.xs) }
-                if model.hasKey, !model.waitingChats.isEmpty { waitingChats }
+                if model.hasKey, model.waitingCount > 0 { waitingChats.padding(.top, Theme.Space.m) }
                 if model.hasKey, !model.recentChats.isEmpty { recentChats }
                 if model.away > 0 {
                     Text(.claudeChatsDownloading(model.away))
@@ -285,6 +301,7 @@ struct ClaudePanel: View {
                 HStack(spacing: Theme.Space.s) {
                     Button {
                         model.select(chat.id)
+                        showingWaiting = false
                     } label: {
                         HStack(spacing: Theme.Space.s) {
                             Text(chat.title).lineLimit(1).truncationMode(.tail)
@@ -297,8 +314,22 @@ struct ClaudePanel: View {
                         .buttonStyle(.ghost).font(Theme.Typeface.caption)
                 }
             }
+            ForEach(model.waitingCourses) { course in
+                HStack(spacing: Theme.Space.s) {
+                    Button {
+                        showingWaiting = false
+                        showCourse(course.id)
+                    } label: {
+                        HStack(spacing: Theme.Space.s) {
+                            Text(course.title).lineLimit(1).truncationMode(.tail)
+                            Badge(String(localized: .claudeWaitingCount(course.count)), tone: .accent)
+                        }
+                    }
+                    .buttonStyle(.ghost)
+                    Spacer(minLength: 0)
+                }
+            }
         }
-        .padding(.top, Theme.Space.m)
     }
 
     var recentChats: some View {

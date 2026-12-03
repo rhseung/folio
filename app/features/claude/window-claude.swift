@@ -67,6 +67,8 @@ struct WindowClaude: View {
             showNote: { id in
                 if let course = target.course { openLink(panes.focused)(AppLink(.note, id), course: course) }
             },
+            // 과목으로 가면 패널이 그 과목의 것으로 바뀌어, 거기서 기다리는 대화를 고른다.
+            showCourse: { id in openLink(panes.focused)(AppLink(.course, id), course: id) },
             close: { shown = false }
         )
         // 과목마다 패널을 따로 둔다. 초점을 옮겨도 패널 하나를 유지하면 한 과목에서 더한 맥락(`added`,

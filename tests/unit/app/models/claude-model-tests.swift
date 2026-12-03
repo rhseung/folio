@@ -422,6 +422,26 @@ struct ClaudeModelTests {
         #expect(workspace.course(graphTheory)?.file.exams.isEmpty == true)
     }
 
+    @Test func thePanelOutsideCoursesNamesTheCoursesWithWaitingProposals() async throws {
+        let workspace = try fixtureWorkspace()
+        let course = try #require(workspace.course(graphTheory))
+        var waiting = Chat(device: workspace.device, at: .now, title: "퀴즈 넣기")
+        let add = ActionProposal(command: ExamAdd.command, input: try JSONValue(ExamAdd(course: graphTheory, title: "퀴즈 1")))
+        waiting.messages = [ChatMessage(role: .assistant, text: "", at: .now, proposals: [add])]
+        try course.store.save(StoredDocument(new: waiting))
+
+        let outside = ClaudeModel(workspace: workspace)
+        await outside.load(nil)
+        #expect(outside.waitingChats.isEmpty)
+        #expect(outside.waitingCourses == [ClaudeModel.WaitingCourse(id: graphTheory, title: course.title, count: 1)])
+        #expect(outside.waitingCount == 1)
+
+        let inside = ClaudeModel(workspace: workspace)
+        await inside.load(course)
+        #expect(inside.waitingCourses.isEmpty)
+        #expect(inside.waitingCount == 1)
+    }
+
     @Test func applyingAllRunsInTheAnswersOrder() async throws {
         let workspace = try fixtureWorkspace()
         let model = ClaudeModel(workspace: workspace)

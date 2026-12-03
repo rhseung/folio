@@ -169,6 +169,7 @@ final class ClaudeModel {
     // 없는 대화는 기다리지 않고, 내려받기가 끝나는 대로 다시 읽어 채운다.
     func load(_ course: LoadedCourse?) async {
         notes = course.map(Self.notes) ?? []
+        if course == nil { await loadElsewhere() }
         guard let folder = folder(course) else { return }
         while !Task.isCancelled {
             let before = edits
@@ -214,7 +215,34 @@ final class ClaudeModel {
         }
     }
 
-    var waitingCount: Int { waitingChats.map(\.count).reduce(0, +) }
+    // 과목 밖 패널(오늘, 성적)은 과목의 대화를 열 수 없다. 그래도 제안이 어느 과목에서 기다리는지는 여기서 보여야
+    // 그 과목으로 간다. 과목 패널은 채우지 않는다.
+    struct WaitingCourse: Identifiable, Equatable {
+        var id: UUID
+        var title: String
+        var count: Int
+    }
+
+    private var elsewhere: [UUID: [Chat]] = [:]
+
+    private func loadElsewhere() async {
+        let folders = workspace.courses.map { ($0.id, $0.store.chatFolder) }
+        let read = await Task.detached(priority: .userInitiated) {
+            folders.map { ($0.0, $0.1.available().chats.map(\.model)) }
+        }.value
+        guard !Task.isCancelled else { return }
+        elsewhere = Dictionary(read, uniquingKeysWith: { a, _ in a })
+    }
+
+    var waitingCourses: [WaitingCourse] {
+        let applied = Set(workspace.courses.flatMap { $0.file.appliedProposals ?? [] })
+        return workspace.courses.compactMap { course in
+            let count = (elsewhere[course.id] ?? []).map { $0.markingApplied(applied).waiting(targets: Actions.targets).count }.reduce(0, +)
+            return count == 0 ? nil : WaitingCourse(id: course.id, title: course.title, count: count)
+        }
+    }
+
+    var waitingCount: Int { waitingChats.map(\.count).reduce(0, +) + waitingCourses.map(\.count).reduce(0, +) }
 
     func dismissWaiting(in chat: UUID, course: LoadedCourse?) {
         guard answering != chat, applying.isEmpty, var doc = document(chat) else { return }
@@ -1085,8 +1113,8 @@ final class ClaudeModel {
         func mix(_ color: String, _ opacity: Double) -> String {
             "color-mix(in srgb, var(--\(color)) \(Int((opacity * 100).rounded()))%, transparent)"
         }
-        let wash = mix("text", Theme.Opacity.wash), tint = mix("accent", Theme.Opacity.tint), onFill = mix("on-fill", Theme.Opacity.onTint)
-        let bubble = mix("accent-fill", Theme.Opacity.bubble)
+        let wash = mix("text", Theme.Opacity.wash), tint = mix("accent", Theme.Opacity.tint)
+        let bubble = mix("accent", Theme.Opacity.bubble)
         return """
             :root { font-size: 14px; } html, body.note { height: 100%; margin: 0; padding: 0; max-width: none; overflow: hidden; --body: 14px; }
             .chat { --wash: \(wash); --fill: var(--wash); --code-fill: var(--wash);
@@ -1094,9 +1122,7 @@ final class ClaudeModel {
             .msg > :first-child, .user > :first-child { margin-top: 0; } .msg > :last-child, .user > :last-child { margin-bottom: 0; }
             .msg h1 { font-size: 19px; } .msg h2 { font-size: 16px; margin-top: 18px; }
             .mine { display: flex; flex-direction: column; align-items: flex-end; }
-            .user { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: \(bubble); color: var(--on-fill);
-              --text: var(--on-fill); --wash: \(onFill); --fill: var(--wash); --code-fill: var(--wash); }
-            .user a, .user a.wikilink.missing { color: inherit; background-image: none; text-decoration: underline; }
+            .user { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: \(bubble); }
             .actions { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
             .actions:has(.ends a) { margin-top: 6px; }
             .actions .icons, .mine .actions { display: flex; gap: 2px; }
