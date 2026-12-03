@@ -129,7 +129,7 @@ final class ClaudeModel {
             + chats.map { chat in
                 SelectOption(
                     id: Optional(chat.model.id), label: chat.model.title,
-                    detail: waiting[chat.model.id].map { String(localized: .claudeWaitingCount($0)) })
+                    badge: waiting[chat.model.id].map { String(localized: .claudeWaitingCount($0)) })
             }
     }
 

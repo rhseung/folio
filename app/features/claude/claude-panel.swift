@@ -102,7 +102,7 @@ struct ClaudePanel: View {
             .buttonStyle(.pointing(.plain))
             .accessibilityLabel(Text(.claudeWaitingBadge(model.waitingCount)))
             .popover(isPresented: $showingWaiting, arrowEdge: phone ? nil : .top) {
-                waitingChats.padding(Theme.Space.m).frame(minWidth: Theme.Size.popoverList)
+                waitingChats.padding(Theme.Space.m).frame(width: Theme.Size.feed.width)
             }
         }
         if model.chat != nil {
@@ -269,77 +269,70 @@ struct ClaudePanel: View {
                 openNote: { title in if let id = model.noteId(titled: title, course: course) { showNote(id) } },
                 onAction: { model.handle($0, course: course) })
         } else {
-            VStack(spacing: Theme.Space.s) {
-                Image(systemName: model.hasKey ? "sparkle" : "key")
-                    .font(Theme.Glyph.large.weight(.semibold))
-                    .foregroundStyle(model.hasKey ? accent.ink : Theme.Palette.textTertiary)
-                Text(model.hasKey ? (course == nil ? .claudeEmptyTitleGeneral : .claudeEmptyTitle) : .claudeSetupTitle)
-                    .font(Theme.Typeface.bodyStrong)
-                Text(model.hasKey ? .claudeEmptyDetail : .claudeSetupDetail)
-                    .font(Theme.Typeface.caption)
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .multilineTextAlignment(.center)
-                if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.claude) }.padding(.top, Theme.Space.xs) }
-                if model.hasKey, model.waitingCount > 0 { waitingChats.padding(.top, Theme.Space.m) }
-                if model.hasKey, !model.recentChats.isEmpty { recentChats }
-                if model.away > 0 {
-                    Text(.claudeChatsDownloading(model.away))
-                        .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
-                        .padding(.top, Theme.Space.s)
+            // 기다리는 대화가 많으면 목록이 패널보다 길어진다. 짧을 때는 가운데에 두고 길면 굴린다.
+            GeometryReader { room in
+                ScrollView {
+                    VStack(spacing: Theme.Space.l) {
+                        hero
+                        if model.hasKey, model.waitingCount > 0 { waitingChats }
+                        if model.hasKey, !model.recentChats.isEmpty { recentChats }
+                        if model.away > 0 {
+                            Text(.claudeChatsDownloading(model.away))
+                                .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                        }
+                    }
+                    .padding(Theme.Space.l)
+                    .frame(maxWidth: .infinity, minHeight: room.size.height)
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(Theme.Space.xl)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    var hero: some View {
+        VStack(spacing: Theme.Space.s) {
+            Image(systemName: model.hasKey ? "sparkle" : "key")
+                .font(Theme.Glyph.large.weight(.semibold))
+                .foregroundStyle(model.hasKey ? accent.ink : Theme.Palette.textTertiary)
+                .accessibilityHidden(true)
+            Text(model.hasKey ? (course == nil ? .claudeEmptyTitleGeneral : .claudeEmptyTitle) : .claudeSetupTitle)
+                .font(Theme.Typeface.bodyStrong)
+            Text(model.hasKey ? .claudeEmptyDetail : .claudeSetupDetail)
+                .font(Theme.Typeface.caption)
+                .foregroundStyle(Theme.Palette.textSecondary)
+                .multilineTextAlignment(.center)
+            if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.claude) }.padding(.top, Theme.Space.xs) }
+        }
+        .padding(.horizontal, Theme.Space.m)
     }
 
     // 대화를 떠나면 그 대화의 제안이 보이지 않는다. 기다리는 제안이 있는 대화를 여기 모아, 가서 승인하거나 한 번에 거절하게 한다.
     var waitingChats: some View {
-        VStack(spacing: Theme.Space.xs) {
-            Caption(String(localized: .claudeWaitingTitle))
+        PanelSection(title: String(localized: .claudeWaitingTitle)) {
             ForEach(model.waitingChats) { chat in
-                HStack(spacing: Theme.Space.s) {
-                    Button {
+                PanelRow(
+                    icon: "bubble.left", title: chat.title, badge: String(chat.count),
+                    dismiss: { model.dismissWaiting(in: chat.id, course: course) },
+                    action: {
                         model.select(chat.id)
                         showingWaiting = false
-                    } label: {
-                        HStack(spacing: Theme.Space.s) {
-                            Text(chat.title).lineLimit(1).truncationMode(.tail)
-                            Badge(String(localized: .claudeWaitingCount(chat.count)), tone: .accent)
-                        }
-                    }
-                    .buttonStyle(.ghost)
-                    Spacer(minLength: 0)
-                    Button(.claudeProposalDismissAll) { model.dismissWaiting(in: chat.id, course: course) }
-                        .buttonStyle(.ghost).font(Theme.Typeface.caption)
-                }
+                    })
             }
-            ForEach(model.waitingCourses) { course in
-                HStack(spacing: Theme.Space.s) {
-                    Button {
-                        showingWaiting = false
-                        showCourse(course.id)
-                    } label: {
-                        HStack(spacing: Theme.Space.s) {
-                            Text(course.title).lineLimit(1).truncationMode(.tail)
-                            Badge(String(localized: .claudeWaitingCount(course.count)), tone: .accent)
-                        }
-                    }
-                    .buttonStyle(.ghost)
-                    Spacer(minLength: 0)
+            ForEach(model.waitingCourses) { waiting in
+                PanelRow(icon: "book.closed", title: waiting.title, badge: String(waiting.count), leaves: true) {
+                    showingWaiting = false
+                    showCourse(waiting.id)
                 }
             }
         }
     }
 
     var recentChats: some View {
-        VStack(spacing: Theme.Space.xs) {
-            Caption(String(localized: .claudeRecent))
+        PanelSection(title: String(localized: .claudeRecent)) {
             ForEach(model.recentChats) { chat in
-                Button(chat.label) { model.select(chat.id) }.buttonStyle(.ghost)
+                PanelRow(icon: "clock", title: chat.label) { model.select(chat.id) }
             }
         }
-        .padding(.top, Theme.Space.m)
     }
 
     var statusLine: some View {
@@ -369,6 +362,63 @@ struct ClaudePanel: View {
         case .related: "paperclip"
         case .search: "magnifyingglass"
         }
+    }
+}
+
+// 빈 화면과 제안 팝오버의 목록이다. 줄은 폭을 다 쓰고 제목은 왼쪽, 수는 줄 끝에 둔다. 가운데 정렬한 줄은 길이가
+// 제각각이라 목록으로 읽히지 않았다.
+private struct PanelSection<Rows: View>: View {
+    let title: String
+    @ViewBuilder var rows: Rows
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Caption(title).padding(.leading, Theme.Space.m)
+            VStack(spacing: 0) { rows }
+                .padding(.vertical, Theme.Space.xs)
+                .surface(Theme.Palette.fill, in: .rect(cornerRadius: Theme.Radius.card))
+        }
+    }
+}
+
+private struct PanelRow: View {
+    let icon: String
+    let title: String
+    var badge: String?
+    // 다른 화면으로 가는 줄이다.
+    var leaves = false
+    var dismiss: (() -> Void)?
+    let action: () -> Void
+    @Environment(\.phoneShell) private var phone
+
+    var body: some View {
+        HStack(spacing: Theme.Space.xs) {
+            Button(action: action) {
+                HStack(spacing: Theme.Space.s) {
+                    Image(systemName: icon).font(Theme.Glyph.regular).foregroundStyle(Theme.Palette.textTertiary)
+                        .accessibilityHidden(true)
+                    Text(title).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: Theme.Space.s)
+                    if let badge { Badge(badge, tone: .accent) }
+                    if leaves {
+                        Image(systemName: "chevron.right").font(Theme.Glyph.regular).foregroundStyle(Theme.Palette.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.vertical, Theme.Space.s)
+                .frame(minHeight: phone ? Theme.Size.touchTarget : nil)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pointing(.plain))
+            if let dismiss {
+                Button(action: dismiss) {
+                    Image(systemName: "xmark").accessibilityLabel(Text(.claudeProposalDismissAll))
+                }
+                .buttonStyle(.ghost)
+                .help(Text(.claudeProposalDismissAll))
+            }
+        }
+        .padding(.horizontal, Theme.Space.m)
     }
 }
 

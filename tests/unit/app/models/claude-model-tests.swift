@@ -412,8 +412,8 @@ struct ClaudeModelTests {
         await model.load(course)
         #expect(model.waitingChats == [ClaudeModel.WaitingChat(id: waiting.id, title: "퀴즈 넣기", count: 2)])
         #expect(model.waitingCount == 2)
-        #expect(model.chatOptions.first { $0.id == waiting.id }?.detail == "제안 2개")
-        #expect(model.chatOptions.first { $0.id == done.id }?.detail == nil)
+        #expect(model.chatOptions.first { $0.id == waiting.id }?.badge == "제안 2개")
+        #expect(model.chatOptions.first { $0.id == done.id }?.badge == nil)
 
         model.dismissWaiting(in: waiting.id, course: course)
         #expect(model.waitingChats.isEmpty)

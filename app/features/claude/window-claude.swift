@@ -106,7 +106,9 @@ struct WindowClaude: View {
                     .overlay(alignment: .topTrailing) {
                         // 대화를 떠나면 그 대화의 제안이 보이지 않으므로, 승인을 기다리는 수를 단추에 남긴다.
                         if waiting > 0, !shown {
-                            Badge(String(waiting), tone: .accent, solid: true).accessibilityHidden(true)
+                            // 단추의 아이콘을 가리지 않도록 모서리 밖으로 내고, 뒤가 비치는 옅은 칩으로 둔다.
+                            Badge(String(waiting), tone: .accent).offset(x: Theme.Space.s, y: -Theme.Space.s)
+                                .accessibilityHidden(true)
                         } else if selection != nil, !shown {
                             Circle().fill(accent.color).frame(width: Theme.Size.smallDot, height: Theme.Size.smallDot).padding(
                                 Theme.Space.s

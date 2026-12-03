@@ -127,6 +127,7 @@ struct CommandList<ID: Hashable, Label: View>: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if let badge = o.badge { Badge(badge, tone: .accent) }
             }
             .padding(.leading, Theme.Space.m + CGFloat(o.depth) * Theme.Space.m)
             .padding(.trailing, Theme.Space.m)
