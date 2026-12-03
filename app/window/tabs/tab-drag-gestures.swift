@@ -18,12 +18,16 @@ private struct TabDragGesture: ViewModifier {
 
     func body(content: Content) -> some View {
         let moving = drag.dragged == item
+        // 줄 안에서 끄는 탭은 조금 커지고 그림자가 져서 이웃 위에 떠 보인다. 줄을 떠나면 흐려지는 것으로 대신한다.
+        let floating = moving && !drag.lifted
         content
+            // 배율과 그림자만 이 값으로 애니메이션한다. offset보다 안쪽에 두어 끄는 거리는 여기에 걸리지 않는다. 놓을 때의
+            // 애니메이션에 맡기면 배율만 한 번에 풀려, 놓은 탭이 한 프레임 옆으로 밀렸다 돌아왔다.
+            .scaleEffect(floating ? Theme.Motion.liftScale : 1)
+            .shadow(Theme.Shadow.lifted, shown: floating)
+            .animation(Theme.Motion.quick, value: floating)
             .offset(x: moving ? drag.offset : shift)
             .opacity(moving && drag.lifted ? Theme.Opacity.soft : 1)
-            // 줄 안에서 끄는 탭은 조금 커지고 그림자가 져서 이웃 위에 떠 보인다. 줄을 떠나면 흐려지는 것으로 대신한다.
-            .scaleEffect(moving && !drag.lifted ? Theme.Motion.liftScale : 1)
-            .shadow(Theme.Shadow.lifted, shown: moving && !drag.lifted)
             // offset 밖에서 잰다. 끄는 탭의 자리는 줄이 놓은 자리여야 끄는 거리에서 offset을 다시 셀 수 있다.
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .named(TabBar.space))
