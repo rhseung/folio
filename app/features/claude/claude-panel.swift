@@ -21,6 +21,7 @@ struct ClaudePanel: View {
     @Environment(\.screenRequests) private var requests
     @Environment(\.phoneShell) private var phone
     @FocusState private var renaming: Bool
+    @State private var showingContext = false
     // 과목이 없으면 과목 밖 대화다(오늘, 성적 같은 화면에서 연 패널).
     let course: LoadedCourse?
     let openNote: UUID?
@@ -38,9 +39,9 @@ struct ClaudePanel: View {
         VStack(spacing: 0) {
             if !compact {
                 header
-                contextList(built)
+                contextLine(built)
                     .padding(.horizontal, Theme.Space.m)
-                    .padding(.bottom, Theme.Space.m)
+                    .padding(.bottom, Theme.Space.s)
                 Theme.Palette.lineSoft.frame(height: 1)
                 conversation
             }
@@ -50,7 +51,7 @@ struct ClaudePanel: View {
         .font(Theme.Typeface.body)
         .foregroundStyle(Theme.Palette.text)
         .task(id: course?.id) {
-            model.load(course)
+            await model.load(course)
             if requests.contains(.latestChat), model.chatID == nil { model.select(model.chats.first?.model.id) }
         }
         .task(id: [openNote] + alsoOpen.map(Optional.some)) { model.loadOpenNote(openNote, alsoOpen: alsoOpen, course: course) }
@@ -150,21 +151,38 @@ struct ClaudePanel: View {
         .accessibilityLabel(Text(.commonCancel))
     }
 
+    // 맥락은 한 줄만 차지한다. 항목마다 한 줄씩 쌓으면 항목이 늘수록 대화가 가려졌다. 항목은 아이콘을 포개어 보이고,
+    // 누르면 목록이 떠서 거기서 토큰 수를 보고 뺀다.
+    func contextLine(_ built: BuiltContext) -> some View {
+        let items = built.included + built.dropped
+        return HStack(spacing: Theme.Space.s) {
+            Button {
+                showingContext = true
+            } label: {
+                HStack(spacing: Theme.Space.s) {
+                    Caption(String(localized: .claudeContext))
+                    ContextStack(items: items, dropped: built.dropped)
+                }
+                .frame(minHeight: phone ? Theme.Size.touchTarget : nil)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pointing(.plain))
+            .accessibilityLabel(Text(.claudeContextCount(items.count)))
+            .popover(isPresented: $showingContext, arrowEdge: phone ? nil : .top) { contextList(built) }
+            Spacer(minLength: Theme.Space.xs)
+            Text(model.tokens(built))
+                .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).monospacedDigit().lineLimit(1)
+            #if os(iOS)
+            PasteButton(supportedContentTypes: [.image]) { providers in model.paste(providers) }
+                .labelStyle(.iconOnly).buttonBorderShape(.capsule).controlSize(.small)
+            #endif
+            if course != nil { addMenu }
+        }
+        .padding(.horizontal, Theme.Space.xs)
+    }
+
     func contextList(_ built: BuiltContext) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            HStack(spacing: Theme.Space.s) {
-                Caption(String(localized: .claudeContext))
-                Spacer()
-                Text(model.tokens(built))
-                    .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).monospacedDigit()
-                #if os(iOS)
-                PasteButton(supportedContentTypes: [.image]) { providers in model.paste(providers) }
-                    .labelStyle(.iconOnly).buttonBorderShape(.capsule).controlSize(.small)
-                #endif
-                if course != nil { addMenu }
-            }
-            .padding(.horizontal, Theme.Space.xs)
-            .padding(.bottom, Theme.Space.xxs)
             ScrollView {
                 VStack(spacing: Theme.Space.xs) {
                     ForEach(built.included + built.dropped) { item in
@@ -181,6 +199,9 @@ struct ClaudePanel: View {
                     .padding(.horizontal, Theme.Space.xs)
             }
         }
+        .padding(Theme.Space.m)
+        .frame(width: Theme.Size.claudePanel - Theme.Space.xl)
+        .presentationCompactAdaptation(.popover)
     }
 
     func contextRow(_ item: ContextItem, dropped: Bool) -> some View {
@@ -243,11 +264,41 @@ struct ClaudePanel: View {
                     .foregroundStyle(Theme.Palette.textSecondary)
                     .multilineTextAlignment(.center)
                 if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.claude) }.padding(.top, Theme.Space.xs) }
+                if model.hasKey, !model.waitingChats.isEmpty { waitingChats }
                 if model.hasKey, !model.recentChats.isEmpty { recentChats }
+                if model.away > 0 {
+                    Text(.claudeChatsDownloading(model.away))
+                        .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                        .padding(.top, Theme.Space.s)
+                }
             }
             .padding(Theme.Space.xl)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    // 대화를 떠나면 그 대화의 제안이 보이지 않는다. 기다리는 제안이 있는 대화를 여기 모아, 가서 승인하거나 한 번에 거절하게 한다.
+    var waitingChats: some View {
+        VStack(spacing: Theme.Space.xs) {
+            Caption(String(localized: .claudeWaitingTitle))
+            ForEach(model.waitingChats) { chat in
+                HStack(spacing: Theme.Space.s) {
+                    Button {
+                        model.select(chat.id)
+                    } label: {
+                        HStack(spacing: Theme.Space.s) {
+                            Text(chat.title).lineLimit(1).truncationMode(.tail)
+                            Badge(String(localized: .claudeWaitingCount(chat.count)), tone: .accent)
+                        }
+                    }
+                    .buttonStyle(.ghost)
+                    Spacer(minLength: 0)
+                    Button(.claudeProposalDismissAll) { model.dismissWaiting(in: chat.id, course: course) }
+                        .buttonStyle(.ghost).font(Theme.Typeface.caption)
+                }
+            }
+        }
+        .padding(.top, Theme.Space.m)
     }
 
     var recentChats: some View {
@@ -287,5 +338,34 @@ struct ClaudePanel: View {
         case .related: "paperclip"
         case .search: "magnifyingglass"
         }
+    }
+}
+
+private struct ContextStack: View {
+    let items: [ContextItem]
+    let dropped: [ContextItem]
+
+    static let shown = 5
+
+    var body: some View {
+        HStack(spacing: -Theme.Space.s) {
+            ForEach(Array(items.prefix(Self.shown).enumerated()), id: \.element.id) { i, item in
+                Image(systemName: ClaudePanel.symbol(item.tier))
+                    .accessibilityHidden(true)
+                    .font(Theme.Glyph.small)
+                    .foregroundStyle(dropped.contains(item) ? Theme.Palette.warning : Theme.Palette.textSecondary)
+                    .frame(width: Theme.Size.tile, height: Theme.Size.tile)
+                    // 포갠 원은 아래 원을 가려야 한다. 유리 위의 옅은 바탕(`surface`)은 비쳐서 겹친 자리가 얼룩진다.
+                    .background(Theme.Palette.card, in: .circle)
+                    .overlay { Circle().strokeBorder(Theme.Palette.lineSoft) }
+                    .zIndex(Double(items.count - i))
+            }
+            if items.count > Self.shown {
+                Text(verbatim: "+\(items.count - Self.shown)")
+                    .font(Theme.Typeface.caption).monospacedDigit().foregroundStyle(Theme.Palette.textTertiary)
+                    .padding(.leading, Theme.Space.m)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

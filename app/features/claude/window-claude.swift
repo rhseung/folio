@@ -27,6 +27,10 @@ struct WindowClaude: View {
             if phone { sheet(target, accent) } else { floating(target, accent) }
         }
         .courseAccent(accent)
+        // 패널을 열기 전에도 단추가 기다리는 제안 수를 보이도록 과목에 들어오면 대화를 읽어 둔다. main actor 밖에서 읽는다.
+        .task(id: target.course) {
+            await models.load(target.course, workspace: workspace)
+        }
     }
 
     // iPhone은 위 막대의 단추가 여는 시트다. 링크를 따라가면 시트가 화면을 가리므로 닫는다.
@@ -71,7 +75,8 @@ struct WindowClaude: View {
     }
 
     func floating(_ target: Target, _ accent: CourseAccent) -> some View {
-        VStack(alignment: .trailing, spacing: Theme.Space.m) {
+        let waiting = models.model(for: target.course, workspace: workspace).waitingCount
+        return VStack(alignment: .trailing, spacing: Theme.Space.m) {
             if shown {
                 let model = models.model(for: target.course, workspace: workspace)
                 panel(target, model: model)
@@ -97,7 +102,10 @@ struct WindowClaude: View {
                     .glassEffect(.regular.interactive(), in: .circle)
                     // 고른 글이 맥락에 실려 기다리고 있다는 표시다. 패널을 열면 그 글이 "선택" 항목으로 보인다.
                     .overlay(alignment: .topTrailing) {
-                        if selection != nil, !shown {
+                        // 대화를 떠나면 그 대화의 제안이 보이지 않으므로, 승인을 기다리는 수를 단추에 남긴다.
+                        if waiting > 0, !shown {
+                            Badge(String(waiting), tone: .accent, solid: true).accessibilityHidden(true)
+                        } else if selection != nil, !shown {
                             Circle().fill(accent.color).frame(width: Theme.Size.smallDot, height: Theme.Size.smallDot).padding(
                                 Theme.Space.s
                             )
@@ -110,6 +118,7 @@ struct WindowClaude: View {
             .shortcut(front ? .toggleClaude : nil)
             .help(String(localized: shown ? .courseClaudeClose : .courseClaudeAsk))
             .accessibilityLabel(shown ? String(localized: .courseClaudeClose) : "Claude")
+            .accessibilityValue(waiting > 0 && !shown ? String(localized: .claudeWaitingBadge(waiting)) : "")
         }
         .padding(Theme.Space.l)
         .animation(Theme.Motion.standard, value: shown)

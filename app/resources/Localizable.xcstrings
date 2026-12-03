@@ -26202,6 +26202,61 @@
           }
         }
       }
+    },
+    "claude.waiting.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "승인을 기다리는 제안"
+          }
+        }
+      }
+    },
+    "claude.waiting.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제안 %lld개"
+          }
+        }
+      }
+    },
+    "claude.waiting.badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "승인을 기다리는 제안 %lld개"
+          }
+        }
+      }
+    },
+    "claude.chats.downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 %lld개를 iCloud에서 내려받는 중"
+          }
+        }
+      }
+    },
+    "claude.context.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보낼 맥락 %lld개"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
