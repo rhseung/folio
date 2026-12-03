@@ -20,6 +20,8 @@ final class WindowTabs {
     @ObservationIgnored var policy = WindowTabs.keep
     @ObservationIgnored var contentFrame: CGRect = .zero
     var drop: MergeDrop?
+    // 합치려고 함께 고른 탭이다. 고른 탭이 바뀌면 그때의 표시는 쓰지 않는다.
+    private var marks: (from: UUID, ids: Set<UUID>)?
     private(set) var phone: [PhoneTab: UUID] = [:]
     @ObservationIgnored private(set) lazy var dragging = TabDrag(tabs: self)
 
@@ -118,6 +120,25 @@ final class WindowTabs {
     func closeOthers(than id: UUID) {
         strip.closeOthers(than: id)
         tabs = tabs.filter { $0.key == id }
+    }
+
+    var marked: Set<UUID> {
+        guard let marks, marks.from == selected else { return [] }
+        return marks.ids.intersection(strip.tabs).subtracting([selected])
+    }
+
+    func mark(_ id: UUID) {
+        guard id != selected, tabs[id] != nil else { return }
+        marks = (selected, marked.symmetricDifference([id]))
+    }
+
+    // 고른 탭과 함께 고른 탭을 탭 줄의 순서대로 한 탭의 칸으로 모은다.
+    func mergeMarked(into target: UUID) {
+        let group = strip.tabs.filter { $0 == selected || marked.contains($0) }
+        guard group.count > 1, let at = group.firstIndex(of: target) else { return }
+        for id in group[..<at].reversed() { merge(id, into: target, at: .leading) }
+        for id in group[(at + 1)...] { merge(id, into: target, at: .trailing) }
+        marks = nil
     }
 
     func canMerge(_ id: UUID, into target: UUID) -> Bool {
@@ -250,9 +271,8 @@ extension Workspace {
 
     private func crumb(_ place: AppLink.Kind) -> Crumb { Crumb(title: place.place?.title ?? "", symbol: place.place?.symbol) }
 
-    // 오늘 탭은 아이콘만 보인다. 항목은 그 이름을, 장소와 과목 페이지는 위치 표시의 이름을 보인다.
-    func tabTitle(of entry: Navigator.Entry) -> String? {
-        guard entry.link.kind != .today else { return nil }
+    // 항목은 그 이름을, 장소와 과목 페이지는 위치 표시의 이름을 보인다.
+    func tabTitle(of entry: Navigator.Entry) -> String {
         if let name = linkName(of: entry), name.namesItem { return name.text }
         return placeCrumb(of: entry).title
     }

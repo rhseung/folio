@@ -235,7 +235,7 @@ struct TabTitleTests {
         let course = try #require(workspace.course(graphTheory))
         #expect(workspace.tabTitle(of: Navigator.Entry(link: .course(graphTheory, page: .notes), course: graphTheory)) == course.title)
         #expect(workspace.tabTitle(of: Navigator.Entry(link: .place(.grades))) == String(localized: .rootNavGrades))
-        #expect(workspace.tabTitle(of: Navigator.Entry(link: .place(.today))) == nil)
+        #expect(workspace.tabTitle(of: Navigator.Entry(link: .place(.today))) == String(localized: .rootNavToday))
     }
 
     @Test func aCourseTabWearsTheCoursesMarkAndColor() throws {

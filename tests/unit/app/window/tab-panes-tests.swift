@@ -185,6 +185,39 @@ struct TabPanesTests {
         #expect(tabs.front?.navigators.map(\.current) == [people, grades])
     }
 
+    @Test func markedTabsJoinTheClickedTabInTabOrder() throws {
+        let tabs = WindowTabs(TabPanes(Navigator(grades)))
+        let first = tabs.selected
+        tabs.open(TabPanes(Navigator(people)))
+        let second = tabs.selected
+        tabs.open(TabPanes(Navigator(codes)))
+        let third = tabs.selected
+        tabs.open(TabPanes(Navigator(settings)))
+        tabs.select(second)
+        tabs.mark(first)
+        tabs.mark(third)
+        tabs.mark(second)
+        #expect(tabs.marked == [first, third])
+        tabs.mergeMarked(into: third)
+        #expect(tabs.ids.count == 2 && tabs.selected == third && tabs.marked.isEmpty)
+        #expect(tabs.front?.navigators.map(\.current) == [grades, people, codes])
+    }
+
+    @Test func marksGoWhenAnotherTabIsSelected() throws {
+        let tabs = WindowTabs(TabPanes(Navigator(grades)))
+        tabs.open(TabPanes(Navigator(people)))
+        let second = tabs.selected
+        tabs.open(TabPanes(Navigator(codes)))
+        tabs.mark(second)
+        tabs.mark(second)
+        #expect(tabs.marked.isEmpty)
+        tabs.mark(second)
+        tabs.select(second)
+        #expect(tabs.marked.isEmpty)
+        tabs.mergeMarked(into: second)
+        #expect(tabs.ids.count == 3)
+    }
+
     @Test func aTabJoinsHoweverManyPanesEitherHas() throws {
         let tabs = WindowTabs(TabPanes(Navigator(grades)))
         let target = tabs.selected
