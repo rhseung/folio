@@ -23,7 +23,8 @@ struct PhonePage<Tools: View>: View {
     var title: String { workspace.paneMark(of: navigator.current, trail: panes.focusedTrail).title }
 
     var body: some View {
-        PaneRow(workspace: workspace, panes: panes, front: front, openLink: openLink, play: play, claudeShown: $claude)
+        PaneRow(workspace: workspace, panes: panes, openLink: openLink, play: play, claudeShown: $claude)
+            .environment(\.tabFront, front)
             .environment(\.phoneShell, true)
             .environment(\.pageGutter, Theme.Space.l)
             .safeAreaBar(edge: .top, spacing: 0) {

@@ -5,7 +5,6 @@ import SwiftUI
 struct PaneRow: View {
     let workspace: Workspace
     let panes: TabPanes
-    let front: Bool
     let openLink: (Navigator) -> OpenLinkAction
     var play: (UUID, (@MainActor () -> Void)?) -> Void = { _, _ in }
     var newTab: ((Navigator, ColumnPrefs) -> Void)?
@@ -73,7 +72,7 @@ struct PaneRow: View {
         .onChange(of: dragging) { _, now in if !now { dropped() } }
         .overlay(alignment: .bottomTrailing) {
             WindowClaude(
-                workspace: workspace, panes: panes, folded: folded, front: front, shown: claudeShown ?? $claudeHere, incoming: $claudeAsk,
+                workspace: workspace, panes: panes, folded: folded, shown: claudeShown ?? $claudeHere, incoming: $claudeAsk,
                 selection: claudeSelection?.item, openLink: openLink)
         }
         .onChange(of: requests.contains(.claude), initial: true) { old, new in if old || new { claude = new } }
@@ -134,7 +133,7 @@ struct PaneRow: View {
         .opacity(look == .hidden ? 0 : 1)
         .accessibilityHidden(look == .hidden)
         #if os(macOS)
-        .background { PanePress(active: front && !folded) { panes.press(i) } }
+        .background { PanePress(active: !folded) { panes.press(i) } }
         #else
         .simultaneousGesture(TapGesture().onEnded { panes.press(i) }, including: folded ? .subviews : .all)
         #endif
@@ -154,10 +153,10 @@ struct PaneRow: View {
 
     func divider(after d: Int, folded: Set<Int>, shown: Bool) -> some View {
         let enabled = !folded.contains(d) && !folded.contains(d + 1)
-        return PaneDivider(enabled: enabled, front: front, even: panes.even)
+        return PaneDivider(enabled: enabled, even: panes.even)
             .allowsHitTesting(shown)
             #if os(macOS) && (DEBUG || RESIZE_PROBE)
-        .background { if front && d == 0 { ResizeMarker(name: "divider") } }
+        .background { if d == 0 { FrontOnly { ResizeMarker(name: "divider") } } }
             #endif
             .contextMenu {
                 Button(.panesEven, systemImage: "rectangle.split.3x1", action: panes.even)
@@ -180,7 +179,7 @@ struct PaneRow: View {
                     }
             )
             #if os(macOS) && (DEBUG || RESIZE_PROBE)
-        .onAppear { if front && d == 0 { PaneDragHook.shared.row = self } }
+        .background { if d == 0 { FrontOnly { Color.clear.onAppear { PaneDragHook.shared.row = self } } } }
         #endif
     }
 
@@ -316,7 +315,6 @@ private struct PaneScreen: View {
 
 private struct PaneDivider: View {
     let enabled: Bool
-    let front: Bool
     let even: @MainActor () -> Void
 
     var body: some View {
@@ -326,7 +324,7 @@ private struct PaneDivider: View {
                 Color.clear.frame(width: Theme.Space.m).contentShape(.rect).pointerStyle(enabled ? .columnResize : nil)
                     // 칸의 누름처럼 tap gesture가 아니라 창의 event에서 받는다. 구분선의 drag 옆에서는 두 번째 클릭을 drag가 가져가기
                     // 때문이다.
-                    .background { PanePress(active: front, clicks: 2, press: even) }
+                    .background { PanePress(active: true, clicks: 2, press: even) }
             }
             .accessibilityHidden(true)
         #else
@@ -533,3 +531,12 @@ private struct PaneSelection: Equatable {
     var pane: UUID
     var item: ContextItem
 }
+
+#if os(macOS) && (DEBUG || RESIZE_PROBE)
+private struct FrontOnly<Content: View>: View {
+    @Environment(\.tabFront) private var front
+    @ViewBuilder let content: Content
+
+    var body: some View { if front { content } }
+}
+#endif

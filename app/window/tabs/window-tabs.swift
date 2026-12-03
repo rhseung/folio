@@ -34,7 +34,7 @@ final class WindowTabs {
 
     // 노트 탭이 가장 비싸다. 미리보기 페이지가 별도의 WebKit process에서 돌아 보통 노트는 약 80MB, 수식과 그림이 많은 긴
     // 노트는 270MB를 쓰고, 과목 페이지는 10MB를 쓴다(`TabMemoryProbe`로 쟀다).
-    static let keep = TabKeep.Policy(limit: 3, idle: 30 * 60)
+    static let keep = TabKeep.Policy(limit: TabKeep.limit(memory: ProcessInfo.processInfo.physicalMemory), idle: 30 * 60)
 
     convenience init(_ first: Navigator) { self.init(TabPanes(first)) }
 
@@ -214,6 +214,9 @@ final class WindowTabs {
 }
 
 extension EnvironmentValues {
+    // 탭이 앞에 있는지는 prop이 아니라 이 값으로, 그것을 쓰는 잎(칸의 누름, Claude 패널의 단축키)만 읽는다. 칸 줄의 prop으로
+    // 넘기면 탭을 고를 때마다 칸 줄이 화면마다 closure를 새로 만들어, 바뀐 것이 없는 화면의 body가 모두 다시 실행되었다.
+    @Entry var tabFront = true
     @Entry var tabPlaying: @MainActor ((@MainActor () -> Void)?) -> Void = { _ in }
 }
 

@@ -336,6 +336,7 @@ struct RootView: View {
             await MemoryProbe.run()
             await TabMemoryProbe.run(tabs: tabs, workspace: workspace)
             await TabDragProbe.run(tabs: tabs, workspace: workspace)
+            await TabSwitchProbe.run(tabs: tabs, workspace: workspace)
             await PaneSessionProbe.run(tabs: tabs, workspace: workspace, memory: paneMemory) { open($0, in: .tab) }
             if SnapshotDriver.directory != nil { workspace.gradesUnlocked = true }
             if SnapshotDriver.recording, let course = workspace.currentCourses.first, let session = course.file.sessions.first {

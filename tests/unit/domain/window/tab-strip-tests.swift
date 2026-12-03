@@ -283,6 +283,15 @@ struct TabFitTests {
 }
 
 struct TabKeepTests {
+    @Test func aDeviceWithMoreMemoryKeepsMoreTabsBehind() {
+        let gigabyte: UInt64 = 1 << 30
+        #expect(TabKeep.limit(memory: 4 * gigabyte) == 3)
+        #expect(TabKeep.limit(memory: 8 * gigabyte) == 3)
+        #expect(TabKeep.limit(memory: 16 * gigabyte) == 7)
+        #expect(TabKeep.limit(memory: 24 * gigabyte) == 10)
+        #expect(TabKeep.limit(memory: 64 * gigabyte) == 10)
+    }
+
     let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
     let policy = TabKeep.Policy(limit: 2, idle: 600)
 

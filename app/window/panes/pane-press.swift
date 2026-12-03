@@ -11,11 +11,12 @@ struct PanePress: NSViewRepresentable {
     let active: Bool
     var clicks = 1
     let press: @MainActor () -> Void
+    @Environment(\.tabFront) private var front
 
     func makeNSView(context: Context) -> Probe { Probe(press: press) }
 
     func updateNSView(_ view: Probe, context: Context) {
-        view.active = active
+        view.active = active && front
         view.clicks = clicks
         view.press = press
     }
