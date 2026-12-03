@@ -113,6 +113,9 @@ struct TabBar: View {
         }
         .animation(Theme.Motion.standard, value: tabs.ids)
         .animation(Theme.Motion.quick, value: hovered)
+        #if os(macOS)
+        .modifier(MarksClearing(tabs: tabs))
+        #endif
         .frame(width: placement.width, alignment: .leading)
         .padding(.leading, placement.lead)
     }
@@ -448,6 +451,31 @@ struct TabBar: View {
         .accessibilityHidden(true)
     }
 }
+
+#if os(macOS)
+// 수식 키 없이 창의 다른 곳을 누르면 함께 고른 표시를 푼다. 탭 줄 밖의 클릭은 SwiftUI 뷰가 받지 못해 AppKit에서 본다.
+// 메뉴는 다른 창에서 뜨므로 합치기 항목을 누르는 클릭은 여기에 오지 않는다.
+private struct MarksClearing: ViewModifier {
+    let tabs: WindowTabs
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [tabs] event in
+                    if event.window === tabs.dragging.window, event.modifierFlags.isDisjoint(with: [.shift, .command]) {
+                        tabs.clearMarks()
+                    }
+                    return event
+                }
+            }
+            .onDisappear {
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                monitor = nil
+            }
+    }
+}
+#endif
 
 private struct TabSegment: View {
     let mark: Crumb

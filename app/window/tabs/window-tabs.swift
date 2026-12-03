@@ -154,6 +154,8 @@ final class WindowTabs {
         marks = (selected, marked.symmetricDifference([id]))
     }
 
+    func clearMarks() { if marks != nil { marks = nil } }
+
     // 고른 탭과 함께 고른 탭을 탭 줄의 순서대로 한 탭의 칸으로 모은다.
     func mergeMarked(into target: UUID) {
         let group = strip.tabs.filter { $0 == selected || marked.contains($0) }
