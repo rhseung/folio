@@ -47,6 +47,7 @@ struct HelpExampleTests {
         ["exam", "scope", "EC4207/기말고사", "--unit", "정리 노트 단원"],
         ["exam", "plan", "make", "EC4207/기말고사"],
         ["exam", "plan", "join", "EC4207/기말고사", "기말 03 트리 문제풀이", "기말 04 채색 문제풀이"],
+        ["exam", "plan", "rm", "EC4207/기말고사", "기말 02 증가 경로 정독", "--yes"],
     ]
 
     func prepare(_ gist: URL) throws {

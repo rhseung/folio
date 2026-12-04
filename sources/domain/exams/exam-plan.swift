@@ -78,6 +78,12 @@ extension Exam {
             plan[i].postponedFrom = nil
         }
     }
+
+    // 뺀 항목을 계획에 되돌린다. 날을 주지 않으면 뺄 때의 날에 둔다. 날을 고르면 옮긴 항목처럼 다시 놓아도 그 날에 남는다.
+    public mutating func restorePlan(_ items: [UUID], to day: LocalDate?) {
+        for i in plan.indices where items.contains(plan[i].id) { plan[i].removed = nil }
+        if let day { movePlan(items, to: day) }
+    }
 }
 
 extension CourseStudy {
