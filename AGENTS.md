@@ -201,6 +201,7 @@ PageHeader(title: String(localized: .sessionsAdd))   // String을 받는 API
 - 키 이름은 `<기능>.<무엇>`이고 소문자, 점, 단어 안의 `-`만 쓴다. 여러 화면이 같은 뜻으로 쓰는 문구는 `common.*`에 둔다.
 - 인자는 `Int`면 `%lld`, 그 밖은 코드에서 문자열로 바꿔 `%@`로 넘긴다. 연도는 자릿수 구분 기호가 붙지 않게 `String(year)`로 넘긴다. 인자가 여럿이면 `%1$@ %2$lld`처럼 쓴다. 문자 `%`는 인자가 있는 키에서만 `%%`로 쓴다.
 - 파일에 쓰는 값이나 사용자 입력과 비교하는 값처럼 데이터인 문자열은 코드에 두고, 그 줄 끝에 `// strings: data, <이유>`를 단다(`ui-string`). 블록이나 배열을 여는 줄에 달면 그 안 전체가 빠진다. `#if DEBUG`, `#Preview`, `debug-*.swift`, `*-snapshots.swift`는 검사하지 않는다.
+- 오류는 `"\(error)"`나 `localizedDescription`으로 보이지 않는다. NSError의 userInfo와 파일 경로가 그대로 펼쳐지기 때문이다. 화면 문구는 `ErrorReason(error).text`(디스크 부족, 권한, 없는 파일, iCloud, 깨진 파일, 새 버전, 인터넷)로 만들고, 모델과 Workspace에서는 `workspace.explain(error)`나 `report(error)`를 써서 사용자가 고칠 수 없는 오류를 진단 보고에도 남긴다(`error-text`). Folio의 오류 타입은 `ExplainedError`로 자기 원인을 알린다.
 - `@Action`의 `confirm:`과 `done:` 문구는 선언에 그대로 둔다. 매크로가 그 안의 `{필드}`를 컴파일할 때 검사하기 때문이다.
 
 ### 이름과 주석
