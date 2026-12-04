@@ -166,7 +166,7 @@ struct BookletMakeTests {
         #expect(try store.readText(f.problemsPath) == "%PDF proofs" && after.violations.isEmpty)
     }
 
-    @Test func aBookletGoesUnderItsExamAndIsRebuiltWhereItWasMoved() throws {
+    @Test func aBookletGoesUnderItsExamAndEachPDFIsRebuiltWhereItWasMoved() throws {
         let exam = UUID()
         try run(ExamAdd(id: exam, course: Self.course, title: "기말고사"))
         try ActionContext(gist: gist, device: device, now: now).edit(Self.course) { f in
@@ -180,17 +180,17 @@ struct BookletMakeTests {
         #expect(try store.readText("Study/기말고사/EC4207-기말 02 Hall의 정리-Problems.pdf") == "%PDF first")
 
         let made = try #require(try file().booklet(note: note, kind: .solve))
-        let moved = "Study/문제집/EC4207-기말 02 Hall의 정리-Problems"
-        try run(MaterialMove(course: Self.course, material: try #require(made.materialId), to: moved + ".pdf"))
-        try run(MaterialMove(course: Self.course, material: try #require(made.solutionMaterialId), to: moved + "-Solutions.pdf"))
-        #expect(try files(.solve).solutionsPath == moved + "-Solutions.pdf")
-        // 다시 만들면 옮긴 PDF를 바꾸고, 처음 자리에 사본을 만들지 않는다.
+        let first = "Study/기말고사/EC4207-기말 02 Hall의 정리-Problems"
+        let moved = "Study/풀이/EC4207-기말 02 Hall의 정리-Problems-Solutions.pdf"
+        try run(MaterialMove(course: Self.course, material: try #require(made.solutionMaterialId), to: moved))
+        // 풀이집만 옮겼다. 문제집은 제자리에, 풀이집은 옮긴 곳에 다시 쓰고 처음 자리에 사본을 만들지 않는다.
+        #expect(try files(.solve).problemsPath == first + ".pdf" && files(.solve).solutionsPath == moved)
         try make(.solve, "again")
-        #expect(try store.readText(moved + ".pdf") == "%PDF again")
-        #expect(!FileManager.default.fileExists(atPath: try store.fileURL("Study/기말고사/EC4207-기말 02 Hall의 정리-Problems.pdf").path))
+        #expect(try store.readText(first + ".pdf") == "%PDF again" && store.readText(moved) == "%PDF again solutions")
+        #expect(!FileManager.default.fileExists(atPath: try store.fileURL(first + "-Solutions.pdf").path))
         let after = try file()
-        #expect(after.materials.count { $0.path.hasSuffix("-Problems.pdf") } == 1)
-        #expect(after.booklet(note: note, kind: .solve)?.materialId == made.materialId)
+        #expect(after.materials.count { $0.path.hasSuffix("-Problems-Solutions.pdf") } == 1)
+        #expect(after.booklet(note: note, kind: .solve)?.solutionMaterialId == made.solutionMaterialId)
     }
 
     @Test func aSolveBookletIsAnotherBookletOfTheSameNote() throws {

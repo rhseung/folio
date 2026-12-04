@@ -21,8 +21,8 @@ public struct ProblemCollectionFiles: Sendable {
     let edition: Edition?
     // 정리 노트의 문제집이면 그 노트의 제목이다. 파일 이름에만 쓰고 PDF에는 찍지 않는다.
     let noteTitle: String
-    // 두 PDF를 둘 폴더다(과목 폴더 기준).
-    let destination: String
+    // 문제집과 풀이집 PDF를 둘 폴더다(과목 폴더 기준).
+    let destinations: (problems: String, solutions: String)
 
     // 정리 노트의 문제집이다. 과목에 하나뿐인 연습 문제집(`Practice`)과 달리 노트와 종류마다 따로 있어서, 파일 이름에 노트의 제목과
     // 종류를, 표지에 노트의 영어 제목과 종류를 쓴다.
@@ -53,7 +53,8 @@ public struct ProblemCollectionFiles: Sendable {
         self.edition = edition
         let entry = edition.flatMap { e in file.notes.first { $0.id == e.note } }
         noteTitle = edition.map { file.bookletTitle(note: $0.note, kind: $0.kind) } ?? ""
-        destination = edition.map { file.bookletFolder(note: $0.note, kind: $0.kind) } ?? CourseFolder.study.rawValue
+        let study = CourseFolder.study.rawValue
+        destinations = edition.map { file.bookletFolders(note: $0.note, kind: $0.kind) } ?? (study, study)
         // 묶은 문제집의 표지에는 노트 하나의 제목을 찍지 않는다.
         let cover = edition.map { file.bookletNotes(of: $0.note, kind: $0.kind).count > 1 } == true ? nil : entry?.currentEnglishTitle
         var chosen = file.problemSets.filter { sets.isEmpty || sets.contains($0.id) }
@@ -275,8 +276,8 @@ public struct ProblemCollectionFiles: Sendable {
         edition.map { "\(code)-\(noteTitle)-\($0.word)-Answers.pdf" } ?? "\(code)-Practice-Answers.pdf"  // strings: data, 파일 이름
     }
 
-    public var problemsPath: String { "\(destination)/\(problemsName).pdf" }
-    public var solutionsPath: String { "\(destination)/\(solutionsName).pdf" }
+    public var problemsPath: String { "\(destinations.problems)/\(problemsName).pdf" }
+    public var solutionsPath: String { "\(destinations.solutions)/\(solutionsName).pdf" }
 
     // 빌드 폴더 안의 이름이다. 노트 이름에는 공백과 한글이 있어서 TeX의 작업 이름으로 쓰지 않고, 이름의 해시로 노트를 가른다.
     private var buildName: String? {
