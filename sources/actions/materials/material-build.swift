@@ -26,8 +26,7 @@ public struct MaterialBuild {
         let existing = file.materials.builtPDF(of: m)
         let target = existing?.path ?? built
         let exists = FileManager.default.fileExists(atPath: store.fileURL(target).path)
-        var ours = false
-        if exists, let made = existing?.builtHash { ours = try made == store.hash(target) }
+        let ours = try store.isBuilt(target, as: existing?.builtHash, in: file)
         if exists, !ours, !overwrite {
             throw ActionError.conflict(String(localized: .errorBuildWouldReplace(target)))
         }

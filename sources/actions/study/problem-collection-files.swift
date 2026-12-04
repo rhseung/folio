@@ -331,8 +331,7 @@ extension ProblemCollectionFiles {
         var changes: [Change] = []
         for target in targets {
             let exists = FileManager.default.fileExists(atPath: store.fileURL(target).path)
-            let made = file.materials.first { $0.path == target }?.builtHash
-            let ours = try exists && made != nil && made == store.hash(target)
+            let ours = try store.isBuilt(target, as: file.materials.first { $0.path == target }?.builtHash, in: file)
             if exists, !ours, !overwrite { throw ActionError.conflict(String(localized: .errorBuildWouldReplace(target))) }
             replaces[target] = exists && !ours
             changes.append(Change(exists ? .changed : .added, try ctx.relative(course, target)))

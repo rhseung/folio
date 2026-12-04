@@ -38,6 +38,24 @@ extension CourseStore {
         try FileHash.sha256(of: fileURL(coursePath))
     }
 
+    // 빌드가 전에 쓴 PDF(`made`는 그때의 해시)가 아직 그대로인지 본다. iCloud가 내려 둔 파일은 해시를 읽지 못한다.
+    // 읽으면 내려받을 때까지 멈추기 때문이다. 해시 대신 추적이 마지막으로 기록한 해시와 크기를 지금 크기와 견준다.
+    // 내려 둔 파일도 크기는 원래 크기로 알린다. 이것이 없으면 내려 둔 PDF마다 남의 파일로 보고 `--overwrite` 없이는 다시 만들지 않는다.
+    public func isBuilt(_ coursePath: String, as made: String?, in file: CourseFile) throws -> Bool {
+        let url = fileURL(coursePath)
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return false }
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
+        return Self.isBuilt(
+            made: made, hash: try hash(coursePath), size: size, tracked: file.materials.first { $0.path == coursePath })
+    }
+
+    static func isBuilt(made: String?, hash: String?, size: Int64?, tracked: Material?) -> Bool {
+        guard let made else { return false }
+        if let hash { return hash == made }
+        guard let tracked, size != nil else { return false }
+        return tracked.hash == made && tracked.size == size
+    }
+
     // `refreshMaterials`는 크기가 바뀐 파일만 다시 해시하므로, 길이가 같은 편집은 옛 해시를 남긴다.
     public func rehash(_ material: UUID, in file: inout CourseFile, device: DeviceID, now: Date) throws {
         guard let i = file.materials.firstIndex(where: { $0.id == material }) else { return }
