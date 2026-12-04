@@ -3,7 +3,7 @@ import SwiftSyntax
 public enum Rules {
     public static var all: [Rule] {
         [
-            viewWorkspaceCall, viewBodyLogic, uiString, layoutName, layer, restatingComment, docComment, designValue, designGrid,
+            viewWorkspaceCall, viewBodyLogic, uiString, errorText, layoutName, layer, restatingComment, docComment, designValue, designGrid,
             designOpacity, designShadow, designMotion, designSize, courseAccent, localFolders, appDirection, kindDefault, minuteTimeline,
             screenToolbar, launchEnvironment, designControl, fileName,
             kebabNames, folderSize, folderSmall, folderName, areaFolder, oneTypePerFile, actionPath,

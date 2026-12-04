@@ -22,6 +22,51 @@ extension Rules {
         }
     }
 
+    // 오류를 그대로 글로 바꾸면 NSError의 userInfo와 파일 경로가 화면에 펼쳐진다. 멈추는 자리의 메시지는 화면에 보이지 않으므로 뺀다.
+    static var errorText: Rule {
+        Rule(
+            name: "error-text",
+            advice: "show an error as ErrorReason(error).text, or workspace.explain(error) to also leave a diagnostics report"
+        ) { code in
+            var hits: [Hit] = []
+            for file in code.files(under: RepoPath.app) where !isDebugFile(file.path) {
+                for literal in file.nodes(StringLiteralExprSyntax.self) where !file.debugOnly(literal) && !isStopMessage(literal) {
+                    for segment in literal.segments {
+                        guard let interpolation = segment.as(ExpressionSegmentSyntax.self),
+                            interpolation.expressions.count == 1, let only = interpolation.expressions.first,
+                            isError(only.expression)
+                        else { continue }
+                        hits.append(Hit("error-text", file, file.line(of: literal), "\\(error)"))
+                    }
+                }
+                for call in file.nodes(FunctionCallExprSyntax.self) where !file.debugOnly(call) {
+                    guard call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "String",
+                        let argument = call.arguments.first, argument.label?.text == "describing", isError(argument.expression)
+                    else { continue }
+                    hits.append(Hit("error-text", file, file.line(of: call), "String(describing: error)"))
+                }
+                for member in file.nodes(MemberAccessExprSyntax.self)
+                where member.declName.baseName.text == "localizedDescription" && !file.debugOnly(member) {
+                    hits.append(Hit("error-text", file, file.line(of: member), "localizedDescription"))
+                }
+            }
+            return hits
+        }
+    }
+
+    static func isError(_ expression: ExprSyntax) -> Bool {
+        expression.as(DeclReferenceExprSyntax.self)?.baseName.text == "error"
+    }
+
+    static let stopCalls: Set = ["fatalError", "preconditionFailure", "assertionFailure", "print"]
+
+    static func isStopMessage(_ literal: StringLiteralExprSyntax) -> Bool {
+        guard let call = literal.parent?.parent?.parent?.as(FunctionCallExprSyntax.self),
+            let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+        else { return false }
+        return stopCalls.contains(name)
+    }
+
     static var layoutName: Rule {
         Rule(
             name: "layout-name",
