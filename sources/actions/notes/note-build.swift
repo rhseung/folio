@@ -26,8 +26,7 @@ public struct NoteBuild {
         guard let entry = try ctx.file(course).notes.first(where: { $0.id == file.meta.id }) else {
             throw ActionError.rule(String(localized: .errorNoteBuildNoEntry(note)))
         }
-        var ours = false
-        if exists, let made = entry.builtHash { ours = try made == store.hash(target) }
+        let ours = try store.isBuilt(target, as: entry.builtHash, in: ctx.file(course))
         if exists, !ours, !overwrite {
             throw ActionError.conflict(String(localized: .errorBuildWouldReplace(target)))
         }

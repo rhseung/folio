@@ -156,7 +156,7 @@ extension CourseStore {
     public func builtPDF(of note: NoteFile, in file: CourseFile) -> String? {
         guard note.format == .tex, let id = note.meta.id, let made = file.notes.first(where: { $0.id == id })?.builtHash else { return nil }
         let path = exportPath(of: note)
-        return (try? hash(path)) == made ? path : nil
+        return (try? isBuilt(path, as: made, in: file)) == true ? path : nil
     }
 
     public func builtPDFMove(of note: NoteFile, to url: URL, in file: CourseFile) -> BuiltPDFMove? {
