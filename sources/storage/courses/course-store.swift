@@ -6,6 +6,8 @@ import Foundation
 public struct CourseStore: Sendable {
     public let url: URL
 
+    static let courseFiles = StampCache<StoredDocument<CourseFile>>()
+
     public init(url: URL) {
         self.url = url
     }
@@ -42,10 +44,11 @@ public struct CourseStore: Sendable {
     }
 
     public func load() throws -> StoredDocument<CourseFile> {
-        try StoredDocument.read(from: courseFileURL)
+        try Self.courseFiles.load(courseFileURL) { try StoredDocument.read(from: courseFileURL) }
     }
 
     public func save(_ document: StoredDocument<CourseFile>) throws {
+        defer { Self.courseFiles.forget(courseFileURL) }
         try document.write(to: courseFileURL)
     }
 

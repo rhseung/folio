@@ -1,5 +1,6 @@
 import FolioCore
 import FolioDomain
+import FolioFixtures
 import Foundation
 import Testing
 
@@ -59,6 +60,24 @@ struct StoredDocumentTests {
         #expect(raw["course"]?["absoluteScore"] == nil)
         guard case .array(let materials)? = raw["materials"] else { Issue.record("no materials"); return }
         #expect(materials.first?["futureMaterialField"] == .array([.number(1), .number(2)]))
+    }
+
+    // 쓰기는 지킬 칸이 없어 보이면 합치기를 건너뛴다. 건너뛴 결과가 언제나 합친 결과와 같아야 한다.
+    @Test func skippingTheMergeWritesTheSameFile() throws {
+        try writeRaw(courseJSON)
+        var future = try StoredDocument<CourseFile>.read(from: url)
+        future.model.course.absoluteScore = nil
+        let gist = GISTStore(url: try Fixture.standard.copyToTemp())
+        let docs = try gist.courseStores().map { try $0.load() } + [future]
+        for doc in docs {
+            let encoded = try JSONValue(json: JSONFormat.encoder.encode(doc.model))
+            let merged = JSONValue.preservingUnknownKeys(old: doc.raw ?? encoded, new: encoded, model: doc.model)
+            var written = try doc.written()
+            written["schemaVersion"] = nil
+            var expected = merged
+            expected["schemaVersion"] = nil
+            #expect(written == expected, "\(doc.model.course.title)")
+        }
     }
 
     @Test func aSessionKeepsTheTopicItNoLongerHas() throws {

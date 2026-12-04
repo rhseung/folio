@@ -94,3 +94,21 @@ struct SemesterStoreTests {
         #expect(try gist.loadTranscript().model.semesters.first { $0.id == semester.id }?.end == LocalDate("2027-06-25"))
     }
 }
+
+struct CourseStoreCacheTests {
+    @Test func aRewrittenCourseFileIsReadAgain() throws {
+        let gist = GISTStore(url: try Fixture.standard.copyToTemp())
+        let store = try #require(try gist.courseStores().first)
+        var doc = try store.load()
+        doc.model.course.memo = "앱이 쓴 메모"
+        try store.save(doc)
+        #expect(try store.load().model.course.memo == "앱이 쓴 메모")
+
+        // 다른 기기나 CLI가 같은 크기로 바꿔 넣은 파일도 다시 읽는다.
+        var changed = try StoredDocument<CourseFile>.read(from: store.courseFileURL)
+        changed.model.course.memo = "밖에서 쓴 메모"
+        try changed.write(to: store.courseFileURL)
+        #expect(try store.load().model.course.memo == "밖에서 쓴 메모")
+        #expect(try store.load().model == StoredDocument<CourseFile>.read(from: store.courseFileURL).model)
+    }
+}
