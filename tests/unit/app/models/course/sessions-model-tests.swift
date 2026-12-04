@@ -132,12 +132,12 @@ struct SessionsModelTests {
         #expect(model.popoverDetail(s, in: file, table: table).hasPrefix(String(localized: .sessionsWeek(week.number))))
     }
 
-    @Test func untouchedFutureSessionsAreListedAndRemovedTogether() throws {
+    @Test func untouchedFutureSessionsAreListedAndRemovedTogether() async throws {
         let workspace = try fixtureWorkspace()
         let model = SessionsModel(workspace: workspace, courseId: graphTheory)
         _ = try session(workspace, daysFromNow: 7)
         _ = try session(workspace, daysFromNow: -7)
-        model.loadUntouched(try #require(workspace.course(graphTheory)))
+        await model.loadUntouched(try #require(workspace.course(graphTheory)))
         #expect(model.untouched.count == 1 && model.untouchedMore == 0)
         model.removeUntouched()
         try #require(model.pending).perform()

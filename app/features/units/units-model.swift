@@ -64,12 +64,17 @@ final class UnitsModel {
     var study: CourseStudy? { workspace.study(of: courseId) }
     var file: CourseFile? { workspace.course(courseId)?.file }
 
-    func loadNoteCounts() {
-        let all = (workspace.course(courseId).flatMap { try? $0.store.notes() }) ?? []
-        var counts: [UUID: Int] = [:]
-        for note in all { for unit in note.meta.unitIds { counts[unit, default: 0] += 1 } }
+    // 노트 폴더를 훑고 카드의 원본 노트를 읽으므로 main actor 밖에서 한다.
+    func loadNoteCounts() async {
+        guard let course = workspace.course(courseId) else { return }
+        let (store, file, study) = (course.store, course.file, workspace.study(of: courseId))
+        let (counts, changed) = await Task.detached(priority: .userInitiated) {
+            var counts: [UUID: Int] = [:]
+            for note in store.notes(in: file) { for unit in note.meta.unitIds { counts[unit, default: 0] += 1 } }
+            return (counts, study.map { Workspace.changedCardSources(store, file: file, study: $0) } ?? [])
+        }.value
         noteCounts = counts
-        changedCards = workspace.changedCardSources(in: courseId)
+        changedCards = changed
     }
 
     // MARK: The list

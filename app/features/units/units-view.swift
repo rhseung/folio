@@ -31,7 +31,7 @@ struct UnitsView: View {
                 list
             }
         }
-        .task(id: [model.workspace.notesRevision, model.workspace.studyRevision]) { model.loadNoteCounts() }
+        .task(id: [model.workspace.notesRevision, model.workspace.studyRevision]) { await model.loadNoteCounts() }
         // 페이지는 목록에서 시작하고 지난번에 연 단원은 모델과 함께 사라졌으므로 initial로도 부른다.
         .onChange(of: model.openUnit, initial: true) { _, id in opened(id) }
         .onChange(of: place) { _, link in

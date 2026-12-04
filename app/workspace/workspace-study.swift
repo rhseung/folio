@@ -28,12 +28,16 @@ extension Workspace {
     // 바뀔 때만 다시 부른다. 카드 화면과 단원 페이지가 함께 쓴다.
     func changedCardSources(in courseId: UUID) -> Set<UUID> {
         guard let course = course(courseId), let study = study(of: courseId) else { return [] }
+        return Self.changedCardSources(course.store, file: course.file, study: study)
+    }
+
+    nonisolated static func changedCardSources(_ store: CourseStore, file: CourseFile, study: CourseStudy) -> Set<UUID> {
         let cards = study.allCards.map(\.card).filter { $0.noteBlockHash != nil }
         guard !cards.isEmpty else { return [] }
-        let notes = (try? course.store.notes()) ?? []
+        let notes = store.notes(in: file)
         var texts: [UUID: String] = [:]
         for id in Set(cards.compactMap(\.noteId)) {
-            if let note = notes.first(where: { $0.meta.id == id }) { texts[id] = try? course.store.read(note) }
+            if let note = notes.first(where: { $0.meta.id == id }) { texts[id] = try? store.read(note) }
         }
         return Set(
             cards.filter { card in

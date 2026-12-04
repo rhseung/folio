@@ -23,14 +23,20 @@ struct NoteGalleryView: View {
                 tools
                 if model.searching, !phone { search }
             }
-            if sections.isEmpty {
-                EmptyCard(systemImage: "doc.text", title: model.emptyTitle)
-            } else {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    ForEach(sections) { section in
-                        NoteSection(model: model, section: section, open: open)
+            AsyncContent(state: model.listing, retry: model.reload) { _ in
+                if sections.isEmpty {
+                    EmptyCard(systemImage: "doc.text", title: model.emptyTitle)
+                } else {
+                    VStack(alignment: .leading, spacing: Theme.Space.l) {
+                        ForEach(sections) { section in
+                            NoteSection(model: model, section: section, open: open)
+                        }
                     }
                 }
+            } placeholder: {
+                SkeletonTiles(
+                    minimum: model.compact ? Theme.Size.noteCardCompact : Theme.Size.noteCard,
+                    height: model.compact ? Theme.Size.noteCardHeightCompact : Theme.Size.noteCardHeight, compact: model.compact)
             }
         }
         .sheet(isPresented: $model.adding) {
@@ -41,7 +47,7 @@ struct NoteGalleryView: View {
         }
         .confirming($model.pending)
         .onChange(of: model.notesRevision) { model.reload() }
-        .task(id: model.course.id) { model.reload() }
+        .task(id: model.course.id) { await model.load() }
     }
 
     var search: some View { SearchField(prompt: String(localized: .notesGallerySearch), text: $model.query) }
@@ -50,6 +56,7 @@ struct NoteGalleryView: View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
             PageHeader(title: String(localized: .notesGalleryTitle), subtitle: model.subtitle)
             Spacer(minLength: Theme.Space.s)
+            if model.refreshing { LoadingMark() }
             UndoMoveButton(moves: model.moves) { model.undoMove() }
             // 좁은 폭에서는 도구 줄에 돋보기가 들어갈 자리가 없어 새 노트 옆에 둔다.
             if model.compact, !phone { searchButton }

@@ -112,6 +112,7 @@ struct ScreenRenders {
             batches.append(
                 Batch(sheets: [(name, { AnyView(SearchPalette(workspace: workspace, query: query, close: {}, choose: { _, _ in })) })]))
         }
+        batches.append(Batch(pages: [("loading-states", { AnyView(LoadingSpecimen()) })]))
         return batches + cards(workspace)
     }
 
@@ -237,6 +238,45 @@ struct ScreenRenders {
             entries.append(("course-notes", Navigator.Entry(link: .course(course.id, page: AppLink.CoursePage.notes), course: course.id)))
         }
         return entries
+    }
+}
+
+// 로딩 상태 하나하나를 실제 화면의 자리에 둔 견본이다. 실제 화면은 읽기가 짧아 스켈레톤이 그려지기 전에 끝난다.
+private struct LoadingSpecimen: View {
+    var reloading: some View {
+        Card {
+            CardRow {
+                Text("중간고사"); Spacer(); Text("D-12").foregroundStyle(Theme.Palette.textTertiary)
+            }
+            CardRow(last: true) {
+                Text("기말고사"); Spacer(); Text("D-54").foregroundStyle(Theme.Palette.textTertiary)
+            }
+        }
+    }
+
+    var body: some View {
+        Page {
+            HStack(alignment: .bottom, spacing: Theme.Space.s) {
+                PageHeader(title: "노트", subtitle: " ")
+                Spacer(minLength: Theme.Space.s)
+                Button("새 노트") {}.buttonStyle(.prominent)
+            }
+            Block("처음 읽는 중: 카드 격자 (노트 갤러리)") {
+                SkeletonTiles(count: 4, minimum: Theme.Size.noteCard, height: Theme.Size.noteCardHeight)
+            }
+            Block("처음 읽는 중: 목록 (시험, 자료, 진단 보고)") { SkeletonRows(count: 4) }
+            Block("처음 읽는 중: 글 (노트, 텍스트 파일, 받아쓰기)") {
+                Card(padding: Theme.Space.xl) { SkeletonText(paragraphs: 2) }
+            }
+            Block(
+                title: "다시 읽는 중: 값은 그대로, 머리글 옆 표시",
+                trailing: { LoadingMark() },
+                content: { reloading }
+            )
+            Block("읽기 실패: 처음 읽기가 실패했을 때") {
+                LoadFailureCard(detail: "Notes 폴더를 iCloud에서 아직 내려받지 않았습니다.", retry: {})
+            }
+        }
     }
 }
 
