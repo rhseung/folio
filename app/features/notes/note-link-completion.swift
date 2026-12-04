@@ -140,7 +140,7 @@ import PDFKit
         do {
             try workspace.runThrowing(NoteWrite(course: holder.id, note: path, text: tag.applied(to: body as NSString), expected: body))
         } catch {
-            workspace.error = "\(error)"
+            workspace.report(error)
             return nil
         }
         return (picked, nil)

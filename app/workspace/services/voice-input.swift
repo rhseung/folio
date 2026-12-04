@@ -1,4 +1,5 @@
 import AVFoundation
+import FolioDomain
 import Foundation
 import Observation
 import Speech
@@ -78,7 +79,7 @@ final class VoiceInput {
                 } catch {}
             }
         } catch {
-            failure = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            failure = ErrorReason(error).text
             await stop()
         }
     }

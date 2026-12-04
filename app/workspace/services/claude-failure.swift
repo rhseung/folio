@@ -1,4 +1,5 @@
 import FolioAI
+import FolioDomain
 import Foundation
 
 // Claude 호출의 실패를 사용자에게 보일 문구로 바꾼다. Claude 패널, 렉처 단원 나누기, 문제 뽑기가 같은 문구를 쓴다.
@@ -15,7 +16,7 @@ enum ClaudeFailure {
         case .signedOut: String(localized: .claudeErrorSignedOut)
         case .refused: String(localized: .claudeErrorRefused)
         case .truncated: String(localized: .claudeErrorTruncated)
-        case .invalidOutput, nil: String(localized: .claudeErrorFailedBody(error.localizedDescription))
+        case .invalidOutput, nil: String(localized: .claudeErrorFailedBody(ErrorReason(error).text))
         }
     }
 }

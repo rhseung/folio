@@ -140,4 +140,28 @@ struct DiagnosticRecordTests {
         calendar.timeZone = try #require(TimeZone(identifier: "Asia/Seoul"))
         #expect(DiagnosticExport.fileName(at: Self.end, calendar: calendar) == "folio-diagnostics-2026-11-16.json")
     }
+
+    @Test func anErrorRecordKeepsOnlyItsReasonAndCodes() throws {
+        let trace = ErrorTrace(links: [.init(domain: NSPOSIXErrorDomain, code: 28), .init(domain: "libfssync.VFSFileError", code: 9)])
+        let record = DiagnosticRecord.error(.diskFull, trace: trace, files: 37, appVersion: "0.7.22", at: Self.end)
+        let event = try #require(record.events.first)
+        #expect(record.events.count == 1)
+        #expect(event.kind == .error)
+        #expect(event.count == 37)
+        #expect(event.appVersion == "0.7.22")
+        #expect(event.detail == ErrorReason.diskFull.text + " · NSPOSIXErrorDomain 28")
+    }
+
+    // 오류는 일어난 때 창으로 보였으므로 오늘 화면에 다시 알리지 않는다.
+    @Test func anErrorRecordIsNotAnnounced() {
+        #expect(!DiagnosticRecord.error(.diskFull, trace: ErrorTrace(links: []), at: Self.end).notifies)
+    }
+
+    // 규칙에 막힌 액션의 문장에는 과목과 항목 이름이 들어 있어 보고에 남기지 않는다.
+    @Test func anErrorRecordLeavesOutAMessageText() throws {
+        let record = DiagnosticRecord.error(.message("EC4207 그래프 이론에는 그런 시험이 없습니다"), trace: ErrorTrace(links: []), at: Self.end)
+        let encoded = try #require(String(bytes: try DiagnosticExport.encoder.encode(record), encoding: .utf8))
+        #expect(!encoded.contains("그래프"))
+        #expect(record.events.first?.detail == nil)
+    }
 }

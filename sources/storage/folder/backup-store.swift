@@ -114,8 +114,9 @@ public struct BackupStore: Sendable {
         return skipped
     }
 
-    static func posixFailure(_ path: String) -> Failure {
-        .tool("\(path): \(String(cString: strerror(errno)))")
+    // errno를 글로 바꾸면 화면이 디스크가 가득 찬 것을 알아보지 못하므로 POSIX 오류 그대로 던진다.
+    static func posixFailure(_ path: String) -> any Error {
+        POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO, userInfo: [NSFilePathErrorKey: path])
     }
 
     private func zipNotes(to archive: URL) throws {
@@ -178,6 +179,15 @@ public struct BackupStore: Sendable {
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
             throw Failure.tool(String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
+        }
+    }
+}
+
+extension BackupStore.Failure: ExplainedError {
+    public var reason: ErrorReason {
+        switch self {
+        case .targetExists: .exists
+        case .insideGIST, .courseNotInBackup, .tool: .unknown(code: ErrorTrace(self).text)
         }
     }
 }

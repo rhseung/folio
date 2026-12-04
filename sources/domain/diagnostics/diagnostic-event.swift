@@ -8,6 +8,7 @@ public struct DiagnosticEvent: Hashable, Sendable {
         case cpu
         case diskWrite
         case memory
+        case error
     }
 
     public var kind: Kind

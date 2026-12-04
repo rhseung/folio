@@ -11,8 +11,9 @@ public enum NoteFigureFinish {
         public let problems: [NoteFigure.Problem]
     }
 
-    public struct EngineFailure: Error, CustomStringConvertible {
+    public struct EngineFailure: ExplainedError, CustomStringConvertible {
         public let description: String
+        public var reason: ErrorReason { .message(description) }
     }
 
     // `korean`은 한국어 라벨을 받는 과목(`FigureStyle.allowsKorean`)의 그림이다.

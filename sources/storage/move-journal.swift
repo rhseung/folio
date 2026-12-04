@@ -177,3 +177,13 @@ public enum MoveJournal {
         }
     }
 }
+
+extension MoveJournal.Failure: ExplainedError {
+    public var reason: ErrorReason {
+        switch self {
+        case .sourceMissing: .missing
+        case .targetExists: .exists
+        case .unknownBatch, .outsideGIST, .courseChanged: .unknown(code: ErrorTrace(self).text)
+        }
+    }
+}

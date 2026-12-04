@@ -87,7 +87,9 @@ struct ProblemArtDrawing {
 
     private static func problems(_ draft: ProblemArtDraft, korean: Bool) -> [String] {
         [draft.figure, draft.solutionFigure].compactMap { $0 }.flatMap { svg -> [String] in
-            do { return try NoteFigureFinish.finish(svg, korean: korean).problems.map(\.message) } catch { return ["\(error)"] }
+            do { return try NoteFigureFinish.finish(svg, korean: korean).problems.map(\.message) } catch {
+                return [ErrorReason(error).text]
+            }
         }
     }
 }

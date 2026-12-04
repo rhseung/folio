@@ -51,7 +51,7 @@ extension Workspace {
             try await Task.detached { try BackupCreate().run(ActionContext(gist: gist, device: device, calendar: calendar)) }.value
             return true
         } catch {
-            self.error = String(localized: .workspaceBackupFailed("\(error)"))
+            self.error = String(localized: .workspaceBackupFailed(explain(error)))
             return false
         }
     }
@@ -74,7 +74,7 @@ extension Workspace {
             }.value
             return notes.last.map { URL(filePath: $0, directoryHint: .isDirectory) }
         } catch {
-            self.error = String(localized: .workspaceRestoreFailed("\(error)"))
+            self.error = String(localized: .workspaceRestoreFailed(explain(error)))
             return nil
         }
     }

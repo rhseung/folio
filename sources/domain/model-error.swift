@@ -9,3 +9,7 @@ public enum ModelError: Error, Equatable, CustomStringConvertible {
         }
     }
 }
+
+extension ModelError: ExplainedError {
+    public var reason: ErrorReason { .message(description) }
+}

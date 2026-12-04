@@ -206,7 +206,7 @@ final class SolveSheetModel {
             if let undrawn = built.undrawn { workspace.error = undrawn }
             place(built.action)
         } catch {
-            collectionFailure = "\(error)"
+            collectionFailure = workspace.explain(error)
         }
     }
 
@@ -229,7 +229,7 @@ final class SolveSheetModel {
             heldCollection = built
             return
         } catch {
-            collectionFailure = "\(error)"
+            collectionFailure = workspace.explain(error)
             return
         }
         guard let loaded = workspace.course(course) else { return }
@@ -292,7 +292,7 @@ final class SolveSheetModel {
     func submit(_ url: URL) {
         guard url.isFileURL, url.pathExtension.lowercased() == "pdf" else { return }
         do { submitted = try ReceivedFile.copy(url) } catch {
-            gradeFailure = "\(error)"
+            gradeFailure = workspace.explain(error)
             return
         }
         submittedName = url.lastPathComponent
@@ -332,7 +332,7 @@ final class SolveSheetModel {
         defer { grading = false }
         let pdf: Data
         do { pdf = try Data(contentsOf: submitted) } catch {
-            gradeFailure = "\(error)"
+            gradeFailure = workspace.explain(error)
             return
         }
         // 채점에는 문제집에 찍힌 이름과 글을 준다. 노트의 정리는 영어로 옮겨 찍고(`ProblemSet.printed`) 그 묶음의 이름은 노트의
@@ -348,7 +348,7 @@ final class SolveSheetModel {
         }
         let grades: [CollectionGrade]
         do { grades = try await client.gradeCollection(asked, submitted: pdf, mock: isMock) } catch {
-            gradeFailure = String(localized: .solveGradeFailed("\(error)"))
+            gradeFailure = String(localized: .solveGradeFailed(ClaudeFailure.message(for: error)))
             return
         }
         keep(submitted, in: loaded)

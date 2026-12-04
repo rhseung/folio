@@ -105,7 +105,7 @@ final class LMSConnection {
         switch error {
         case LMSError.needsLogin, LMSError.refused: .needsLogin
         case _ where LMSOffline.contains(error): .offline
-        default: .failed(error.localizedDescription)
+        default: .failed(ErrorReason(error).text)
         }
     }
 }

@@ -16727,7 +16727,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: 다른 과목 폴더와 같은 과목 ID라서 건너뜁니다"
+            "value": "다른 과목 폴더와 과목 ID가 같아 건너뛰었습니다."
           }
         }
       }
@@ -16771,7 +16771,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "읽지 못한 파일이 있습니다."
+            "value": "파일 %lld개를 읽지 못했습니다."
           }
         }
       }
@@ -26969,6 +26969,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 대화에 쓸 모델입니다. 설정의 기본값은 바뀌지 않습니다."
+          }
+        }
+      }
+    },
+    "diagnostics.kind-error": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오류"
           }
         }
       }

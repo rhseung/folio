@@ -29,7 +29,7 @@ extension Workspace {
             await tellCaptions()
         } catch {
             if let started { pending.remove(started) }
-            self.error = error.localizedDescription
+            report(error)
         }
     }
 
@@ -126,7 +126,7 @@ extension Workspace {
             let heard = course.store.transcript(of: recording)?.reaches(recording.duration) == true
             if !heard || TranscriptionEngine.preferred == .whisper { transcribe(recording, course: course.id, asked: false) }
         } catch {
-            self.error = String(localized: .recordingErrorInstallFailed(error.localizedDescription))
+            self.error = String(localized: .recordingErrorInstallFailed(explain(error)))
         }
     }
 
@@ -159,7 +159,8 @@ extension Workspace {
         transcriptions.run(
             recording.id,
             failed: { [weak self] error in
-                self?.error = String(localized: .recordingErrorTranscribeFailed(error.localizedDescription))
+                guard let self else { return }
+                self.error = String(localized: .recordingErrorTranscribeFailed(self.explain(error)))
             }
         ) { report in
             // folio:not-an-action a copy in this device's caches, outside the GIST folder

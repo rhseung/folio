@@ -21,6 +21,7 @@ final class Workspace {
     // `study(of:)`는 그릴 때마다 불리고 카드 파일을 단원마다 읽으므로, 입력이 그대로인 동안 같은 값을 돌려준다.
     @ObservationIgnored var studyCache: [UUID: (key: StudyKey, study: CourseStudy)] = [:]
     var error: String?
+    @ObservationIgnored var reportedFailures: Set<FailureSummary.Item> = []
     var showsFirstRun = false
     var folderTrouble: FolderTrouble?
     @ObservationIgnored var folderWait: Task<Void, Never>?
@@ -128,7 +129,9 @@ final class Workspace {
     // 그대로면 다시 넣지 않아, 바뀐 것이 없는 다시 읽기가 화면을 다시 그리지 않는다. 바뀐 것이 있으면 true다.
     @discardableResult
     func show(_ reading: FolderReading) -> Bool {
-        var problems = reading.failures.map { "\($0.file ?? String(localized: .workspaceCourseFolders)): \($0.reason)" }
+        var failures = reading.failures.map {
+            FailureSummary.Item(name: $0.file ?? String(localized: .workspaceCourseFolders), reason: $0.reason, trace: $0.trace)
+        }
         var changed = false
         if let read = reading.transcript, read != transcript { (transcript, changed) = (read, true) }
         if let read = reading.catalog, read != catalog { (catalog, changed) = (read, true) }
@@ -156,10 +159,14 @@ final class Workspace {
                             entry.document = try course.store.load()
                             refresher.wrote(course.store.courseFileURL)
                         }
-                    } catch { problems.append("\(course.store.url.lastPathComponent): \(error)") }
+                    } catch {
+                        failures.append(
+                            .init(name: course.store.url.lastPathComponent, reason: ErrorReason(error), trace: ErrorTrace(error)))
+                    }
                 }
                 guard seen.insert(entry.id).inserted else {
-                    problems.append(String(localized: .workspaceDuplicateCourseId(course.store.url.lastPathComponent)))
+                    failures.append(
+                        .init(name: course.store.url.lastPathComponent, reason: .message(String(localized: .workspaceDuplicateCourseId))))
                     continue
                 }
                 loaded.append(entry)
@@ -174,7 +181,7 @@ final class Workspace {
             if events != studyEvents { (studyEvents, changed) = (events, true) }
         }
 
-        if !problems.isEmpty { error = String(localized: .workspaceUnreadableFiles) + "\n" + problems.joined(separator: "\n") }
+        report(reading: failures)
         shown += 1
         return changed
     }
@@ -259,7 +266,7 @@ final class Workspace {
             try action.run(ctx)
             return nil
         } catch {
-            return "\(error)"
+            return ErrorReason(error).text
         }
     }
 
@@ -269,7 +276,9 @@ final class Workspace {
     func refusal(_ actions: [any Action], seeds: [UUID?] = []) -> (index: Int, reason: String)? {
         guard let ctx = checkContext() else { return actions.isEmpty ? nil : (0, String(localized: .workspaceNoGist)) }
         for (i, action) in actions.enumerated() {
-            do { try NewID.seeded(by: seeds.indices.contains(i) ? seeds[i] : nil) { try action.run(ctx) } } catch { return (i, "\(error)") }
+            do {
+                try NewID.seeded(by: seeds.indices.contains(i) ? seeds[i] : nil) { try action.run(ctx) }
+            } catch { return (i, ErrorReason(error).text) }
         }
         return nil
     }
@@ -282,7 +291,7 @@ final class Workspace {
             for (i, action) in actions.enumerated() {
                 do {
                     try NewID.seeded(by: seeds.indices.contains(i) ? seeds[i] : nil) { try action.run(checking.ctx) }
-                } catch { return (i, "\(error)") }
+                } catch { return (i, ErrorReason(error).text) }
             }
             return nil
         }.value
@@ -300,7 +309,7 @@ final class Workspace {
         _ actions: [any Action], seeds: [UUID?], gist: GISTStore, device: DeviceID, now: Date, calendar: Calendar
     ) -> (index: Int, reason: String)? {
         let copy: StagedFolder
-        do { copy = try StagedFolder(copying: gist.url) } catch { return (0, "\(error)") }
+        do { copy = try StagedFolder(copying: gist.url) } catch { return (0, ErrorReason(error).text) }
         defer { copy.remove() }
         return copy.run { () -> (index: Int, reason: String)? in
             let gist = GISTStore(url: copy.url)
@@ -321,7 +330,7 @@ final class Workspace {
                             try action.run(dry)
                         }
                     }
-                } catch { return (i, "\(error)") }
+                } catch { return (i, ErrorReason(error).text) }
             }
             return nil
         }
@@ -360,7 +369,7 @@ final class Workspace {
     @discardableResult
     func run(_ action: some Action) -> ActionContext? {
         do { return try runThrowing(action) } catch {
-            self.error = "\(error)"
+            report(error)
             return nil
         }
     }
@@ -458,7 +467,39 @@ final class Workspace {
     }
 
     func perform(_ action: () throws -> Void) {
-        do { try action() } catch { self.error = "\(error)" }
+        do { try action() } catch { report(error) }
+    }
+
+    // 오류를 화면에 보일 문구로 바꾼다. 디스크 부족처럼 사용자가 고칠 일이 아닌 오류는 진단 보고에도 남긴다. 화면에는 원인만
+    // 보이므로 도메인과 코드는 여기에만 남는다.
+    func explain(_ error: any Error) -> String {
+        let reason = ErrorReason(error)
+        if reason.isFault { diagnostics.receive([diagnostic(reason, ErrorTrace(error), files: 0)]) }
+        return reason.text
+    }
+
+    func report(_ error: any Error) { self.error = explain(error) }
+
+    // 폴더는 앱이 앞으로 올 때마다 다시 읽는다. 같은 실패를 다시 알리면 디스크가 가득 찬 동안 같은 창이 거듭 뜨므로, 실패한
+    // 파일이나 원인이 바뀌었을 때만 알린다. 진단 보고는 같은 원인과 코드마다 하나만 남기고 파일 수를 적는다.
+    func report(reading failures: [FailureSummary.Item]) {
+        let current = Set(failures)
+        guard current != reportedFailures else { return }
+        reportedFailures = current
+        guard !failures.isEmpty else { return }
+        error = ([String(localized: .workspaceUnreadableFiles(failures.count))] + FailureSummary.blocks(failures)).joined(separator: "\n\n")
+        var order: [FailureSummary.Item] = []
+        var files: [FailureSummary.Item: Int] = [:]
+        for item in failures where item.reason.isFault {
+            let key = FailureSummary.Item(name: "", reason: item.reason, trace: item.trace)
+            if files[key] == nil { order.append(key) }
+            files[key, default: 0] += 1
+        }
+        diagnostics.receive(order.map { diagnostic($0.reason, $0.trace, files: files[$0] ?? 0) })
+    }
+
+    private func diagnostic(_ reason: ErrorReason, _ trace: ErrorTrace, files: Int) -> DiagnosticRecord {
+        .error(reason, trace: trace, files: files, appVersion: ReleaseNotes.appVersion.description, at: now)
     }
 }
 

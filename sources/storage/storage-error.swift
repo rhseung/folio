@@ -11,3 +11,14 @@ public enum StorageError: Error, Equatable {
     case notUTF8(String)
     case outsideStage(String)
 }
+
+extension StorageError: ExplainedError {
+    public var reason: ErrorReason {
+        switch self {
+        case .missingSchemaVersion, .missingMigration: .damaged
+        case .newerSchema: .newerVersion
+        case .notUTF8: .notUTF8
+        case .coordination, .outsideStage: .unknown(code: ErrorTrace(self).text)
+        }
+    }
+}

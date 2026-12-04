@@ -83,6 +83,7 @@ struct FolderReadingTests {
         #expect(reading.transcript != nil)
         #expect(reading.courses?.contains { $0.store.url == course.url } == false)
         #expect(Set(reading.failures.map(\.file)) == [StandardLayout.catalogFile, course.url.lastPathComponent])
+        #expect(reading.failures.allSatisfy { $0.reason == .damaged })
         #expect(reading.waiting.isEmpty)
     }
 

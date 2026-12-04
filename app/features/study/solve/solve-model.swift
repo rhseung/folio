@@ -290,7 +290,7 @@ final class SolveModel {
                     answer: text)
             } catch {
                 graded = Graded(verdict: .wrong, basis: .user, reason: nil, feedback: [], answer: text)
-                failure = String(localized: .solveGradeFailed("\(error)"))
+                failure = String(localized: .solveGradeFailed(ClaudeFailure.message(for: error)))
             }
             grading = false
         }
