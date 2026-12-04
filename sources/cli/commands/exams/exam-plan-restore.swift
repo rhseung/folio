@@ -21,7 +21,7 @@ extension ExamCommand.Plan {
             let e = try r.exam(name, in: c)
             let removed = e.plan.filter(\.isRemoved)
             let picked = try r.many(items, from: removed.map { c.file.title(of: $0) }, what: ItemKind.examPlanItem.noun).map {
-                try r.removedPlanItem($0, in: e, course: c)
+                try r.planItem($0, in: e, course: c, removed: true)
             }
             try perform(spec: ExamPlanRestore(course: c.id, exam: e.id, items: picked.map(\.id), day: day), g, ctx: ctx)
         }

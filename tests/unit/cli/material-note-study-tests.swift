@@ -700,6 +700,11 @@ struct MaterialNoteStudyTests {
         try h.expectSame(["exam", "plan", "restore", "EC4207/Midterm", "기말 01 매칭 문제풀이", "--day", "2026-10-31"], prepare: removed) { _ in
             ExamPlanRestore(course: course, exam: Self.exam, items: [item], day: ymd("2026-10-31"))
         }
+        // `folio run`과 MCP의 `action_run`은 손 명령을 거치지 않고 이름을 찾는다.
+        let input = #"{"course":"EC4207","exam":"Midterm","items":["기말 01 매칭 문제풀이"],"day":"2026-10-31"}"#
+        try h.expectSame(["run", "exam", "plan", "restore", "--input", input], prepare: removed) { _ in
+            ExamPlanRestore(course: course, exam: Self.exam, items: [item], day: ymd("2026-10-31"))
+        }
     }
 
     @Test func examPlanJoinAndSplit() throws {

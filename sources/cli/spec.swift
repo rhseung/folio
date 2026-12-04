@@ -46,7 +46,7 @@ extension Resolver {
         case .category: let c = try category(ref); return (c.id, c.name)
         case .examPlanItem:
             let c = try scoped()
-            let i = try planItem(ref, exam: parent, in: c)
+            let i = try planItemOrRemoved(ref, exam: parent, in: c)
             return (i.id, c.file.title(of: i))
         case .studyCard: let q = try card(ref, unit: parent, in: scoped()); return (q.id, q.front)
         case .problem: let p = try problem(ref, set: parent, in: scoped()); return (p.id, p.number)
@@ -58,14 +58,25 @@ extension Resolver {
         }
     }
 
-    func planItem(_ ref: String, exam: UUID?, in c: CourseRef) throws -> ExamPlanItem {
+    // `folio run`과 `action_run`은 필드가 어느 액션의 것인지 보지 않으므로, 지금 항목에 없는 이름은 뺀 항목에서도 찾는다.
+    // 되살리기 밖의 계획 액션은 뺀 항목을 다시 막아서, 찾기를 넓혀도 그 액션들의 동작은 그대로다.
+    func planItemOrRemoved(_ ref: String, exam: UUID?, in c: CourseRef) throws -> ExamPlanItem {
+        do {
+            return try planItem(ref, exam: exam, in: c)
+        } catch let error as CLIError where error.exit == .notFound {
+            guard let removed = try? planItem(ref, exam: exam, in: c, removed: true) else { throw error }
+            return removed
+        }
+    }
+
+    func planItem(_ ref: String, exam: UUID?, in c: CourseRef, removed: Bool = false) throws -> ExamPlanItem {
         if let exam {
             guard let e = c.file.exams.first(where: { $0.id == exam }) else {
                 throw CLIError(exit: .notFound, message: String(localized: .resolveNotFound(ItemKind.exam.noun, exam.uuidString)))
             }
-            return try planItem(ref, in: e, course: c)
+            return try planItem(ref, in: e, course: c, removed: removed)
         }
-        let items = c.file.exams.flatMap { e in e.plan.filter { !$0.isRemoved }.map { (e, $0) } }
+        let items = c.file.exams.flatMap { e in e.plan.filter { $0.isRemoved == removed }.map { (e, $0) } }
         return try pick(
             ref, items, what: ItemKind.examPlanItem.noun, id: { $0.1.id }, names: { [c.file.title(of: $0.1)] },
             ref: { "\(c.code)/\($0.0.title) \(c.file.title(of: $0.1))" }
