@@ -166,6 +166,33 @@ struct BookletMakeTests {
         #expect(try store.readText(f.problemsPath) == "%PDF proofs" && after.violations.isEmpty)
     }
 
+    @Test func aBookletGoesUnderItsExamAndEachPDFIsRebuiltWhereItWasMoved() throws {
+        let exam = UUID()
+        try run(ExamAdd(id: exam, course: Self.course, title: "기말고사"))
+        try ActionContext(gist: gist, device: device, now: now).edit(Self.course) { f in
+            let i = try #require(f.exams.firstIndex { $0.id == exam })
+            f.exams[i].plan.append(ExamPlanItem(day: LocalDate(now, in: .current), target: .note(note, .solve)))
+        }
+        // 시험 계획에 문제풀이 단계를 둔 노트라서 그 시험의 폴더 이름 아래에 둔다. 증명 단계는 계획에 없어 Study 바로 아래다.
+        #expect(try files(.solve).problemsPath == "Study/기말고사/EC4207-기말 02 Hall의 정리-Problems.pdf")
+        #expect(try files(.proof).problemsPath == "Study/EC4207-기말 02 Hall의 정리-Proofs.pdf")
+        try make(.solve, "first")
+        #expect(try store.readText("Study/기말고사/EC4207-기말 02 Hall의 정리-Problems.pdf") == "%PDF first")
+
+        let made = try #require(try file().booklet(note: note, kind: .solve))
+        let first = "Study/기말고사/EC4207-기말 02 Hall의 정리-Problems"
+        let moved = "Study/풀이/EC4207-기말 02 Hall의 정리-Problems-Solutions.pdf"
+        try run(MaterialMove(course: Self.course, material: try #require(made.solutionMaterialId), to: moved))
+        // 풀이집만 옮겼다. 문제집은 제자리에, 풀이집은 옮긴 곳에 다시 쓰고 처음 자리에 사본을 만들지 않는다.
+        #expect(try files(.solve).problemsPath == first + ".pdf" && files(.solve).solutionsPath == moved)
+        try make(.solve, "again")
+        #expect(try store.readText(first + ".pdf") == "%PDF again" && store.readText(moved) == "%PDF again solutions")
+        #expect(!FileManager.default.fileExists(atPath: try store.fileURL(first + "-Solutions.pdf").path))
+        let after = try file()
+        #expect(after.materials.count { $0.path.hasSuffix("-Problems-Solutions.pdf") } == 1)
+        #expect(after.booklet(note: note, kind: .solve)?.solutionMaterialId == made.solutionMaterialId)
+    }
+
     @Test func aSolveBookletIsAnotherBookletOfTheSameNote() throws {
         // 문제풀이 문제집은 노트의 정리를 묶음으로 쓰지 않고, 이미 쓴 묶음을 건드리지도 않는다.
         try make(.solve, "problems")

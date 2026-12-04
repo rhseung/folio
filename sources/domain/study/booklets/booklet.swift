@@ -50,6 +50,28 @@ extension CourseFile {
         joinedBooklet(of: note, kind: kind) ?? booklets.first { $0.noteId == note && $0.kind == kind }
     }
 
+    // 노트 문제집과 풀이집 PDF를 둘 폴더다(과목 폴더 기준). 만든 적이 있으면 PDF마다 그 PDF가 지금 있는 폴더에 다시 쓴다.
+    // 사용자가 옮긴 PDF를 다시 만들 때 처음 자리에 사본이 생기지 않게 하기 위해서다. 한쪽만 남아 있으면 다른 쪽도 그 옆에
+    // 둔다. 처음 만들면 그 단계를 계획에 둔 시험의 폴더 이름으로 Study 아래에 둔다. 시험마다 수십 개씩 생겨서 Study 바로
+    // 아래에 두면 다른 파일을 찾을 수 없다.
+    public func bookletFolders(note: UUID, kind: ProblemKind) -> (problems: String, solutions: String) {
+        let made = booklet(note: note, kind: kind)
+        let folder = { (id: UUID?) -> String? in
+            guard let path = materials.first(where: { $0.id == id })?.path, let slash = path.lastIndex(of: "/") else { return nil }
+            return String(path[..<slash])
+        }
+        let problems = folder(made?.materialId), solutions = folder(made?.solutionMaterialId)
+        let fallback = problems ?? solutions ?? newBookletFolder(note: note, kind: kind)
+        return (problems ?? fallback, solutions ?? fallback)
+    }
+
+    private func newBookletFolder(note: UUID, kind: ProblemKind) -> String {
+        let study = CourseFolder.study.rawValue
+        let planned = exams.filter { exam in exam.plan.contains { !$0.isRemoved && $0.target == .note(note, kind.stage) } }
+        let exam = planned.max { a, b in (a.start ?? .distantPast) < (b.start ?? .distantPast) }
+        return exam?.folder.map { "\(study)/\($0)" } ?? study
+    }
+
     // 문제집은 이름을 저장하지 않고 노트와 종류로 부른다("기말 02 Hall의 정리 증명 문제집").
     public func name(of booklet: Booklet) -> String {
         String(localized: .bookletName(bookletTitle(note: booklet.noteId, kind: booklet.kind), booklet.kind.stage.label))
