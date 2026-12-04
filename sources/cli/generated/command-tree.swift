@@ -98,6 +98,7 @@ extension ExamCommand {
 
 extension ExamCommand.Plan {
     static let subcommandTypes: [any ParsableCommand.Type] = alphabetical([
+        ExamCommand.Plan.Restore.self,
         GeneratedCommands.ExamPlanAdd.self,
         GeneratedCommands.ExamPlanAdvance.self,
         GeneratedCommands.ExamPlanJoin.self,

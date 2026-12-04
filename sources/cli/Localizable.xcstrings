@@ -1761,6 +1761,39 @@
         }
       }
     },
+    "exam.plan-restore.abstract": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공부 계획에서 뺀 항목을 되살리기. 날을 주면 그 날로 옮긴다"
+          }
+        }
+      }
+    },
+    "exam.plan-restore.discussion": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "뺀 항목 가운데서 찾는다. 항목을 주지 않으면 뺀 항목 목록에서 고른다. 정리 노트의 단계는 \"<노트> <단계>\"다.\n\n예시:\n  folio exam plan restore EC4207/기말고사 \"기말 02 증가 경로 정독\" --day 2026-12-07"
+          }
+        }
+      }
+    },
+    "exam.plan-restore.help.day": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "되살린 항목을 놓을 날. 없으면 뺄 때의 날이다. 2026-12-03"
+          }
+        }
+      }
+    },
     "exam.plan.abstract": {
       "extractionState": "manual",
       "localizations": {

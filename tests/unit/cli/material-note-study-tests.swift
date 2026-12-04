@@ -684,6 +684,29 @@ struct MaterialNoteStudyTests {
         }
     }
 
+    @Test func examPlanRestore() throws {
+        let note = uuid("A0000000-0000-4000-8000-0000000000F3")
+        let item = uuid("A0000000-0000-4000-8000-0000000000F4")
+        let removed: (URL) throws -> Void = { gist in
+            try Self.examWithScope(gist, h)
+            try h.direct(NoteAdd(id: note, course: course, title: "기말 01 매칭", kind: .unit, units: [Self.unit]), gist: gist)
+            let ctx = ActionContext(gist: GISTStore(url: gist), device: h.device, now: h.now)
+            try ctx.edit(course) { f in
+                guard let i = f.exams.firstIndex(where: { $0.id == Self.exam }) else { return }
+                f.exams[i].plan = [ExamPlanItem(id: item, day: ymd("2026-10-30"), target: .note(note, .solve), edited: true)]
+            }
+            try h.direct(ExamPlanRemove(course: course, exam: Self.exam, items: [item]), gist: gist)
+        }
+        try h.expectSame(["exam", "plan", "restore", "EC4207/Midterm", "기말 01 매칭 문제풀이", "--day", "2026-10-31"], prepare: removed) { _ in
+            ExamPlanRestore(course: course, exam: Self.exam, items: [item], day: ymd("2026-10-31"))
+        }
+        // `folio run`과 MCP의 `action_run`은 손 명령을 거치지 않고 이름을 찾는다.
+        let input = #"{"course":"EC4207","exam":"Midterm","items":["기말 01 매칭 문제풀이"],"day":"2026-10-31"}"#
+        try h.expectSame(["run", "exam", "plan", "restore", "--input", input], prepare: removed) { _ in
+            ExamPlanRestore(course: course, exam: Self.exam, items: [item], day: ymd("2026-10-31"))
+        }
+    }
+
     @Test func examPlanJoinAndSplit() throws {
         let unit = uuid("A0000000-0000-4000-8000-0000000000E1")
         let notes = ["기말 01 매칭", "기말 02 채색"].enumerated().map { (uuid("A0000000-0000-4000-8000-0000000000E\(2 + $0.offset)"), $0.element) }

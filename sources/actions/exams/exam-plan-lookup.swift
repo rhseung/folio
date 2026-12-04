@@ -12,6 +12,16 @@ extension Exam {
             return item
         }
     }
+
+    func removedPlanItems(_ ids: [UUID]) throws -> [ExamPlanItem] {
+        try ids.map { id in
+            guard let item = plan.first(where: { $0.id == id }) else {
+                throw ActionError.notFound(String(localized: .errorNotFoundPlanItem))
+            }
+            guard item.isRemoved else { throw ActionError.rule(String(localized: .errorPlanRestoreNotRemoved)) }
+            return item
+        }
+    }
 }
 
 extension ActionContext {

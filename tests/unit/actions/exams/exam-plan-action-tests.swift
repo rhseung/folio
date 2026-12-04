@@ -232,6 +232,38 @@ struct ExamPlanActionTests {
         #expect(try file().name(of: solve.id) == "기말 02 채색수 문제풀이")
     }
 
+    @Test func restoringARemovedItemPutsItOnTheChosenDayAndKeepsItThere() throws {
+        try run(ExamPlanMake(course: Self.course, exam: exam), at: Self.at(12, 8))
+        let read = try item(.note(brooks, .read))
+        let solve = try item(.note(brooks, .solve))
+        try run(ExamPlanRemove(course: Self.course, exam: exam, items: [solve.id]), at: Self.at(12, 8))
+        // 빼지 않은 항목은 되살릴 수 없고, 계획 밖의 날로는 되살리지 않는다.
+        #expect(throws: ActionError.self) {
+            try run(ExamPlanRestore(course: Self.course, exam: exam, items: [read.id]), at: Self.at(12, 8))
+        }
+        #expect(throws: ActionError.self) {
+            try run(ExamPlanRestore(course: Self.course, exam: exam, items: [solve.id], day: Self.day(12, 14)), at: Self.at(12, 8))
+        }
+        try run(ExamPlanRestore(course: Self.course, exam: exam, items: [solve.id], day: Self.day(12, 11)), at: Self.at(12, 8))
+        var restored = try planned().plan.first { $0.id == solve.id }
+        #expect(restored?.isRemoved == false && restored?.day == Self.day(12, 11) && restored?.isEdited == true)
+        // 다시 놓아도 고른 날에 남고, 같은 대상이 하나 더 생기지 않는다.
+        try run(ExamPlanMake(course: Self.course, exam: exam, end: Self.day(12, 12)), at: Self.at(12, 8))
+        let plan = try planned().plan
+        restored = plan.first { $0.id == solve.id }
+        #expect(restored?.day == Self.day(12, 11))
+        #expect(plan.count { $0.target == .note(brooks, .solve) } == 1)
+    }
+
+    @Test func restoringWithoutADayKeepsTheDayItWasRemovedOn() throws {
+        try run(ExamPlanMake(course: Self.course, exam: exam), at: Self.at(12, 8))
+        let solve = try item(.note(hall, .solve))
+        try run(ExamPlanRemove(course: Self.course, exam: exam, items: [solve.id]), at: Self.at(12, 8))
+        try run(ExamPlanRestore(course: Self.course, exam: exam, items: [solve.id]), at: Self.at(12, 8))
+        let restored = try planned().plan.first { $0.id == solve.id }
+        #expect(restored?.isRemoved == false && restored?.day == solve.day)
+    }
+
     @Test func aNoteForAUnitReplacesItsMakeNoteItemAndARemovedNoteTakesItsItems() throws {
         try run(ExamPlanMake(course: Self.course, exam: exam), at: Self.at(12, 8))
         let planarNote = UUID()
