@@ -68,3 +68,18 @@ public struct MaterialBuild {
         return pdf
     }
 }
+
+extension MaterialBuild: TexBuilding {
+    public var isBuilt: Bool { pdf != nil }
+
+    public func source(_ ctx: ActionContext) throws -> URL {
+        let file = try ctx.file(course)
+        return try ctx.store(course).fileURL(file.materials[try index(material, in: file.materials, .valueMaterial)].path)
+    }
+
+    public func built(pdf: String) -> Self {
+        var built = self
+        built.pdf = pdf
+        return built
+    }
+}

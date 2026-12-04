@@ -54,6 +54,7 @@ final class Workspace {
     @ObservationIgnored private(set) lazy var refresher = FolderRefresher(workspace: self)
     // 화면에 보이는 문서가 바뀐 횟수다. main actor 밖에서 읽는 동안 이 값이 바뀌면 읽은 것이 화면보다 옛것일 수 있다.
     @ObservationIgnored private(set) var shown = 0
+    let writes = WriteLane()
 
     let device = LocalDevice.id()
     var calendar = Calendar.current
@@ -273,12 +274,34 @@ final class Workspace {
         return nil
     }
 
-    func stagedRefusal(_ actions: [any Action], seeds: [UUID?] = []) -> (index: Int, reason: String)? {
+    // 모두 적용의 검사다. 제안 수십 개를 dry run으로 돌리므로 main actor 밖에서 한다.
+    func refusalOutside(_ actions: [any Action], seeds: [UUID?]) async -> (index: Int, reason: String)? {
+        guard let ctx = checkContext() else { return actions.isEmpty ? nil : (0, String(localized: .workspaceNoGist)) }
+        let checking = Ran(ctx: ctx, error: nil)
+        return await Task.detached {
+            for (i, action) in actions.enumerated() {
+                do {
+                    try NewID.seeded(by: seeds.indices.contains(i) ? seeds[i] : nil) { try action.run(checking.ctx) }
+                } catch { return (i, "\(error)") }
+            }
+            return nil
+        }.value
+    }
+
+    func stagedRefusalOutside(_ actions: [any Action], seeds: [UUID?]) async -> (index: Int, reason: String)? {
         guard let gist else { return actions.isEmpty ? nil : (0, String(localized: .workspaceNoGist)) }
+        let (device, now, calendar) = (device, now, calendar)
+        return await Task.detached {
+            Self.stagedRefusal(actions, seeds: seeds, gist: gist, device: device, now: now, calendar: calendar)
+        }.value
+    }
+
+    nonisolated private static func stagedRefusal(
+        _ actions: [any Action], seeds: [UUID?], gist: GISTStore, device: DeviceID, now: Date, calendar: Calendar
+    ) -> (index: Int, reason: String)? {
         let copy: StagedFolder
         do { copy = try StagedFolder(copying: gist.url) } catch { return (0, "\(error)") }
         defer { copy.remove() }
-        let (device, now, calendar) = (device, now, calendar)
         return copy.run { () -> (index: Int, reason: String)? in
             let gist = GISTStore(url: copy.url)
             let ctx = ActionContext(gist: gist, device: device, now: now, calendar: calendar)
@@ -351,8 +374,32 @@ final class Workspace {
         ctx.unread = unread
         try ctx.refuseAppliedProposal()
         defer { show(ctx) }
-        try NewID.seeded(by: proposal?.id) { try action.run(ctx) }
+        try writes.run { try NewID.seeded(by: proposal?.id) { try action.run(ctx) } }
         return ctx
+    }
+
+    // 승인한 제안을 main actor 밖에서 실행한다. 쓰기는 `writes`로 화면의 쓰기와 줄을 서고, 결과는 끝난 뒤 main actor에서
+    // 반영한다. 실패해도 그 전에 쓴 것은 반영한다(`runThrowing`의 `defer`와 같다).
+    func runOutside(_ action: some Action, proposal: ActionProposal) async throws {
+        guard let gist else { throw ActionError.notFound(String(localized: .workspaceNoGist)) }
+        let (device, now, calendar, unread, writes) = (device, now, calendar, unread, writes)
+        let stores = Dictionary(courses.map { ($0.id, $0.store) }, uniquingKeysWith: { a, _ in a })
+        let ran = await Task.detached { () -> Ran in
+            let ctx = ActionContext(gist: gist, device: device, now: now, calendar: calendar, courses: stores)
+            ctx.proposal = proposal
+            ctx.unread = unread
+            do {
+                try writes.run {
+                    try ctx.refuseAppliedProposal()
+                    try NewID.seeded(by: proposal.id) { try action.run(ctx) }
+                }
+                return Ran(ctx: ctx, error: nil)
+            } catch {
+                return Ran(ctx: ctx, error: error)
+            }
+        }.value
+        show(ran.ctx)
+        if let error = ran.error { throw error }
     }
 
     // 문제집을 만드는 액션(`booklet make`, `problem collect`)을 돌리기 전에 그 PDF를 빌드해, 빌드한 PDF를 받은 액션을 돌려준다.
@@ -372,6 +419,16 @@ final class Workspace {
         let (now, calendar) = (now, calendar)
         let built = try await Task.detached { try files.build(at: now, calendar: calendar) }.value
         return (action.built(pdf: built.problems.path, solutionsPDF: built.solutions.path), drawn.undrawn)
+    }
+
+    // LaTeX 자료나 노트를 main actor 밖에서 컴파일해, 컴파일한 PDF를 받은 액션을 돌려준다(`TexBuilding`).
+    func compiled<A: TexBuilding>(_ action: A) async throws -> A {
+        guard !action.isBuilt else { return action }
+        guard let ctx = checkContext() else { throw ActionError.notFound(String(localized: .workspaceNoGist)) }
+        let source = try action.source(ctx)
+        let (now, calendar) = (now, calendar)
+        let pdf = try await Task.detached { try A.compile(source, at: now, calendar: calendar) }.value
+        return action.built(pdf: pdf.path)
     }
 
     func show(_ ctx: ActionContext) {
@@ -401,4 +458,11 @@ final class Workspace {
     func perform(_ action: () throws -> Void) {
         do { try action() } catch { self.error = "\(error)" }
     }
+}
+
+// 액션 컨텍스트는 Sendable이 아니다. main actor 밖의 Task가 만들거나 넘겨받아 혼자 쓰고 끝난 뒤 돌려주므로, 두 곳에서 함께
+// 쓰는 일이 없다.
+private struct Ran: @unchecked Sendable {
+    let ctx: ActionContext
+    let error: (any Error)?
 }

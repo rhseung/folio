@@ -54,3 +54,17 @@ public struct NoteBuild {
         }
     }
 }
+
+extension NoteBuild: TexBuilding {
+    public var isBuilt: Bool { pdf != nil }
+
+    public func source(_ ctx: ActionContext) throws -> URL {
+        try FolioActions.note(ctx, course: course, path: note).url
+    }
+
+    public func built(pdf: String) -> Self {
+        var built = self
+        built.pdf = pdf
+        return built
+    }
+}

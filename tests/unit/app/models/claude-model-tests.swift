@@ -272,15 +272,19 @@ struct ClaudeModelTests {
         #expect(!page.contains("SQL("))
 
         model.apply(message: answer.id, index: 0, course: course, confirmed: false)
+        await model.applyTask?.value
         model.apply(message: answer.id, index: 0, course: course, confirmed: false)
+        await model.applyTask?.value
         #expect(workspace.course(graphTheory)?.file.exams.map(\.title) == ["제안 퀴즈"])
         #expect(model.chat?.messages[0].proposals?[0].applied == true)
         #expect(try course.store.chats().first?.model.messages[0].proposals?[0].applied == true)
 
         model.apply(message: answer.id, index: 1, course: course, confirmed: false)
+        await model.applyTask?.value
         #expect(model.confirming?.index == 1)
         #expect(workspace.course(graphTheory)?.file.exams.count == 1)
         model.apply(message: answer.id, index: 1, course: course, confirmed: true)
+        await model.applyTask?.value
         #expect(workspace.course(graphTheory)?.file.exams.isEmpty == true)
     }
 
@@ -321,6 +325,7 @@ struct ClaudeModelTests {
         model.select(chat.id)
 
         model.apply(message: answer.id, index: 0, course: course, confirmed: true)
+        await model.applyTask?.value
         let failure = try #require(model.chat?.messages[0].proposals?[0].failure)
         #expect(model.chat?.messages[0].proposals?[0].applied != true)
         #expect(try course.store.chats().first?.model.messages[0].proposals?[0].failure == failure)
@@ -341,6 +346,7 @@ struct ClaudeModelTests {
         model.replace(StoredDocument(new: chat))
         model.select(chat.id)
         model.apply(message: answer.id, index: 0, course: course, confirmed: false)
+        await model.applyTask?.value
         #expect(workspace.notesRevision > revision)
     }
 
@@ -419,6 +425,7 @@ struct ClaudeModelTests {
             ], in: model)
         #expect(ClaudeModel.html(try #require(model.chat), describe: model.describe).contains("folio://action/applyall/\(refused.id)"))
         model.applyAll(message: refused.id, course: course, confirmed: false)
+        await model.applyTask?.value
         #expect(model.confirming == nil)
         #expect(workspace.error?.hasPrefix("2번째 제안이 막혀") == true)
         #expect(workspace.course(graphTheory)?.file.exams.count == 2)
@@ -430,11 +437,13 @@ struct ClaudeModelTests {
                 try proposal(ExamAdd(course: graphTheory, title: "기말")),
             ], in: model)
         model.applyAll(message: removes.id, course: course, confirmed: false)
+        await model.applyTask?.value
         let question = try #require(model.confirming)
         #expect(question.index == nil && question.question.split(separator: "\n").count == 2)
         #expect(question.question.contains("퀴즈 1") && question.question.contains("퀴즈 2"))
         #expect(workspace.course(graphTheory)?.file.exams.count == 2)
         model.confirm(question, course: course)
+        await model.applyTask?.value
         #expect(workspace.course(graphTheory)?.file.exams.map(\.title) == ["기말"])
         #expect(model.chat?.messages[1].proposals?.allSatisfy { $0.applied == true } == true)
         #expect(
@@ -508,7 +517,36 @@ struct ClaudeModelTests {
             command: ExamSet.command, input: try JSONValue(ExamSet(course: graphTheory, exam: exam, title: .set("둘째"))))
         let answer = open([first, second], in: model)
         model.applyAll(message: answer.id, course: course, confirmed: false)
+        await model.applyTask?.value
         #expect(workspace.course(graphTheory)?.file.exams.map(\.title) == ["둘째"])
+    }
+
+    // 제안은 main actor 밖에서 적용한다. 모두 적용을 누른 뒤 바로 돌아오고, 차례를 기다리는 제안은 dry run을 다시 돌리지
+    // 않는다. 대화 파일은 끝나면 쓴다.
+    @Test func proposalsApplyOutsideTheMainActorWithoutCheckingTheQueuedOnesAgain() async throws {
+        let workspace = try fixtureWorkspace()
+        let model = ClaudeModel(workspace: workspace)
+        let course = try #require(workspace.course(graphTheory))
+        await model.load(course)
+        let titles = (1...5).map { "퀴즈 \($0)" }
+        let answer = open(
+            try titles.map {
+                ActionProposal(id: UUID(), command: ExamAdd.command, input: try JSONValue(ExamAdd(course: graphTheory, title: $0)))
+            }, in: model)
+        _ = model.page(try #require(model.chat))
+        let described = model.described
+
+        model.applyAll(message: answer.id, course: course, confirmed: false)
+        #expect(workspace.course(graphTheory)?.file.exams.isEmpty == true)
+        #expect(model.applying.count == 5)
+        _ = model.page(try #require(model.chat))
+        #expect(model.described == described)
+
+        await model.applyTask?.value
+        #expect(workspace.error == nil && model.status == "제안 5개를 적용했습니다")
+        #expect(workspace.course(graphTheory)?.file.exams.map(\.title) == titles)
+        #expect(model.chat?.messages[1].proposals?.allSatisfy { $0.applied == true } == true)
+        #expect(try course.store.chats().first?.model.messages[1].proposals?.allSatisfy { $0.applied == true } == true)
     }
 
     @Test func aSupersededProposalIsNotOffered() async throws {
@@ -581,13 +619,16 @@ struct ClaudeModelTests {
         #expect(ClaudeModel.offered(answer, superseded: [], describe: model.describe) == [0, 1])
 
         model.apply(message: answer.id, index: 1, course: course, confirmed: false)
+        await model.applyTask?.value
         #expect(workspace.error?.contains("1번") == true)
         #expect(workspace.course(graphTheory)?.file.exams.isEmpty == true)
 
         model.apply(message: answer.id, index: 0, course: course, confirmed: false)
+        await model.applyTask?.value
         page = ClaudeModel.html(try #require(model.chat), describe: model.describe)
         #expect(page.contains("folio://action/apply/\(answer.id)/1"))
         model.apply(message: answer.id, index: 1, course: course, confirmed: false)
+        await model.applyTask?.value
         #expect(workspace.course(graphTheory)?.file.exams.map(\.title) == ["쪽지 시험"])
     }
 
@@ -622,6 +663,7 @@ struct ClaudeModelTests {
         #expect(workspace.refusal([try #require(workspace.action(add)), try #require(workspace.action(edit))]) != nil)
         #expect(ClaudeModel.offered(answer, superseded: [], describe: model.describe) == [0, 1])
         model.applyAll(message: answer.id, course: course, confirmed: false)
+        await model.applyTask?.value
         #expect(model.chat?.messages[1].proposals?.allSatisfy { $0.applied == true } == true, "\(workspace.error ?? "")")
         let store = try #require(workspace.course(graphTheory)).store
         let text = try store.read(try #require(try store.note(id: note)))
@@ -894,6 +936,7 @@ struct ClaudeModelTests {
         let h = try await hall(draws: nil)
         let answer = open([try proofBooklet(h)], in: h.model)
         h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
+        await h.model.applyTask?.value
         try await until(within: .seconds(120)) { h.model.applying.isEmpty }
         #expect(h.model.chat?.messages[1].proposals?[0].applied == true)
         let told = try #require(h.workspace.error)
@@ -909,6 +952,7 @@ struct ClaudeModelTests {
         let answer = open([untranslated], in: h.model)
         #expect(!h.model.page(try #require(h.model.chat)).contains("folio://action/apply/"))
         h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
+        await h.model.applyTask?.value
         try await until { h.model.applying.isEmpty }
         let refused = try #require(h.model.chat?.messages[1].proposals?[0])
         #expect(refused.applied != true && refused.failure?.contains("영어로 옮기지 않았습니다") == true)
@@ -949,7 +993,7 @@ struct ClaudeModelTests {
         #expect(ClaudeModel.offered(answer, superseded: [], describe: h.model.describe) == [0, 1, 2])
 
         h.model.applyAll(message: answer.id, course: h.course, confirmed: false)
-        #expect(h.workspace.course(graphTheory)?.file.exams.map(\.title) == ["앞 제안"])
+        try await until(within: .seconds(60)) { h.workspace.course(graphTheory)?.file.exams.map(\.title) == ["앞 제안"] }
         #expect(h.model.applying == [ProposalRef(message: answer.id, index: 1), ProposalRef(message: answer.id, index: 2)])
         let busy = h.model.page(try #require(h.model.chat))
         #expect(!busy.contains("folio://action/applyall/") && !busy.contains("folio://action/dismissall/"))
@@ -957,7 +1001,7 @@ struct ClaudeModelTests {
         h.model.apply(message: answer.id, index: 2, course: h.course, confirmed: false)
         h.model.applyAll(message: answer.id, course: h.course, confirmed: false)
         #expect(h.workspace.course(graphTheory)?.file.exams.count == 1)
-        try await until(within: .seconds(120)) { h.model.applying.isEmpty }
+        await h.model.applyTask?.value
 
         #expect(h.workspace.error == nil && h.model.status == "제안 3개를 적용했습니다")
         #expect(h.model.chat?.messages[1].proposals?.allSatisfy { $0.applied == true } == true)
