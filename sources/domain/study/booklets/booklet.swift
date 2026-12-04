@@ -50,6 +50,20 @@ extension CourseFile {
         joinedBooklet(of: note, kind: kind) ?? booklets.first { $0.noteId == note && $0.kind == kind }
     }
 
+    // 노트 문제집의 PDF를 둘 폴더다(과목 폴더 기준). 만든 적이 있으면 그 PDF가 지금 있는 폴더에 다시 쓴다. 사용자가 옮긴
+    // 문제집을 다시 만들 때 Study 바로 아래에 사본이 생기지 않게 하기 위해서다. 처음 만들면 그 단계를 계획에 둔 시험의 폴더
+    // 이름으로 Study 아래에 둔다. 시험마다 수십 개씩 생겨서 Study 바로 아래에 두면 다른 파일을 찾을 수 없다.
+    public func bookletFolder(note: UUID, kind: ProblemKind) -> String {
+        let study = CourseFolder.study.rawValue
+        let made = booklet(note: note, kind: kind).flatMap { b in
+            [b.materialId, b.solutionMaterialId].compactMap { id in materials.first { $0.id == id } }.first
+        }
+        if let made, let slash = made.path.lastIndex(of: "/") { return String(made.path[..<slash]) }
+        let planned = exams.filter { exam in exam.plan.contains { !$0.isRemoved && $0.target == .note(note, kind.stage) } }
+        let exam = planned.max { a, b in (a.start ?? .distantPast) < (b.start ?? .distantPast) }
+        return exam?.folder.map { "\(study)/\($0)" } ?? study
+    }
+
     // 문제집은 이름을 저장하지 않고 노트와 종류로 부른다("기말 02 Hall의 정리 증명 문제집").
     public func name(of booklet: Booklet) -> String {
         String(localized: .bookletName(bookletTitle(note: booklet.noteId, kind: booklet.kind), booklet.kind.stage.label))
