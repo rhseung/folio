@@ -18,6 +18,11 @@ final class DiagnosticLog {
     init(store: DiagnosticStore? = DiagnosticLog.localStore) {
         self.store = store
         reload()
+        guard let store else { return }
+        // 0.7.22까지 남긴 보고는 호출 스택을 줄이지 않아 수십 MB다. 처음 한 번 밖에서 줄인 뒤 다시 읽는다.
+        Task { [weak self] in
+            if await DeepStack.run({ store.trimOld() }) { self?.reload() }
+        }
     }
 
     nonisolated static var localStore: DiagnosticStore? {
@@ -65,22 +70,25 @@ private final class Collector: NSObject, MXMetricManagerSubscriber, Sendable {
 
     init(received: @escaping @Sendable ([DiagnosticRecord]) -> Void) { self.received = received }
 
+    // 받은 JSON은 호출 스택이 깊으므로 줄이기 전까지는 `DeepStack`에서 다룬다.
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
-        let now = Date()
-        received(
-            payloads.compactMap {
-                try? DiagnosticRecord(
-                    source: .diagnostic, received: now, span: Self.span($0.timeStampBegin, $0.timeStampEnd), json: $0.jsonRepresentation())
-            })
+        let raw = payloads.map { (span: Self.span($0.timeStampBegin, $0.timeStampEnd), json: $0.jsonRepresentation()) }
+        deliver(raw, source: .diagnostic)
     }
 
     func didReceive(_ payloads: [MXMetricPayload]) {
+        let raw = payloads.map { (span: Self.span($0.timeStampBegin, $0.timeStampEnd), json: $0.jsonRepresentation()) }
+        deliver(raw, source: .metric)
+    }
+
+    private func deliver(_ raw: [(span: DateInterval, json: Data)], source: DiagnosticRecord.Source) {
         let now = Date()
-        received(
-            payloads.compactMap {
-                try? DiagnosticRecord(
-                    source: .metric, received: now, span: Self.span($0.timeStampBegin, $0.timeStampEnd), json: $0.jsonRepresentation())
-            })
+        Task { [received] in
+            received(
+                await DeepStack.run {
+                    raw.compactMap { try? DiagnosticRecord(source: source, received: now, span: $0.span, json: $0.json) }
+                })
+        }
     }
 
     // `DateInterval`은 끝이 시작보다 이르면 멈춘다. MetricKit이 그런 값을 보내지 않는다는 약속은 없다.

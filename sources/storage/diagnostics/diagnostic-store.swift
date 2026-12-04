@@ -19,16 +19,48 @@ public struct DiagnosticStore: Sendable {
         guard !records.isEmpty else { return }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         for record in records {
-            try DiagnosticExport.encoder.encode(record).write(to: url.appending(path: "\(Self.prefix)\(record.id).json"), options: .atomic)
+            try Self.encoder.encode(record).write(to: url.appending(path: "\(Self.prefix)\(record.id).json"), options: .atomic)
         }
     }
 
+    // 호출 스택은 프레임마다 한 단씩 깊어지므로, 들여 쓰면 깊은 줄마다 수백 칸의 공백이 붙어 줄인 보고도 5MB가 됐다. 그래서
+    // 기기에는 들여 쓰지 않고 둔다. 내보내는 파일만 사람이 읽도록 들여 쓴다(`DiagnosticExport.encoder`).
+    static var encoder: JSONEncoder {
+        let encoder = DiagnosticExport.encoder
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return encoder
+    }
+
+    // 줄이기 전의 보고는 수십 MB여서 앱이 main actor에서 읽으면 멈춘다. 그런 파일은 `all()`이 건너뛰고 `trimOld()`가 줄인다.
+    static let readLimit = 4_000_000
+
     // 읽지 못하는 파일은 건너뛴다. 보고 하나가 깨져도 나머지는 보여야 한다.
     public func all() -> [DiagnosticRecord] {
-        let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.lastPathComponent.hasPrefix(Self.prefix) && $0.pathExtension == "json" }
-            .compactMap { try? DiagnosticExport.decoder.decode(DiagnosticRecord.self, from: Data(contentsOf: $0)) }
+        files().filter { Self.size(of: $0) <= Self.readLimit }.compactMap(Self.record(at:))
             .sorted { ($0.span.end, $0.received) > ($1.span.end, $1.received) }
+    }
+
+    // v1 보고의 호출 스택을 줄여 다시 쓴다. 큰 보고를 읽으므로 main actor 밖에서 부르고, 메모리를 아끼려고 하나씩 읽는다.
+    // 다시 쓴 보고가 있으면 true다.
+    @discardableResult
+    public func trimOld() -> Bool {
+        var trimmed = false
+        for file in files() {
+            guard let record = Self.record(at: file), !record.isTrimmed else { continue }
+            if (try? Self.encoder.encode(record.trimmed()).write(to: file, options: .atomic)) != nil { trimmed = true }
+        }
+        return trimmed
+    }
+
+    private func files() -> [URL] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return files.filter { $0.lastPathComponent.hasPrefix(Self.prefix) && $0.pathExtension == "json" }
+    }
+
+    private static func size(of file: URL) -> Int { (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0 }
+
+    private static func record(at file: URL) -> DiagnosticRecord? {
+        (try? Data(contentsOf: file)).flatMap { try? DiagnosticRecord.decode($0, using: DiagnosticExport.decoder) }
     }
 
     public var seenThrough: Date? {

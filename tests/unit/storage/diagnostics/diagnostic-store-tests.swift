@@ -38,4 +38,32 @@ struct DiagnosticStoreTests {
         #expect(store.all().isEmpty)
         #expect(store.seenThrough == Date(timeIntervalSince1970: 1_794_000_000))
     }
+
+    @Test func oldReportsAreTrimmedOnceAndHugeOnesWaitForIt() async throws {
+        let store = store
+        let old = try await DeepStack.run { () -> Result<DiagnosticRecord, any Error> in
+            Result {
+                // 줄이기 전 보고는 갈래가 많고 들여 써서 커진다. 0.7.22가 쓰던 꼴로 쓰면 이 트리(갈래가 둘씩인 15단)는 `readLimit`을 넘는다.
+                var tree: JSONValue = ["sampleCount": 1, "subFrames": []]
+                for _ in 0..<15 {
+                    tree = ["sampleCount": 2, "binaryName": "Folio", "binaryUUID": "6F9619FF-8B86-D011", "subFrames": [tree, tree]]
+                }
+                let roots: JSONValue = ["callStacks": [["callStackRootFrames": [tree]]]]
+                var old = DiagnosticRecord(
+                    source: .diagnostic, received: .now, span: DateInterval(start: .now, duration: 0),
+                    payload: ["hangDiagnostics": [["diagnosticMetaData": ["hangDuration": "2 sec"]]]])
+                old.schemaVersion = 1
+                old.payload = ["hangDiagnostics": [["callStackTree": roots, "diagnosticMetaData": ["hangDuration": "2 sec"]]]]
+                try FileManager.default.createDirectory(at: store.url, withIntermediateDirectories: true)
+                try DiagnosticExport.encoder.encode(old).write(to: store.url.appending(path: "report-\(old.id).json"))
+                return old
+            }
+        }.get()
+        #expect(store.all().isEmpty)
+        #expect(await DeepStack.run { store.trimOld() })
+        #expect(store.all().map(\.id) == [old.id])
+        #expect(store.all().first?.isTrimmed == true)
+        #expect(store.all().first?.events.first?.detail == "2 sec")
+        #expect(await !DeepStack.run { store.trimOld() })
+    }
 }
