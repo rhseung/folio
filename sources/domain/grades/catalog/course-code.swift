@@ -13,7 +13,8 @@ public struct CourseCode: Entity {
     public var source: String
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, prefix: String, department: String = "", program: String = "",
+        id: UUID = NewID.make("course-code"), device: DeviceID, at date: Date, prefix: String, department: String = "",
+        program: String = "",
         source: String = ""
     ) {
         self.id = id

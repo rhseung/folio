@@ -19,7 +19,7 @@ public struct Semester: Entity {
     public var finalWeek: Int?
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date,
+        id: UUID = NewID.make("semester"), device: DeviceID, at date: Date,
         year: Int, term: Term, start: LocalDate? = nil, end: LocalDate? = nil,
         creditedHours: Double? = nil, source: String? = nil, memo: String = ""
     ) {

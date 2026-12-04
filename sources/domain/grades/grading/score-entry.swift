@@ -20,7 +20,7 @@ public struct ScoreEntry: Entity {
     public var excused: Bool
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, componentId: UUID, title: String, score: Double, max: Double,
+        id: UUID = NewID.make("score-entry"), device: DeviceID, at date: Date, componentId: UUID, title: String, score: Double, max: Double,
         mean: Double? = nil, median: Double? = nil, stdDev: Double? = nil, excused: Bool = false
     ) {
         self.id = id

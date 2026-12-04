@@ -23,7 +23,8 @@ public struct StudyDraft: Entity {
     public var proposal: ActionProposal
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, kind: Kind, title: String, materialId: UUID? = nil, unitIds: [UUID] = [],
+        id: UUID = NewID.make("study-draft"), device: DeviceID, at date: Date, kind: Kind, title: String, materialId: UUID? = nil,
+        unitIds: [UUID] = [],
         proposal: ActionProposal
     ) {
         self.id = id

@@ -1,3 +1,4 @@
+import FolioCore
 import FolioDomain
 import FolioMarkdown
 import FolioStorage
@@ -19,7 +20,7 @@ public struct NoteAdopt {
             return
         }
         let store = try ctx.store(course)
-        let id = UUID()
+        let id = NewID.make("note-meta")
         try ctx.edit(course) {
             $0.notes.append(NoteEntry(id: id, device: ctx.device, at: ctx.now, path: store.notePath(of: file.url), meta: NoteMeta(id: id)))
         }

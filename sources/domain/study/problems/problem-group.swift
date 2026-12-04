@@ -1,3 +1,4 @@
+import FolioCore
 import Foundation
 
 // 여러 소문제가 함께 딸린 지문이다. "Warm-up Problems" 같은 머리말이나 소문제들이 함께 보는 그림이 여기 있다. 문제지는
@@ -17,7 +18,8 @@ public struct ProblemGroup: Codable, Sendable, Equatable, Identifiable {
     public var figures: [ProblemRegion]
 
     public init(
-        id: UUID = UUID(), number: String, title: String? = nil, parent: String? = nil, page: Int? = nil, text: String = "",
+        id: UUID = NewID.make("problem-group"), number: String, title: String? = nil, parent: String? = nil, page: Int? = nil,
+        text: String = "",
         region: ProblemRegion? = nil, figures: [ProblemRegion] = []
     ) {
         self.id = id

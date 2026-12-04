@@ -24,7 +24,7 @@ public struct Unit: Entity {
         set { lectures = newValue.isEmpty ? nil : newValue }
     }
 
-    public init(id: UUID = UUID(), device: DeviceID, at date: Date, title: String, order: Int, parentId: UUID? = nil) {
+    public init(id: UUID = NewID.make("unit"), device: DeviceID, at date: Date, title: String, order: Int, parentId: UUID? = nil) {
         self.id = id
         self.createdAt = date
         self.updatedAt = date

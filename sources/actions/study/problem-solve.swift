@@ -52,7 +52,7 @@ public struct ProblemSolve {
             }
             run = made.id
         }
-        let id = id ?? UUID()
+        let id = id ?? NewID.make("problem-solve-event")
         try ctx.log(
             ProblemSolveEvent(
                 id: id, setId: set, problemId: problem, mode: mode, runId: run, answer: answer,

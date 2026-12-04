@@ -31,7 +31,7 @@ public struct Course: Entity {
     public var memo: String
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date,
+        id: UUID = NewID.make("course"), device: DeviceID, at date: Date,
         semesterId: UUID? = nil, title: String, titleEn: String = "", codes: [UUID] = [], number: String = "",
         categoryIds: [UUID] = [], instructorIds: [UUID] = [], credits: Double = 3,
         gradingMode: GradingMode = .relative, schedule: [ClassTime] = [], color: String = "", memo: String = ""

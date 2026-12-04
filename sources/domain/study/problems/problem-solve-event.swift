@@ -19,7 +19,8 @@ public struct ProblemSolveEvent: LogEvent, Equatable {
     public var feedback: [String]
 
     public init(
-        id: UUID = UUID(), setId: UUID, problemId: UUID, mode: SolveMode = .typing, runId: UUID? = nil, answer: String? = nil,
+        id: UUID = NewID.make("problem-solve-event"), setId: UUID, problemId: UUID, mode: SolveMode = .typing, runId: UUID? = nil,
+        answer: String? = nil,
         why: String? = nil, verdict: Verdict, basis: GradeBasis, reason: WrongReason? = nil, feedback: [String] = []
     ) {
         self.id = id

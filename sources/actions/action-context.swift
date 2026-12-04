@@ -181,7 +181,7 @@ public final class ActionContext {
     @discardableResult
     public func createNote(_ course: UUID, title: String, meta: NoteMeta, format: NoteFormat = .markdown, body: String) throws -> UUID {
         let store = try store(course)
-        let id = meta.id ?? UUID()
+        let id = meta.id ?? NewID.make("note-meta")
         if try file(course).notes.contains(where: { $0.id == id }) { throw ActionError.rule(String(localized: .errorIdTakenNote("\(id)"))) }
         let url = store.newNoteURL(title: title, format: format)
         try io(Change(.added, relative(url))) { try store.createNote(at: url, text: body) }

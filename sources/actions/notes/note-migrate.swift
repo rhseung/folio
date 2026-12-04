@@ -34,7 +34,7 @@ public struct NoteMigrate {
                     meta.examId = meta.examId.flatMap { id in f.exams.contains { $0.id == id } ? id : nil }
                     meta.unitIds = meta.unitIds.filter { id in f.units.contains { $0.id == id } }
                     // Finder에서 복사한 노트는 원본의 id를 지니므로 사본에 새 id를 준다.
-                    let id = meta.id.flatMap { id in f.notes.contains { $0.id == id } ? nil : id } ?? UUID()
+                    let id = meta.id.flatMap { id in f.notes.contains { $0.id == id } ? nil : id } ?? NewID.make("note-meta")
                     if meta.kind == .rough || meta.kind == .review, let s = f.sessions.first(where: { $0.id == meta.sessionId }) {
                         let pointed = s.note(of: meta.kind)
                         if pointed.map({ $0 != id }) ?? false { meta.sessionId = nil } else { f.linkNote(id, to: s.id, as: meta.kind) }

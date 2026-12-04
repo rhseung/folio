@@ -28,7 +28,8 @@ public struct Exam: Entity {
     public var folder: String?
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, title: String, start: Date? = nil, end: Date? = nil, location: String = "",
+        id: UUID = NewID.make("exam"), device: DeviceID, at date: Date, title: String, start: Date? = nil, end: Date? = nil,
+        location: String = "",
         folder: String? = nil
     ) {
         self.id = id

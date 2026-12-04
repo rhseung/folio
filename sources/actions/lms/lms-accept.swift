@@ -1,3 +1,4 @@
+import FolioCore
 import FolioDomain
 import FolioStorage
 import Foundation
@@ -43,7 +44,7 @@ public struct LMSAccept {
         }
         for p in planned {
             for a in p.assignments {
-                let id = UUID()
+                let id = NewID.make("assignment")
                 let title = a.item.title ?? ""
                 try AssignmentAdd(id: id, course: p.course, title: title, due: a.item.due, repeats: nil, lms: a.id).run(ctx)
                 if let files = a.item.files, !files.isEmpty { try attach(files, to: id, title: title, in: p.course, ctx) }

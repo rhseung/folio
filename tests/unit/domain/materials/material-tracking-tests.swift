@@ -1,3 +1,4 @@
+import FolioCore
 import FolioDomain
 import Foundation
 import Testing
@@ -34,6 +35,20 @@ struct MaterialTrackingTests {
         #expect(stray.role == nil && stray.status == .unclassified)
         let project = try #require(result.first { $0.isFolder })
         #expect(project.role == .assignment && project.hash == nil)
+    }
+
+    // 제안을 미리 실행한 사본과 승인한 앱의 폴더는 다른 파일이 하나 더 있을 수 있다. 그래도 제안이 만든 파일의 ID는 같아야
+    // 뒤의 제안이 그 자료를 찾는다.
+    @Test func aProposedFileKeepsItsIDBesideAnotherNewFile() throws {
+        let seed = UUID()
+        func register(_ paths: [String]) throws -> UUID? {
+            try NewID.seeded(by: seed) {
+                try MaterialTracking.reconcile([], with: paths.map { ScannedEntry(path: $0, size: 1) }, io: io(), device: device, now: t1)
+            }.first { $0.path == "Study/Summary.pdf" }?.id
+        }
+        let staged = try register(["Study/Summary.pdf"])
+        #expect(staged != nil)
+        #expect(try register(["Lectures/00_Extra.pdf", "Study/Summary.pdf"]) == staged)
     }
 
     @Test func unchangedFilesAreNotTouched() throws {

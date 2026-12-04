@@ -29,7 +29,7 @@ public enum ExamPlanner {
         var reusable = Dictionary(grouping: current.filter { item in !kept.contains { $0.id == item.id } }, by: \.target)
         func item(_ day: LocalDate, _ target: ExamPlanTarget) -> ExamPlanItem {
             let id = reusable[target]?.isEmpty == false ? reusable[target]?.removeFirst().id : nil
-            return ExamPlanItem(id: id ?? UUID(), day: day, target: target)
+            return ExamPlanItem(id: id ?? NewID.make("exam-plan-item"), day: day, target: target)
         }
 
         var out = kept

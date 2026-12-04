@@ -15,7 +15,7 @@ public struct Person: Entity {
     public var memo: String
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, name: String, email: String = "", role: PersonRole = .professor,
+        id: UUID = NewID.make("person"), device: DeviceID, at date: Date, name: String, email: String = "", role: PersonRole = .professor,
         office: String = "", officeHours: String = "", memo: String = ""
     ) {
         self.id = id

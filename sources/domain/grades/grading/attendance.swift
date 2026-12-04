@@ -10,7 +10,7 @@ public struct Attendance: Entity {
     public var sessionId: UUID
     public var state: AttendanceState
 
-    public init(id: UUID = UUID(), device: DeviceID, at date: Date, sessionId: UUID, state: AttendanceState) {
+    public init(id: UUID = NewID.make("attendance"), device: DeviceID, at date: Date, sessionId: UUID, state: AttendanceState) {
         self.id = id
         self.createdAt = date
         self.updatedAt = date

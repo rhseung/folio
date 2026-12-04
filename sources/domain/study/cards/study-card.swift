@@ -31,7 +31,8 @@ public struct StudyCard: Entity {
     public var noteBlockHash: String?
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, unitId: UUID, kind: CardKind = .flip, front: String, back: String,
+        id: UUID = NewID.make("study-card"), device: DeviceID, at date: Date, unitId: UUID, kind: CardKind = .flip, front: String,
+        back: String,
         answer: Bool? = nil, options: [String] = [], correct: Int? = nil, source: CardSource = .manual
     ) {
         self.id = id

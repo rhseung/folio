@@ -20,7 +20,8 @@ public struct LetterGrade: Entity {
     }
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, symbol: String, points: Double?, countsInGpa: Bool, countsInCredits: Bool
+        id: UUID = NewID.make("letter-grade"), device: DeviceID, at date: Date, symbol: String, points: Double?, countsInGpa: Bool,
+        countsInCredits: Bool
     ) {
         self.id = id
         self.createdAt = date

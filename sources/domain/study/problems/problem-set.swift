@@ -19,7 +19,8 @@ public struct ProblemSet: Entity {
     public var groups: [ProblemGroup]
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, title: String, source: ProblemSource = .exercise, materialId: UUID? = nil,
+        id: UUID = NewID.make("problem-set"), device: DeviceID, at date: Date, title: String, source: ProblemSource = .exercise,
+        materialId: UUID? = nil,
         solutionMaterialId: UUID? = nil, noteId: UUID? = nil, problems: [Problem] = [], groups: [ProblemGroup] = []
     ) {
         self.id = id
