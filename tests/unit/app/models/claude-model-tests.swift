@@ -105,6 +105,29 @@ struct ClaudeModelTests {
         #expect(try course.store.chats().first?.model.messages.count == 2)
     }
 
+    // 대화의 모델은 설정을 바꾸지 않고 그 대화 파일에만 남는다. 새 대화는 다시 기본값으로 시작한다.
+    @Test func aChatKeepsItsOwnModelAndNewChatsStartFromTheDefault() async throws {
+        let workspace = try fixtureWorkspace()
+        let provider = FakeProvider(responses: [FakeProvider.reply("답"), FakeProvider.reply("답")])
+        let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: provider) })
+        let course = try #require(workspace.course(graphTheory))
+        await model.load(course)
+        let other = try #require(model.modelOptions.map(\.id).first { $0 != model.defaultModel })
+
+        model.chooseModel(other, course: course)
+        #expect(model.chatModel == other && model.overridesModel)
+        model.send("질문", course: course)
+        try await until { !model.sending }
+        #expect(await provider.requests.first?.model == other)
+        #expect(try course.store.chats().first?.model.model == other)
+        #expect(workspace.settings.model(for: .chat).model == model.defaultModel)
+
+        model.chooseModel(model.defaultModel, course: course)
+        #expect(!model.overridesModel && model.chat?.model == nil)
+        model.select(nil)
+        #expect(model.chatModel == model.defaultModel)
+    }
+
     // 화면이 맥락과 함께 넘긴 요청(카드의 이의 제기)이다. 글이 있으면 하던 대화가 아니라 새 대화로 바로 보낸다.
     @Test func aRequestFromAScreenIsSentInANewChatOrWaitsInTheDraft() async throws {
         let workspace = try fixtureWorkspace()

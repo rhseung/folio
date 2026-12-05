@@ -38,6 +38,8 @@ enum ScreenRequest: Hashable, Sendable {
         case applying
         // 답이 비용 상한에 닿아 더 쓸지 묻는 모습이다. 실제로는 도구를 많이 부르는 답에서만 보인다.
         case overCap
+        // 새 대화가 설정의 기본값과 다른 모델을 쓰는 모습이다.
+        case otherModel
         case selection(String)
     }
 

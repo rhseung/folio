@@ -125,4 +125,14 @@ struct ToolLoopTests {
         }
         #expect(!events.withLock { $0 }.contains { if case .spent = $0 { true } else { false } })
     }
+
+    @Test func aChatCanUseAnotherModelThanItsTask() async throws {
+        let fake = FakeProvider(responses: [FakeProvider.reply("답")])
+        let chat = Chat(device: device, at: now, messages: [ChatMessage(role: .user, text: "안녕", at: now)])
+        let client = ClaudeClient(provider: fake).choosing("claude-haiku-5-5", for: .chat)
+        _ = try await client.reply(to: chat, context: ContextBuilder.build([], budgetTokens: 10))
+        let sent = try #require(await fake.requests.first)
+        #expect(sent.model == "claude-haiku-5-5" && sent.output_config?.effort == TaskModel.defaults(for: .chat).effort)
+        #expect(ClaudeClient(provider: fake).choosing(nil, for: .chat).config(.chat) == TaskConfig.defaults(for: .chat))
+    }
 }
