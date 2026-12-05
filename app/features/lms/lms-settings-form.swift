@@ -92,7 +92,7 @@ private struct LMSConnectSheet: View {
                     connected()
                 } catch {
                     failure =
-                        LMSConnection.status(after: error) == .needsLogin ? String(localized: .lmsLoginRefused) : error.localizedDescription
+                        LMSConnection.status(after: error) == .needsLogin ? String(localized: .lmsLoginRefused) : ErrorReason(error).text
                 }
             }
         }

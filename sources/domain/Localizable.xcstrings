@@ -4114,6 +4114,127 @@
           }
         }
       }
+    },
+    "error-reason.disk-full": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디스크 공간이 부족합니다. 공간을 비운 뒤 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "error-reason.no-permission": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일에 접근할 권한이 없습니다."
+          }
+        }
+      }
+    },
+    "error-reason.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "error-reason.in-cloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 iCloud에서 내려받지 않은 파일입니다. 내려받은 뒤 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "error-reason.damaged": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일의 내용이 Folio가 읽을 수 있는 형식이 아닙니다."
+          }
+        }
+      }
+    },
+    "error-reason.newer-version": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더 새 버전의 Folio가 저장한 파일입니다. Folio를 업데이트하세요."
+          }
+        }
+      }
+    },
+    "error-reason.not-utf8": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UTF-8이 아닌 글 파일이라 열지 않았습니다."
+          }
+        }
+      }
+    },
+    "error-reason.exists": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "같은 이름의 파일이 이미 있습니다."
+          }
+        }
+      }
+    },
+    "error-reason.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷에 연결할 수 없습니다."
+          }
+        }
+      }
+    },
+    "error-reason.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예상하지 못한 문제가 생겼습니다. (%@)"
+          }
+        }
+      }
+    },
+    "error-reason.files-more": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 외 %2$lld개"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

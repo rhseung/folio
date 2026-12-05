@@ -26,7 +26,7 @@ final class WhisperModel {
         failure = nil
         Task {
             do { _ = try await WhisperTranscriber.shared.prepare { _ in } } catch {
-                failure = String(localized: .settingsWhisperDownloadFailed(error.localizedDescription))
+                failure = String(localized: .settingsWhisperDownloadFailed(ErrorReason(error).text))
             }
         }
     }

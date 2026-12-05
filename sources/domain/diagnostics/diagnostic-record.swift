@@ -9,6 +9,7 @@ public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
         case metric
         // 앱이 스스로 잡은 멈춤이다(`HangReport`).
         case watchdog
+        case error
     }
 
     // v2부터 호출 스택을 줄여 둔다. v1 파일은 그대로 읽히고, 기기에 남은 v1 보고는 `trimmed()`로 다시 쓴다.
@@ -67,11 +68,13 @@ public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
         case .diagnostic: diagnosticEvents
         case .metric: metricEvents
         case .watchdog: watchdogEvents
+        case .error: errorEvents
         }
     }
 
-    // 앱이 스스로 잡은 멈춤은 250ms부터 남아 자주 생긴다. 그래서 오늘 화면에 알리지 않고 설정의 목록에만 둔다.
-    public var notifies: Bool { source != .watchdog }
+    // 앱이 스스로 잡은 멈춤은 250ms부터 남아 자주 생긴다. 오류는 일어난 때 이미 창으로 보였다. 그래서 둘은 오늘 화면에
+    // 알리지 않고 설정의 목록에만 둔다.
+    public var notifies: Bool { source != .watchdog && source != .error }
 
     // MetricKit은 하루 치를 묶어 보낼 수 있다. 그래도 화면에서는 보고를 받은 구간의 끝이 일어난 때에 가장 가깝다.
     var date: Date { span.end }
@@ -126,7 +129,7 @@ public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
         case .hang: return meta?["hangDuration"]?.text
         case .cpu: return meta?["totalCPUTime"]?.text
         case .diskWrite: return meta?["writesCaused"]?.text
-        case .memory: return nil
+        case .memory, .error: return nil
         }
     }
 
@@ -156,5 +159,35 @@ extension JSONValue {
         case .string(let s): Int(s)
         default: nil
         }
+    }
+}
+
+// 사용자에게 보인 오류 하나다. MetricKit 보고와 같은 목록에 보이도록 같은 꼴로 남긴다. 오류의 설명에는 파일 경로와 과목 이름이
+// 들어가므로 원인의 이름과 도메인·코드만 담는다.
+extension DiagnosticRecord {
+    public static func error(
+        _ reason: ErrorReason, trace: ErrorTrace, files: Int = 0, appVersion: String? = nil, at date: Date
+    ) -> DiagnosticRecord {
+        var fields: [String: JSONValue] = [
+            "reason": .string(reason.key),
+            "trace": .array(trace.links.map { .object(["domain": .string($0.domain), "code": .number(Double($0.code))]) }),
+        ]
+        if reason.isFault { fields["summary"] = .string(reason.text) }
+        if files > 0 { fields["files"] = .number(Double(files)) }
+        if let appVersion { fields["appVersion"] = .string(appVersion) }
+        return DiagnosticRecord(source: .error, received: date, span: DateInterval(start: date, duration: 0), payload: .object(fields))
+    }
+
+    var errorEvents: [DiagnosticEvent] {
+        var links: [String] = []
+        if case .array(let items) = payload["trace"] {
+            links = items.compactMap { item in item["domain"]?.text.map { "\($0) \(item["code"]?.text ?? "")" } }
+        }
+        let detail = [payload["summary"]?.text, links.first].compactMap(\.self).joined(separator: " · ")
+        return [
+            DiagnosticEvent(
+                kind: .error, date: date, appVersion: payload["appVersion"]?.text, detail: detail.isEmpty ? nil : detail,
+                count: payload["files"]?.int ?? 1)
+        ]
     }
 }

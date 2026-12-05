@@ -24,3 +24,7 @@ public enum ActionError: Error, Equatable, CustomStringConvertible {
         }
     }
 }
+
+extension ActionError: ExplainedError {
+    public var reason: ErrorReason { .message(description) }
+}

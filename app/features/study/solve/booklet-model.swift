@@ -195,7 +195,7 @@ final class BookletModel {
 
         if kind == .proof {
             do { _ = try workspace.runThrowing(BookletTheorems(course: courseId, note: noteId)) } catch {
-                failure = "\(error)"
+                failure = workspace.explain(error)
                 return
             }
         }
@@ -224,7 +224,7 @@ final class BookletModel {
             if let undrawn = built.undrawn { workspace.error = undrawn }
             place(built.action)
         } catch {
-            failure = "\(error)"
+            failure = workspace.explain(error)
         }
     }
 
@@ -241,7 +241,7 @@ final class BookletModel {
             held = built
             return
         } catch {
-            failure = "\(error)"
+            failure = workspace.explain(error)
             return
         }
         editing = false

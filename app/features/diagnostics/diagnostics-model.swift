@@ -86,6 +86,7 @@ extension DiagnosticEvent.Kind {
         case .cpu: String(localized: .diagnosticsKindCpu)
         case .diskWrite: String(localized: .diagnosticsKindDiskWrite)
         case .memory: String(localized: .diagnosticsKindMemory)
+        case .error: String(localized: .diagnosticsKindError)
         }
     }
 
@@ -96,13 +97,14 @@ extension DiagnosticEvent.Kind {
         case .cpu: "cpu"
         case .diskWrite: "internaldrive"
         case .memory: "memorychip"
+        case .error: "exclamationmark.triangle"
         }
     }
 
     var tone: Tone {
         switch self {
         case .crash, .memory: .danger
-        case .hang, .cpu, .diskWrite: .warning
+        case .hang, .cpu, .diskWrite, .error: .warning
         }
     }
 }

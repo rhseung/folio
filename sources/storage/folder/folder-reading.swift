@@ -25,6 +25,13 @@ public struct FolderReading: Sendable {
     public struct Failure: Sendable, Equatable {
         // nil이면 과목 폴더 목록이다.
         public var file: String?
-        public var reason: String
+        public var reason: ErrorReason
+        public var trace: ErrorTrace
+
+        public init(file: String?, error: any Error) {
+            self.file = file
+            self.reason = ErrorReason(error)
+            self.trace = ErrorTrace(error)
+        }
     }
 }

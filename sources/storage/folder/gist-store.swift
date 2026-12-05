@@ -106,7 +106,7 @@ public struct GISTStore: Sendable {
                 return nil
             }
             do { return try read() } catch {
-                reading.failures.append(.init(file: name ?? url.lastPathComponent, reason: "\(error)"))
+                reading.failures.append(.init(file: name ?? url.lastPathComponent, error: error))
                 return nil
             }
         }
@@ -115,7 +115,7 @@ public struct GISTStore: Sendable {
         // 폴더 자체를 읽지 못하면 공유 파일이 없는 것을 새 폴더의 빈 값으로 읽지 않는다.
         let stores: [CourseStore]
         do { stores = try courseStores() } catch {
-            reading.failures.append(.init(file: nil, reason: "\(error)"))
+            reading.failures.append(.init(file: nil, error: error))
             return reading
         }
         reading.transcript = exists(transcriptURL) ? attempt(transcriptURL) { try loadTranscript().model } : Transcript()

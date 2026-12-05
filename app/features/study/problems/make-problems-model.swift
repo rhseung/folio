@@ -81,7 +81,7 @@ final class MakeProblemsModel {
             } catch ClaudeError.missingAPIKey {
                 keyRejected = true
             } catch {
-                failure = String(localized: .makeProblemsFailed("\(error)"))
+                failure = String(localized: .makeProblemsFailed(ClaudeFailure.message(for: error)))
             }
             busy = false
         }

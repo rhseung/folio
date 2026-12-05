@@ -87,6 +87,35 @@ struct FolderRefresherTests {
         #expect(workspace.error != nil)
     }
 
+    // 앱이 앞으로 올 때마다 폴더를 다시 읽으므로, 같은 실패를 거듭 알리면 고칠 때까지 같은 창이 계속 뜬다.
+    @Test func theSameFailureIsReportedOnceUntilItChanges() throws {
+        try Data("{".utf8).write(to: courseFile)
+        workspace.show(gist.read())
+        let message = try #require(workspace.error)
+        #expect(message.contains(ErrorReason.damaged.text))
+        #expect(message.contains(courseFile.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent))
+
+        workspace.error = nil
+        workspace.show(gist.read())
+        #expect(workspace.error == nil)
+
+        try Data("{".utf8).write(to: gist.catalogURL)
+        workspace.show(gist.read())
+        #expect(workspace.error?.contains(StandardLayout.catalogFile) == true)
+    }
+
+    @Test func aFailureThatWasFixedIsReportedAgainWhenItReturns() throws {
+        let good = try Data(contentsOf: courseFile)
+        try Data("{".utf8).write(to: courseFile)
+        workspace.show(gist.read())
+        try good.write(to: courseFile)
+        workspace.show(gist.read())
+        workspace.error = nil
+        try Data("{".utf8).write(to: courseFile)
+        workspace.show(gist.read())
+        #expect(workspace.error != nil)
+    }
+
     @Test func aGoneFolderKeepsEverythingShown() throws {
         let count = workspace.courses.count
         try FileManager.default.removeItem(at: gist.url)

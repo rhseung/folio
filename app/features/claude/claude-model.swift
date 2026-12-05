@@ -304,7 +304,7 @@ final class ClaudeModel {
             }
             return ContextBuilder.material(path: material.path, text: text)
         } catch {
-            workspace.error = "\(error)"
+            workspace.report(error)
             return nil
         }
     }
@@ -1011,7 +1011,7 @@ final class ClaudeModel {
                     $0.done = done
                 }
             } catch {
-                failure = "\(error)"
+                failure = workspace.explain(error)
                 break queue
             }
             applying.remove(next.ref)

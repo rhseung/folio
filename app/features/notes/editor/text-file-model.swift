@@ -143,7 +143,7 @@ final class TextFileModel {
         } catch ActionError.conflict {
             conflict = true
         } catch {
-            workspace.error = "\(error)"
+            workspace.report(error)
         }
     }
 
@@ -165,7 +165,7 @@ final class TextFileModel {
                 try TexEngine.shared.compile(file, into: TexEngine.outputFolder(for: file), at: now, calendar: calendar)
             }.value
         } catch {
-            issues = [TexIssue(.error, message: error.localizedDescription)]
+            issues = [TexIssue(.error, message: workspace.explain(error))]
             return
         }
 
@@ -204,7 +204,7 @@ final class TextFileModel {
             held = pdf
             asksToReplace = true
         } catch {
-            workspace.error = "\(error)"
+            workspace.report(error)
         }
     }
 

@@ -156,7 +156,7 @@ final class SuggestCardsModel {
             } catch ClaudeError.missingAPIKey {
                 keyRejected = true
             } catch {
-                failure = String(localized: .cardsSuggestFailed("\(error)"))
+                failure = String(localized: .cardsSuggestFailed(ClaudeFailure.message(for: error)))
             }
             busy = false
         }

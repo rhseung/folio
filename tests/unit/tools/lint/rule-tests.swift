@@ -578,3 +578,34 @@ private let view = "app/features/demo/demo-view.swift"
         #expect(found([view: source], "file-name").isEmpty)
     }
 }
+
+@Suite struct ErrorTextTests {
+    @Test func anErrorTurnedStraightIntoTextIsFound() {
+        let source = """
+            func save() {
+                do { try write() } catch { workspace.error = "\\(error)" }
+                do { try write() } catch { failure = error.localizedDescription }
+                do { try write() } catch { failure = String(describing: error) }
+                do { try write() } catch { failure = String(localized: .saveFailed("\\(error)")) }
+            }
+            """
+        #expect(
+            found(["app/features/demo/demo-model.swift": source], "error-text")
+                == ["String(describing: error)", "\\(error)", "\\(error)", "localizedDescription"])
+    }
+
+    @Test func stopMessagesReadableTextAndDebugCodeAreLeftOut() {
+        let source = """
+            func load() {
+                do { try read() } catch { fatalError("\\(error)") }
+                do { try read() } catch { failure = ErrorReason(error).text }
+                let line = "\\(count)개 \\(name)"
+                #if DEBUG
+                do { try read() } catch { print(error.localizedDescription) }
+                #endif
+            }
+            """
+        #expect(found(["app/features/demo/demo-model.swift": source], "error-text").isEmpty)
+        #expect(found(["sources/storage/demo.swift": "let a = \"\\(error)\""], "error-text").isEmpty)
+    }
+}

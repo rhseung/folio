@@ -55,7 +55,7 @@ extension Workspace {
             case .notice: return p
             }
         } catch {
-            self.error = String(localized: .lmsDownloadFailed(item.title, error.localizedDescription))
+            self.error = String(localized: .lmsDownloadFailed(item.title, explain(error)))
             return nil
         }
     }

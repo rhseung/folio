@@ -103,7 +103,7 @@ final class NoteEditorModel {
         } catch ActionError.conflict {
             conflict = true
         } catch {
-            workspace.error = "\(error)"
+            workspace.report(error)
         }
     }
 
