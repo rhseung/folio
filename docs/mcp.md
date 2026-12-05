@@ -21,6 +21,12 @@
     - 제안 단계의 CLI는 그리는 함수(`drawsFigure`)를 가지므로 사본에서 그려 만들어 본다. `PanelTools`는 앱의 main actor 밖에서 돌아 그리지 못하므로 미리 실행만 한다.
     - 모두 적용의 사본 검사(`Workspace.stagedRefusal`)는 문제집을 만드는 제안을 dry run으로만 본다. 사본에서 실제로 만들면 컴파일이 main actor를 막는다. 그래서 만든 문제집에 기대는 뒤의 제안은 모두 적용으로 한 번에 적용하지 못하고, 문제집을 적용한 뒤에 적용한다.
 
+## 답의 비용 상한
+
+- API 키 경로의 답은 요청이 끝날 때마다 그때까지 쓴 비용(`StreamEvent.spent`, `ModelPricing`)을 알리고, 패널의 상태 줄이 상한과 함께 고리로 보인다. Claude Code 경로는 구독으로 처리하므로 세지 않고, 설정에도 상한 줄을 보이지 않는다.
+- 상한은 `settings.json`의 `answerCapDollars`(기본 1달러)다. 도구 반복은 요청마다 앞의 대화를 다시 보내므로 도구를 많이 부르는 답일수록 비용이 빨리 는다.
+- 상한은 다음 요청을 보내기 전에만 본다(`AnswerBudget`). 넘었으면 답을 멈춘 채 패널이 더 쓸지 묻고, 더 쓰면 상한이 같은 폭만큼 오른다. 멈추면 마지막 요청이 부른 도구는 돌리지 않고 그때까지의 글과 제안으로 답을 끝낸다(`MessagesResponse.capped`). 이미 보낸 요청은 되돌릴 수 없어서 상한을 조금 넘을 수 있다.
+
 ## 자료 읽기(#85)
 
 - `material read`(PDF의 쪽 글과 쪽 그림), `recording transcript`(받아쓰기), `note images`(노트의 그림)는 패널과 터미널의 `folio mcp`가 함께 쓰고, 그림은 MCP image content로 준다. 터미널에서는 `--out <폴더>`(GIST 폴더 밖)에 쓴다. 읽기 선언이고 아무것도 쓰지 않는다.

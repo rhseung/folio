@@ -287,6 +287,12 @@ final class SettingsModel {
         #endif
     }
 
+    // 답의 비용 상한은 API 키로 부를 때만 쓴다. Claude Code 경로는 구독으로 처리해 비용을 세지 않는다.
+    var meters: Bool {
+        _ = workspace.claudeRevision
+        return !workspace.usesSubscription
+    }
+
     func retryUsage() { Task { await loadUsage() } }
 
     func loadUsage() async {

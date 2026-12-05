@@ -23,6 +23,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var urgency: UrgencySettings
     public var schedule: ScheduleDefaults
     public var gradesUnlockMinutes: Int
+    public var answerCapDollars: Int
     public var school: SchoolSettings
     // 기본 종류 밖의 콜아웃 종류다. nil이면 기본 종류만 쓴다.
     public var callouts: [NoteCallout]?
@@ -39,7 +40,8 @@ public struct Settings: Codable, Sendable, Equatable {
         asciiMathSnippets: [MathSnippet]? = nil, classStart: ClassStartSettings = .init(), panePresets: [PanePreset] = [],
         lms: LMSSettings = .init(), idleMinutes: Int = SettingItem.idleMinutes.int, todayExamDays: Int = SettingItem.todayExamDays.int,
         urgency: UrgencySettings = .init(), schedule: ScheduleDefaults = .init(),
-        gradesUnlockMinutes: Int = SettingItem.gradesUnlockMinutes.int, school: SchoolSettings = .init(), callouts: [NoteCallout]? = nil,
+        gradesUnlockMinutes: Int = SettingItem.gradesUnlockMinutes.int, answerCapDollars: Int = SettingItem.answerCap.int,
+        school: SchoolSettings = .init(), callouts: [NoteCallout]? = nil,
         assignmentKinds: [AssignmentKind]? = nil
     ) {
         self.dayBoundaryMinutes = dayBoundaryMinutes
@@ -61,6 +63,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.urgency = urgency
         self.schedule = schedule
         self.gradesUnlockMinutes = gradesUnlockMinutes
+        self.answerCapDollars = answerCapDollars
         self.school = school
         self.callouts = callouts
         self.assignmentKinds = assignmentKinds
@@ -88,6 +91,7 @@ public struct Settings: Codable, Sendable, Equatable {
         urgency = try c.value(.urgency, or: d.urgency)
         schedule = try c.value(.schedule, or: d.schedule)
         gradesUnlockMinutes = try c.value(.gradesUnlockMinutes, or: d.gradesUnlockMinutes)
+        answerCapDollars = try c.value(.answerCapDollars, or: d.answerCapDollars)
         school = try c.value(.school, or: d.school)
         callouts = try c.decodeIfPresent([NoteCallout].self, forKey: .callouts)
         assignmentKinds = try c.decodeIfPresent([AssignmentKind].self, forKey: .assignmentKinds)

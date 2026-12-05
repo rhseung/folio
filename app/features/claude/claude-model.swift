@@ -34,6 +34,12 @@ final class ClaudeModel {
     var partial: String?
     var tool: String?
     var toolInput = ""
+    // 이 답이 지금까지 쓴 비용과 그 상한(달러)이다. 비용을 세지 않는 Claude Code 경로에서는 `spent`가 없다.
+    var spent: Double?
+    var cap = 0.0
+    // 상한에 닿아 더 쓸지 묻는 중이면 그때까지 쓴 비용이다.
+    private(set) var overCap: Double?
+    @ObservationIgnored private var capAnswer: CheckedContinuation<Bool, Never>?
     var stopped = false
     // 답하는 도중에 대화를 바꾸면 그 답이 다른 대화 아래에 보이면 안 된다.
     var answering: UUID?
@@ -507,6 +513,11 @@ final class ClaudeModel {
         tool = nil
 
         let tools = client == nil ? workspace.panelTools() : nil
+        let metered = self.client != nil || tools != nil
+        let step = step
+        spent = metered ? 0 : nil
+        cap = step
+        let budget = metered ? AnswerBudget(cap: step) { [weak self] spent in await self?.extend(at: spent) ?? false } : nil
         let client = client?(course) ?? workspace.claude(for: course, folioTools: true)
         let asked = doc.model
         let stream = AnswerStream()
@@ -520,12 +531,16 @@ final class ClaudeModel {
                     if partial != now.text { partial = now.text }
                     if tool != now.tool { tool = now.tool }
                     if toolInput != now.toolInput { toolInput = now.toolInput }
+                    if let used = now.spent, spent != used { spent = used }
                 }
             }
-            defer { ticker.cancel(); partial = nil; tool = nil; toolInput = "" }
+            defer { ticker.cancel(); partial = nil; tool = nil; toolInput = ""; spent = nil }
 
             do {
-                let reply = try await client.reply(to: asked, context: context, targets: Actions.targets, tools: tools) { stream.take($0) }
+                let reply = try await client.reply(to: asked, context: context, targets: Actions.targets, tools: tools, budget: budget) {
+                    stream.take($0)
+                }
+                if reply.capped == true { status = String(localized: .claudeCapStopped(Self.dollars(cap))) }
                 let reads = Self.reads(stream.used)
                 doc.model.messages.append(
                     ChatMessage(
@@ -569,7 +584,29 @@ final class ClaudeModel {
         }
     }
 
-    func stop() { answer?.cancel() }
+    func stop() {
+        answerCap(false)
+        answer?.cancel()
+    }
+
+    // 도구 반복이 상한에 닿으면 다음 요청을 보내기 전에 여기서 기다린다. 묻는 동안 답은 멈춰 있고 비용도 더 들지 않는다.
+    private func extend(at spent: Double) async -> Bool {
+        self.spent = spent
+        overCap = spent
+        let more = await withCheckedContinuation { capAnswer = $0 }
+        overCap = nil
+        if more { cap += step }
+        return more
+    }
+
+    func answerCap(_ more: Bool) {
+        capAnswer?.resume(returning: more)
+        capAnswer = nil
+    }
+
+    var step: Double { Double(workspace.settings.answerCapDollars) }
+
+    static func dollars(_ amount: Double) -> String { amount.formatted(.number.precision(.fractionLength(2))) }
 
     // 화면 확인의 요청을 따른다. 앞 요청이 남긴 상태를 지우고 새 요청의 상태만 둔다.
     func follow(_ requests: Set<ScreenRequest>) {
@@ -585,6 +622,10 @@ final class ClaudeModel {
         renaming = nil
         compact = false
         applying = []
+        if capAnswer == nil {
+            overCap = nil
+            if !sending { spent = nil }
+        }
         pick(nil)
         for show in shows {
             switch show {
@@ -599,6 +640,10 @@ final class ClaudeModel {
             case .changes: openChanges = true
             case .renaming: startRenaming()
             case .compact: compact = true
+            case .overCap:
+                cap = step
+                spent = step
+                overCap = step
             case .selection(let text): pick(ContextBuilder.selection(text, in: chat?.title ?? ""))
             }
         }

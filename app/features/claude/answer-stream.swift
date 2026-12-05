@@ -18,6 +18,7 @@ final class AnswerStream: Sendable {
         var text: String?
         var tool: String?
         var toolInput = ""
+        var spent: Double?
         var used: [Used] = []
     }
 
@@ -41,6 +42,7 @@ final class AnswerStream: Sendable {
             case .toolInput(let piece):
                 s.toolInput += piece
                 if !s.used.isEmpty { s.used[s.used.count - 1].input += piece }
+            case .spent(let amount): s.spent = amount
             }
         }
     }

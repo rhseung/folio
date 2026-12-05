@@ -69,4 +69,60 @@ struct ToolLoopTests {
         #expect(reply.proposals == nil)
         #expect(await fake.requests.first?.tools == nil)
     }
+
+    // opus 5.5에서 입력 100,000토큰은 $0.40이다. 상한 $0.50이면 두 번째 요청 뒤($0.80)에 묻는다.
+    static func costly(_ id: String) -> MessagesResponse {
+        MessagesResponse(
+            id: id, model: "claude-opus-5-5", content: [.text("더 볼게요"), use("t\(id)", "exam_list")], stop_reason: "tool_use",
+            usage: Usage(input_tokens: 100_000, output_tokens: 0))
+    }
+
+    final class Seen: Sendable {
+        let asked = Mutex<[Double]>([])
+        let events = Mutex<[StreamEvent]>([])
+        var cents: [Double] { asked.withLock { $0 }.map { ($0 * 100).rounded() } }
+        var spent: [Double] { events.withLock { $0 }.compactMap { if case .spent(let d) = $0 { (d * 100).rounded() } else { nil } } }
+    }
+
+    func ask(_ fake: FakeProvider, _ box: Box, extend: Bool, _ seen: Seen) async throws -> MessagesResponse {
+        let chat = Chat(device: device, at: now, messages: [ChatMessage(role: .user, text: "시험 뭐 있어?", at: now)])
+        let budget = AnswerBudget(cap: 0.5) { spent in
+            seen.asked.withLock { $0.append(spent) }
+            return extend
+        }
+        return try await ClaudeClient(provider: fake).reply(
+            to: chat, context: ContextBuilder.build([], budgetTokens: 10), tools: box, budget: budget
+        ) { e in seen.events.withLock { $0.append(e) } }
+    }
+
+    @Test func overTheCapTheLoopStopsWhenTheUserDeclines() async throws {
+        let fake = FakeProvider(responses: [Self.costly("1"), Self.costly("2"), Self.costly("3")])
+        let (box, seen) = (Box(), Seen())
+        let reply = try await ask(fake, box, extend: false, seen)
+        #expect(reply.capped == true && reply.text == "더 볼게요")
+        #expect(reply.proposals?.map(\.command) == ["exam add"])
+        #expect(await fake.requests.count == 2)
+        #expect(box.calls.withLock { $0 } == ["exam_list"])
+        #expect(seen.cents == [80] && seen.spent == [40, 80])
+    }
+
+    @Test func extendingRaisesTheCapByTheSameStep() async throws {
+        let fake = FakeProvider(responses: [Self.costly("1"), Self.costly("2"), Self.costly("3"), FakeProvider.reply("끝")])
+        let seen = Seen()
+        let reply = try await ask(fake, Box(), extend: true, seen)
+        #expect(reply.capped == nil && reply.text == "끝")
+        // $0.80에서 상한이 $1.00이 되고, $1.20에서 다시 묻는다.
+        #expect(seen.cents == [80, 120])
+        #expect(await fake.requests.count == 4)
+    }
+
+    @Test func withoutABudgetNoCostIsReported() async throws {
+        let fake = FakeProvider(responses: [Self.costly("1"), FakeProvider.reply("끝")])
+        let events = Mutex<[StreamEvent]>([])
+        let chat = Chat(device: device, at: now, messages: [ChatMessage(role: .user, text: "안녕", at: now)])
+        _ = try await ClaudeClient(provider: fake).reply(to: chat, context: ContextBuilder.build([], budgetTokens: 10), tools: Box()) {
+            e in events.withLock { $0.append(e) }
+        }
+        #expect(!events.withLock { $0 }.contains { if case .spent = $0 { true } else { false } })
+    }
 }
