@@ -133,6 +133,8 @@ public struct CLIProvider: ClaudeProvider {
         }
     }
 
+    public var streams: Bool { true }
+
     public func send(_ request: MessagesRequest) async throws -> MessagesResponse {
         try await respond(request, onEvent: nil)
     }

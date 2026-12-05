@@ -54,7 +54,7 @@ public struct ClaudeClient: Sendable {
             var results: [ContentBlock] = []
             for use in uses {
                 try Task.checkCancellation()
-                if let onEvent {
+                if let onEvent, !provider.streams {
                     onEvent(.tool(use.name))
                     if let data = try? JSONEncoder().encode(use.input), let input = String(bytes: data, encoding: .utf8) {
                         onEvent(.toolInput(input))
@@ -64,7 +64,7 @@ public struct ClaudeClient: Sendable {
                 results.append(.toolResult(id: use.id, content: output.content, isError: output.isError))
             }
             req.messages.append(Message(role: .user, content: results))
-            onEvent?(.turn)
+            if !provider.streams { onEvent?(.turn) }
         }
     }
 

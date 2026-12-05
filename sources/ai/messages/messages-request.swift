@@ -9,8 +9,7 @@ public struct MessagesRequest: Encodable, Sendable, Equatable {
     public var output_config: OutputConfig?
     public var fallbacks: String?
     public var tools: [ToolDefinition]?
+    public var stream: Bool?
 
     var betas: [String] { fallbacks == nil ? [] : [ClaudeAPI.fallbackBeta] }
-
-    enum CodingKeys: String, CodingKey { case model, max_tokens, system, messages, output_config, fallbacks, tools }
 }
