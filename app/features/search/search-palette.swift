@@ -46,8 +46,8 @@ struct SearchPalette: View {
                     .onKeyPress(.escape) {
                         close(); return .handled
                     }
-                if model.index == nil {
-                    ProgressView().controlSize(.small)
+                if model.index == nil || model.finding {
+                    LoadingMark()
                 } else if let indexing = model.indexing {
                     HStack(spacing: Theme.Space.xs) {
                         ProgressView(value: Double(indexing.done), total: Double(max(indexing.total, 1)))
@@ -70,7 +70,7 @@ struct SearchPalette: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                            if flat.isEmpty, model.index != nil {
+                            if flat.isEmpty, model.index != nil, !model.finding {
                                 EmptyLine(model.emptyMessage)
                                     .padding(Theme.Space.s)
                             }

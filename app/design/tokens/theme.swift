@@ -47,6 +47,8 @@ enum Theme {
         static let readDueInk = Color(light: 0x1D4A8A, dark: 0xDCE9FC)
         static let readFolder = Color(light: 0xE8D5AE, dark: 0x544631)
         static let readFolderInk = Color(light: 0x5A4417, dark: 0xF0DEB8)
+        // 카드 위의 스켈레톤 막대다. `fill`은 흰 카드 위에서 너무 옅어 행의 자리가 보이지 않았다.
+        static let skeleton = Color(light: 0xE6E3DC, dark: 0x3A3835)
     }
 
     // dataviz 팔레트 검사기로 두 모드의 카드 면에 대해 검사한 값이다(CVD ΔE ≥ 21, 대비 ≥ 3:1).
@@ -88,6 +90,7 @@ enum Theme {
         static let faded = 0.4
         static let area = 0.2
         static let areaStrong = 0.6
+        static let breathe = 0.45
     }
 
     struct Shadow {
@@ -362,6 +365,10 @@ enum Theme {
         static let flip = Animation.smooth(duration: 0.4)
         // 틀린 답의 단추가 좌우로 흔들린다. 흔들림의 모양은 `AnswerFeedback`이 정하므로 시간만 고르게 흐르게 한다.
         static let shake = Animation.linear(duration: 0.32)
+        // 읽기가 이 안에 끝나면 로딩 모습을 그리지 않는다. 스켈레톤이 잠깐 떴다 사라지면 기다린 것보다 더 깜빡여 보인다.
+        static let loadingDelay = Duration.milliseconds(240)
+        // 스켈레톤이 숨쉬는 주기다. 반짝이는 띠가 지나가는 움직임은 종이 위에서 눈을 끌어 천천히 옅어졌다 짙어지게만 한다.
+        static let breathe = Animation.easeInOut(duration: 1.1).repeatForever(autoreverses: true)
     }
 
     enum Typeface {

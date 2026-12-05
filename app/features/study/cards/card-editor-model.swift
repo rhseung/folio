@@ -20,9 +20,16 @@ final class CardEditorModel {
         self.workspace = workspace
         self.course = course
         self.draft = draft
-        if let id = draft.original?.id { sourceChanged = workspace.changedCardSources(in: course.id).contains(id) }
-        guard let noteId = draft.noteId, let note = course.store.note(id: noteId, in: course.file), let text = try? course.store.read(note)
-        else { return }
+        let read = { (id: UUID?) in id.flatMap { course.store.note(id: $0, in: course.file) }.flatMap { try? course.store.read($0) } }
+        let note = draft.noteId.flatMap { course.store.note(id: $0, in: course.file) }
+        let text = note.flatMap { try? course.store.read($0) }
+        // 이 카드의 원본 노트 하나만 읽는다. 과목의 모든 카드를 보는 `changedCardSources`는 노트를 모두 읽어 시트가 늦게 열렸다.
+        if let card = draft.original {
+            let origin = card.noteId == draft.noteId ? text : read(card.noteId)
+            sourceChanged = card.sourceChanged(
+                block: card.noteBlockId.flatMap { id in origin.flatMap { NoteBlockCard.source(of: id, in: $0) } })
+        }
+        guard let note, let text else { return }
         if note.format == .markdown { sections = NoteOutline(text).entries }
         if sourceChanged, let blockId = draft.noteBlockId, let block = NoteBlockCard.find(blockId, in: text),
             let raw = NoteBlockCard.source(of: blockId, in: text)

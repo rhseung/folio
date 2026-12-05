@@ -25,6 +25,8 @@ final class SearchModel {
     var index: SearchStore?
     var indexing: (done: Int, total: Int)?
     var hits: [SearchHit] = []
+    // 찾는 동안에는 "결과 없음"을 보이지 않는다. 첫 검색이 끝나기 전에 그 줄이 떴다 사라졌다.
+    private(set) var finding = false
     var selected = 0
     @ObservationIgnored private var searching: Task<Void, Never>?
     // 진행 알림은 따로따로 main actor task로 와서 refresh가 끝난 뒤에 닿을 수 있다. 그 뒤에 온 것은 낡은 값이다.
@@ -103,9 +105,12 @@ final class SearchModel {
         let (query, kinds, limit) = (query, kind.map { Set([$0]) }, kind == nil ? 60 : 200)
 
         searching?.cancel()
+        finding = true
         searching = Task {
             let found = await Task.detached { (try? index.search(query, kinds: kinds, courses: courses, limit: limit)) ?? [] }.value
-            if !Task.isCancelled { hits = found }
+            guard !Task.isCancelled else { return }
+            hits = found
+            finding = false
         }
     }
 

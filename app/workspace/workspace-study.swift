@@ -24,16 +24,15 @@ extension Workspace {
         (try? store.log.readAll().filter { StudyLog.types.contains($0.type) }) ?? []
     }
 
-    // 노트 블록에서 만든 카드 중 원본 블록이 바뀐 카드다. 노트 파일을 읽으므로 화면은 `notesRevision`이나 `studyRevision`이
-    // 바뀔 때만 다시 부른다. 카드 화면과 단원 페이지가 함께 쓴다.
-    func changedCardSources(in courseId: UUID) -> Set<UUID> {
-        guard let course = course(courseId), let study = study(of: courseId) else { return [] }
+    // 노트 블록에서 만든 카드 중 원본 블록이 바뀐 카드다. 노트 파일을 모두 읽으므로 화면은 main actor 밖에서, `notesRevision`이나
+    // `studyRevision`이 바뀔 때만 부른다. 카드 화면과 단원 페이지가 함께 쓴다.
+    nonisolated static func changedCardSources(_ store: CourseStore, file: CourseFile, study: CourseStudy) -> Set<UUID> {
         let cards = study.allCards.map(\.card).filter { $0.noteBlockHash != nil }
         guard !cards.isEmpty else { return [] }
-        let notes = (try? course.store.notes()) ?? []
+        let notes = store.notes(in: file)
         var texts: [UUID: String] = [:]
         for id in Set(cards.compactMap(\.noteId)) {
-            if let note = notes.first(where: { $0.meta.id == id }) { texts[id] = try? course.store.read(note) }
+            if let note = notes.first(where: { $0.meta.id == id }) { texts[id] = try? store.read(note) }
         }
         return Set(
             cards.filter { card in
@@ -110,9 +109,13 @@ extension Workspace {
 
     func notes(for unit: FolioDomain.Unit, in courseId: UUID) -> [NoteFile] {
         guard let course = course(courseId) else { return [] }
+        return Self.notes(for: unit.id, store: course.store, file: course.file)
+    }
+
+    nonisolated static func notes(for unit: UUID, store: CourseStore, file: CourseFile) -> [NoteFile] {
         let rank: [NoteKind: Int] = [.review: 0, .rough: 1]
-        return ((try? course.store.notes()) ?? [])
-            .filter { $0.meta.unitIds.contains(unit.id) }
+        return store.notes(in: file)
+            .filter { $0.meta.unitIds.contains(unit) }
             .sorted { a, b in
                 let (ra, rb) = (rank[a.meta.kind] ?? 2, rank[b.meta.kind] ?? 2)
                 return ra != rb ? ra < rb : a.title.localizedStandardCompare(b.title) == .orderedAscending

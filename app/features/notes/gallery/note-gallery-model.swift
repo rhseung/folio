@@ -12,9 +12,8 @@ final class NoteGalleryModel {
     let workspace: Workspace
     private let initial: LoadedCourse
     let moves: MoveUndo
-    private(set) var notes: [NoteFile] = []
-    private(set) var folders: [String] = []
-    private var dates: [URL: (created: Date, modified: Date)] = [:]
+    private(set) var listing = LoadState<Listing>()
+    @ObservationIgnored private(set) var listingTask: Task<Void, Never>?
     private(set) var previews: [URL: String] = [:]
     var adding = false
     var pending: PendingAction?
@@ -91,18 +90,38 @@ final class NoteGalleryModel {
 
     // MARK: 목록
 
-    func reload() {
-        let store = course.store
-        notes = store.notes(in: course.file)
-        folders = store.noteFolders()
-        let created = Dictionary(course.file.notes.map { ($0.id, $0.createdAt) }, uniquingKeysWith: { a, _ in a })
-        dates = Dictionary(
+    struct Listing: Sendable {
+        var notes: [NoteFile] = []
+        var folders: [String] = []
+        var dates: [URL: (created: Date, modified: Date)] = [:]
+    }
+
+    var notes: [NoteFile] { listing.value?.notes ?? [] }
+    var folders: [String] { listing.value?.folders ?? [] }
+    var loaded: Bool { listing.value != nil }
+    var refreshing: Bool { listing.phase == .refreshing }
+
+    func reload() { listingTask = Task { await load() } }
+
+    // 노트 폴더를 모두 훑고 파일마다 날짜를 묻는다. 노트가 많거나 iCloud가 파일을 조정하는 동안에는 오래 걸려 main actor 밖에서 읽는다.
+    func load() async {
+        let (store, file) = (course.store, course.file)
+        let read = listing.start()
+        let result = await LoadState<Listing>.read { Self.list(store, in: file) }
+        guard listing.finish(result, of: read) else { return }
+        readPreviews()
+    }
+
+    nonisolated private static func list(_ store: CourseStore, in file: CourseFile) -> Listing {
+        let notes = store.notes(in: file)
+        let created = Dictionary(file.notes.map { ($0.id, $0.createdAt) }, uniquingKeysWith: { a, _ in a })
+        let dates = Dictionary(
             notes.map { note in
                 let values = try? note.url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
                 let made = note.meta.id.flatMap { created[$0] } ?? values?.creationDate ?? .distantPast
                 return (note.url, (created: made, modified: values?.contentModificationDate ?? made))
             }, uniquingKeysWith: { a, _ in a })
-        readPreviews()
+        return Listing(notes: notes, folders: store.noteFolders(), dates: dates)
     }
 
     // 본문을 모두 읽어야 하므로 main actor 밖에서 읽는다. iCloud 파일은 읽기를 조정하느라 늦을 수 있다.
@@ -125,7 +144,7 @@ final class NoteGalleryModel {
     var items: [NoteGallery.Item] {
         let store = course.store
         return notes.map { note in
-            let date = dates[note.url] ?? (created: .distantPast, modified: .distantPast)
+            let date = listing.value?.dates[note.url] ?? (created: .distantPast, modified: .distantPast)
             // `notePath`는 과목 폴더 기준이라 맨 앞이 Notes다.
             let folder = store.notePath(of: note.url).split(separator: "/").dropFirst().dropLast().joined(separator: "/")
             return NoteGallery.Item(
@@ -152,7 +171,8 @@ final class NoteGalleryModel {
 
     func note(_ item: NoteGallery.Item) -> NoteFile? { notes.first { $0.url == item.url } }
 
-    var subtitle: String { String(localized: .notesGalleryCount(notes.count)) }
+    // 읽기 전에는 빈 줄로 머리글의 높이를 지킨다. 부제가 없다가 생기면 아래 카드가 모두 한 줄 내려간다.
+    var subtitle: String { loaded ? String(localized: .notesGalleryCount(notes.count)) : " " }  // strings: data, 높이만 잡는 빈 줄이다
 
     var emptyTitle: String {
         if isSearching { return String(localized: .notesGalleryNoMatch) }

@@ -22,8 +22,12 @@ final class ExamsModel {
     var course: LoadedCourse { workspace.course(initial.id) ?? initial }
     var today: LocalDate { workspace.today }
 
-    func load() {
-        let notes = (try? course.store.notes()) ?? []
+    var readKey: [Int] { [course.id.hashValue, workspace.notesRevision] }
+
+    // 노트 폴더를 훑으므로 main actor 밖에서 읽는다. 정리 노트의 연결만 늦게 들어오고 시험 목록은 바로 그려진다.
+    func load() async {
+        let (store, file) = (course.store, course.file)
+        let notes = await Task.detached(priority: .userInitiated) { store.notes(in: file) }.value
         self.notes = Dictionary(
             notes.compactMap { n in
                 guard n.meta.kind == .examSummary, let exam = n.meta.examId, let note = n.meta.id else { return nil }

@@ -320,11 +320,12 @@ final class SessionsModel {
 
     // MARK: Sessions made ahead
 
-    func loadUntouched(_ course: LoadedCourse, now: Date? = nil) {
+    // 이미 읽은 문서로 노트를 고르되, 노트 폴더를 훑는 일은 main actor 밖에서 한다.
+    func loadUntouched(_ course: LoadedCourse, now: Date? = nil) async {
         let now = now ?? workspace.now
-        // 이미 읽은 문서로 노트를 고른다. `notes()`는 메인 스레드에서 course.json을 한 번 더 읽는다.
-        let notes = course.store.notes(in: course.file)
-        untouched = course.file.untouchedFutureSessions(now: now, notedSessions: Set(notes.flatMap(\.meta.sessionIds)))
+        let (store, file) = (course.store, course.file)
+        let noted = await Task.detached(priority: .userInitiated) { Set(store.notes(in: file).flatMap(\.meta.sessionIds)) }.value
+        untouched = file.untouchedFutureSessions(now: now, notedSessions: noted)
     }
 
     var untouchedShown: [Session] { Array(untouched.prefix(4)) }

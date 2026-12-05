@@ -49,8 +49,23 @@ final class NoteEditorModel {
 
     func link(titled title: String) -> AppLink? { workspace.noteId(titled: title, in: course).map { AppLink(.note, $0) } }
 
-    func load() {
-        onDisk = (try? store.read(note)) ?? ""
+    // 읽기 전에는 편집기를 그리지 않는다. 빈 편집기가 먼저 뜨면 빈 노트로 보이고, 그 위에 친 글이 읽은 본문에 덮인다.
+    private(set) var opened = false
+
+    // 노트를 처음 열 때는 main actor 밖에서 읽는다. iCloud가 파일을 조정하는 동안 읽기가 오래 걸려도 창이 멈추지 않는다.
+    func open() async {
+        guard !opened else { return }
+        let (store, note) = (store, note)
+        let text = await Task.detached(priority: .userInitiated) { (try? store.read(note)) ?? "" }.value
+        guard !opened else { return }
+        apply(text)
+    }
+
+    func load() { apply((try? store.read(note)) ?? "") }
+
+    private func apply(_ text: String) {
+        opened = true
+        onDisk = text
         (frontmatter, body) = Frontmatter.split(onDisk)
         saved = body
         conflict = false

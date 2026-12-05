@@ -1,4 +1,5 @@
 import FolioActions
+import FolioCore
 import FolioDomain
 import FolioStorage
 import Foundation
@@ -83,13 +84,27 @@ final class TextFileModel {
 
     // 읽을 수 없는 파일(아직 내려받지 않았거나, 없거나, UTF-8이 아닌 파일)이면 편집기를 닫아 둔다. 빈 편집기는 빈
     // 파일처럼 보이고, 저장하면 실제 파일을 덮어쓴다.
-    func load() {
-        do {
-            onDisk = try course.store.readText(path)
+    func load() { apply(Result { try course.store.readText(path) }) }
+
+    // 처음 열 때는 main actor 밖에서 읽고, 읽는 동안 편집기 자리에 스켈레톤을 둔다.
+    func open() async {
+        guard !loaded, !unreadable else { return }
+        let (store, path) = (course.store, path)
+        let result = await LoadState<String>.read { try store.readText(path) }
+        guard !loaded, !unreadable else { return }
+        apply(result)
+    }
+
+    var opening: Bool { !loaded && !unreadable }
+
+    private func apply(_ result: Result<String, any Error>) {
+        switch result {
+        case .success(let read):
+            onDisk = read
             text = onDisk
             loaded = true
             unreadable = false
-        } catch {
+        case .failure:
             loaded = false
             unreadable = true
         }

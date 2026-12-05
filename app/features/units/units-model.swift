@@ -52,6 +52,7 @@ final class UnitsModel {
     var pending: PendingAction?
     var name = ""
     private(set) var notes: [NoteFile] = []
+    private(set) var notesLoaded = false
     private(set) var noteCounts: [UUID: Int] = [:]
     private(set) var changedCards: Set<UUID> = []
 
@@ -64,12 +65,17 @@ final class UnitsModel {
     var study: CourseStudy? { workspace.study(of: courseId) }
     var file: CourseFile? { workspace.course(courseId)?.file }
 
-    func loadNoteCounts() {
-        let all = (workspace.course(courseId).flatMap { try? $0.store.notes() }) ?? []
-        var counts: [UUID: Int] = [:]
-        for note in all { for unit in note.meta.unitIds { counts[unit, default: 0] += 1 } }
+    // 노트 폴더를 훑고 카드의 원본 노트를 읽으므로 main actor 밖에서 한다.
+    func loadNoteCounts() async {
+        guard let course = workspace.course(courseId) else { return }
+        let (store, file, study) = (course.store, course.file, workspace.study(of: courseId))
+        let (counts, changed) = await Task.detached(priority: .userInitiated) {
+            var counts: [UUID: Int] = [:]
+            for note in store.notes(in: file) { for unit in note.meta.unitIds { counts[unit, default: 0] += 1 } }
+            return (counts, study.map { Workspace.changedCardSources(store, file: file, study: $0) } ?? [])
+        }.value
         noteCounts = counts
-        changedCards = workspace.changedCardSources(in: courseId)
+        changedCards = changed
     }
 
     // MARK: The list
@@ -181,12 +187,19 @@ final class UnitsModel {
         file.sessions(of: unit.id).sorted { $0.date < $1.date }
     }
 
-    func open(_ unit: FolioDomain.Unit) {
+    func open(_ unit: FolioDomain.Unit) async {
         name = unit.title
-        loadNotes(unit)
+        notesLoaded = false
+        await loadNotes(unit)
     }
 
-    func loadNotes(_ unit: FolioDomain.Unit) { notes = workspace.notes(for: unit, in: courseId) }
+    // 노트 폴더를 훑으므로 main actor 밖에서 읽는다. 처음 읽기 전에는 노트가 없다고 하지 않고 스켈레톤을 둔다.
+    func loadNotes(_ unit: FolioDomain.Unit) async {
+        guard let course = workspace.course(courseId) else { return }
+        let (store, file, id) = (course.store, course.file, unit.id)
+        notes = await Task.detached(priority: .userInitiated) { Workspace.notes(for: id, store: store, file: file) }.value
+        notesLoaded = true
+    }
 
     func otherNotes(_ unit: FolioDomain.Unit, in file: CourseFile) -> [NoteFile] {
         let classNotes = Set(sessions(of: unit, in: file).flatMap { [$0.roughNoteId, $0.reviewNoteId].compactMap { $0 } })

@@ -22,7 +22,7 @@ private struct CourseFixture {
 struct RecordingPlayerModelTests {
     let linearAlgebra = UUID(uuidString: "C0000000-0000-4000-8000-000000000001")!
 
-    func recorded(_ workspace: Workspace, bookmarks: [TimeInterval] = [], lines: [LectureTranscript.Line] = []) throws
+    func recorded(_ workspace: Workspace, bookmarks: [TimeInterval] = [], lines: [LectureTranscript.Line] = []) async throws
         -> RecordingPlayerModel
     {
         let ctx = ActionContext(gist: try #require(workspace.gist), device: workspace.device, now: workspace.now)
@@ -34,7 +34,9 @@ struct RecordingPlayerModelTests {
         try store.saveTranscript(LectureTranscript(locale: "ko-KR", lines: lines), of: recording)
         try ctx.edit(linearAlgebra) { $0.recordings = [recording] }
         workspace.reload()
-        return RecordingPlayerModel(workspace: workspace, courseId: linearAlgebra, store: store, recording: recording)
+        let model = RecordingPlayerModel(workspace: workspace, courseId: linearAlgebra, store: store, recording: recording)
+        await model.readTranscript()
+        return model
     }
 
     @Test func searchKeepsTranscriptIndicesAndMarksBookmarks() throws {
@@ -54,8 +56,8 @@ struct RecordingPlayerModelTests {
         #expect(model.hasLines)
     }
 
-    @Test func theAddressFollowsThePlayer() throws {
-        let model = try recorded(
+    @Test func theAddressFollowsThePlayer() async throws {
+        let model = try await recorded(
             try fixtureWorkspace(), lines: [.init(start: 0, end: 20, text: "가"), .init(start: 20, end: 60, text: "나")])
         let link = AppLink(.recording, model.recording.id)
         model.follow(link.with(.time(30)))
@@ -131,7 +133,7 @@ struct RecordingPlayerModelTests {
         #expect(model.selected == [0, 2])
     }
 
-    @Test func aHoldStartsATouchRange() throws {
+    @Test func aHoldStartsATouchRange() async throws {
         let model = try picking(["a", "b", "c", "d", "e"])
         model.select(4, extending: false)
         model.hold(1)
@@ -145,7 +147,7 @@ struct RecordingPlayerModelTests {
         model.endRange()
         #expect(!model.ranging)
         model.hold(0)
-        model.reloadTranscript()
+        await model.reloadTranscript()
         #expect(!model.ranging, "a new transcript drops the range with the pick")
     }
 
@@ -159,27 +161,31 @@ struct RecordingPlayerModelTests {
         #expect(model.copyLabel == String(localized: .recordingCopyLines(3)))
     }
 
-    @Test func aNewTranscriptDropsThePick() throws {
+    @Test func aNewTranscriptDropsThePick() async throws {
         let model = try picking(["행렬", "고윳값"])
         model.selectAll()
-        model.reloadTranscript()
+        await model.reloadTranscript()
         #expect(!model.canCopy)
         #expect(model.copyLabel == String(localized: .recordingCopy))
     }
 
-    // 시트의 높이는 줄이 있는지에 따라 정해지므로, `load` 뒤가 아니라 시트가 열리기 전에 줄을 알아야 한다.
-    @Test func readsTheTranscriptBeforeLoading() throws {
+    // 페이지의 배치는 줄이 있는지에 따라 정해지므로, 줄을 읽기 전에 줄 자리를 잡아야 한다.
+    @Test func keepsRoomForTheTranscriptBeforeReadingIt() async throws {
         let f = try CourseFixture()
         let heard = Recording(device: f.workspace.device, at: .now, sessionId: nil, file: "Recordings/a.m4a")
         try f.course.store.saveTranscript(LectureTranscript(locale: "ko-KR", lines: [.init(start: 0, end: 5, text: "그래프 정의")]), of: heard)
-        #expect(RecordingPlayerModel(workspace: f.workspace, courseId: f.courseId, store: f.course.store, recording: heard).hasLines)
+        let model = RecordingPlayerModel(workspace: f.workspace, courseId: f.courseId, store: f.course.store, recording: heard)
+        #expect(model.showsLines && model.readingTranscript && !model.hasLines)
+        await model.readTranscript()
+        #expect(model.showsLines && !model.readingTranscript && model.hasLines)
 
         let silent = Recording(device: f.workspace.device, at: .now, sessionId: nil, file: "Recordings/b.m4a")
-        #expect(!RecordingPlayerModel(workspace: f.workspace, courseId: f.courseId, store: f.course.store, recording: silent).hasLines)
+        let quiet = RecordingPlayerModel(workspace: f.workspace, courseId: f.courseId, store: f.course.store, recording: silent)
+        #expect(!quiet.showsLines && !quiet.readingTranscript)
     }
 
-    @Test func aMarkInAPauseGoesOnTheLineBefore() throws {
-        let model = try recorded(
+    @Test func aMarkInAPauseGoesOnTheLineBefore() async throws {
+        let model = try await recorded(
             try fixtureWorkspace(), bookmarks: [12, 3],
             lines: [
                 .init(start: 0, end: 5, text: "행렬"), .init(start: 20, end: 25, text: "고윳값"),
@@ -188,9 +194,9 @@ struct RecordingPlayerModelTests {
         #expect(model.bookmarks == [3, 12])
     }
 
-    @Test func aStoppedRecordingCanBeDeleted() throws {
+    @Test func aStoppedRecordingCanBeDeleted() async throws {
         let workspace = try fixtureWorkspace()
-        let model = try recorded(workspace)
+        let model = try await recorded(workspace)
         #expect(model.removalRefusal == nil && model.canTranscribe)
         model.remove()
         #expect(workspace.course(linearAlgebra)?.file.recordings.isEmpty == true)
@@ -198,9 +204,9 @@ struct RecordingPlayerModelTests {
         #expect(!FileManager.default.fileExists(atPath: model.store.fileURL(model.recording.transcriptFile).path))
     }
 
-    @Test func aRecordingStillMovingIntoTheCourseIsKept() throws {
+    @Test func aRecordingStillMovingIntoTheCourseIsKept() async throws {
         let workspace = try fixtureWorkspace()
-        let model = try recorded(workspace)
+        let model = try await recorded(workspace)
         workspace.finishingRecordings.insert(model.recording.id)
         #expect(model.removalRefusal != nil && !model.canTranscribe)
         model.remove()
@@ -241,7 +247,7 @@ struct RecordingPlayerModelTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["FOLIO_TRANSCRIBE_AUDIO"] != nil))
     func aRecordingWithoutCaptionsIsTranscribedFromItsAudio() async throws {
         let workspace = try fixtureWorkspace()
-        let model = try recorded(workspace)
+        let model = try await recorded(workspace)
         let audio = URL(filePath: try #require(ProcessInfo.processInfo.environment["FOLIO_TRANSCRIBE_AUDIO"]))
         try FileManager.default.removeItem(at: model.store.fileURL(model.recording.file))
         try FileManager.default.copyItem(at: audio, to: model.store.fileURL(model.recording.file))
@@ -250,7 +256,7 @@ struct RecordingPlayerModelTests {
         #expect(model.phase != nil)
         while model.phase != nil { try await Task.sleep(for: .milliseconds(200)) }
         #expect(workspace.error == nil)
-        model.reloadTranscript()
+        await model.reloadTranscript()
         #expect(model.transcript?.text.contains("컴파일러") == true)
     }
 
@@ -295,7 +301,7 @@ struct TranscriptionContextModelTests {
     var file: CourseFile { workspace.course(graphTheory)!.file }
     var store: CourseStore { workspace.course(graphTheory)!.store }
 
-    func player(context: TranscriptionContext?, lines: Bool = true, pages: [PageVisit] = []) throws -> RecordingPlayerModel {
+    func player(context: TranscriptionContext?, lines: Bool = true, pages: [PageVisit] = []) async throws -> RecordingPlayerModel {
         let recording = Recording(
             device: workspace.device, at: .now, sessionId: session, file: "Recordings/a.m4a", duration: 300, pages: pages)
         try FileManager.default.createDirectory(at: store.recordingsURL, withIntermediateDirectories: true)
@@ -305,16 +311,18 @@ struct TranscriptionContextModelTests {
         let ctx = ActionContext(gist: try #require(workspace.gist), device: workspace.device, now: workspace.now)
         try ctx.edit(graphTheory) { $0.recordings = [recording] }
         workspace.reload()
-        return RecordingPlayerModel(workspace: workspace, courseId: graphTheory, store: store, recording: recording)
+        let model = RecordingPlayerModel(workspace: workspace, courseId: graphTheory, store: store, recording: recording)
+        await model.readTranscript()
+        return model
     }
 
     func current() throws -> TranscriptionContext {
         file.transcriptionContext(for: try #require(file.sessions.first { $0.id == session }))
     }
 
-    @Test func showsWhatTheTranscriptWasToldAndNoticesLinksSince() throws {
+    @Test func showsWhatTheTranscriptWasToldAndNoticesLinksSince() async throws {
         workspace.run(MaterialLinkSession(course: graphTheory, material: slides.id, session: session, firstPage: 3, lastPage: 12))
-        let model = try player(context: try current().reading("matching matching augmenting path augmenting path"))
+        let model = try await player(context: try current().reading("matching matching augmenting path augmenting path"))
         #expect(model.showsContext && model.contextNote == nil && model.contextTermsRead)
         #expect(model.shownContext?.slides.map(\.path) == ["Lectures/05_Matchings.pdf"])
         #expect(model.contextSummary.hasPrefix("05_Matchings.pdf 3–12쪽"))
@@ -325,30 +333,30 @@ struct TranscriptionContextModelTests {
         #expect(model.shownContext?.slides.first?.last == 12)
     }
 
-    @Test func noSlidesSaysWhatWasUsedInsteadWithoutAWarning() throws {
-        let bare = try player(context: try current())
+    @Test func noSlidesSaysWhatWasUsedInsteadWithoutAWarning() async throws {
+        let bare = try await player(context: try current())
         #expect(bare.contextSummary == String(localized: .recordingContextNothing))
 
         let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
         workspace.run(UnitLink(course: graphTheory, unit: unit, sessions: [session]))
-        let withUnit = try player(context: try current())
+        let withUnit = try await player(context: try current())
         #expect(withUnit.contextSummary == String(localized: .recordingContextNoSlides))
         #expect(withUnit.shownContext?.topics == ["매칭"])
         #expect(withUnit.materialsLink == .course(graphTheory, page: .materials))
     }
 
     @Test func anOldTranscriptSaysItKeptNoContext() async throws {
-        let model = try player(context: nil)
+        let model = try await player(context: nil)
         #expect(model.contextNote == String(localized: .recordingContextUnrecorded))
         #expect(!model.contextChanged)
         await model.loadContext()
         #expect(model.contextTermsRead)
-        let upcoming = try player(context: nil, lines: false)
+        let upcoming = try await player(context: nil, lines: false)
         #expect(upcoming.contextNote == String(localized: .recordingContextUpcoming))
     }
 
-    @Test func pagesKeptWhileRecordingAreTheContext() throws {
-        let model = try player(
+    @Test func pagesKeptWhileRecordingAreTheContext() async throws {
+        let model = try await player(
             context: nil, pages: [PageVisit(at: 0, materialId: slides.id, page: 4), PageVisit(at: 60, materialId: slides.id, page: 6)])
         #expect(model.shownContext?.source == .recording)
         #expect(model.shownContext?.slides.map { [$0.first, $0.last] } == [[4, 6]])

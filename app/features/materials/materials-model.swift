@@ -41,7 +41,8 @@ final class MaterialsModel {
 
     func load() async {
         await register()
-        assignmentFolders = (try? course.store.assignmentFolders()) ?? []
+        let store = course.store
+        assignmentFolders = await Task.detached(priority: .userInitiated) { (try? store.assignmentFolders()) ?? [] }.value
         suggestions = await cleanupSuggestions()
     }
 

@@ -1,3 +1,4 @@
+import FolioCore
 import FolioDomain
 import FolioStorage
 import Foundation
@@ -10,7 +11,11 @@ final class RecordingPlayerModel {
     let store: CourseStore
     let recording: Recording
     let player = AudioPlayback()
-    var transcript: LectureTranscript?
+    private(set) var transcriptRead: LoadState<LectureTranscript?>
+    var transcript: LectureTranscript? {
+        get { transcriptRead.value ?? nil }
+        set { transcriptRead = LoadState(.some(newValue)) }
+    }
     var query = ""
 
     init(workspace: Workspace, courseId: UUID, store: CourseStore, recording: Recording) {
@@ -18,9 +23,18 @@ final class RecordingPlayerModel {
         self.courseId = courseId
         self.store = store
         self.recording = recording
-        // 줄이 있는지가 배치를 정하므로 `load`가 아니라 페이지를 그리기 전에 읽는다. 그러지 않으면 페이지가 뜬 뒤
-        // 배치가 한 번 뛴다.
-        transcript = store.transcript(of: recording)
+        // 줄이 있는지가 배치를 정하므로 파일이 있는지는 페이지를 그리기 전에 본다. 그러지 않으면 페이지가 뜬 뒤 배치가 한 번
+        // 뛴다. 줄은 커서 main actor 밖에서 읽고, 읽는 동안에는 줄 자리에 스켈레톤을 둔다.
+        transcriptRead = store.hasTranscript(of: recording) ? LoadState() : LoadState(.some(nil))
+    }
+
+    var readingTranscript: Bool { transcriptRead.phase == .waiting }
+    var showsLines: Bool { hasLines || readingTranscript }
+
+    func readTranscript() async {
+        let (store, recording) = (store, recording)
+        let read = transcriptRead.start()
+        transcriptRead.finish(await LoadState.read { store.transcript(of: recording) }, of: read)
     }
 
     private var loaded = false
@@ -207,8 +221,8 @@ final class RecordingPlayerModel {
 
     func transcribe() { workspace.transcribe(recording, course: courseId) }
     func cancelTranscription() { workspace.transcriptions.cancel(recording.id) }
-    func reloadTranscript() {
-        transcript = store.transcript(of: recording)
+    func reloadTranscript() async {
+        await readTranscript()
         // 새 받아쓰기는 소리를 다른 줄로 나누므로, 이전 인덱스는 상관없는 글을 고르게 된다.
         selected = []
         anchor = nil

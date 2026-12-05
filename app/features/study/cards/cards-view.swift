@@ -69,6 +69,6 @@ struct CardsView: View {
                 }
             }
         }
-        .task(id: model.changeKey) { model.loadChanged() }
+        .task(id: model.changeKey) { await model.loadChanged() }
     }
 }

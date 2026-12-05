@@ -84,8 +84,9 @@ struct FileView: View {
 
     @ViewBuilder var content: some View {
         switch model.loaded {
+        // 파일 모양을 읽기 전에는 알 수 없어 스켈레톤 대신 늦게 뜨는 표시만 둔다. 대개 그 전에 열린다.
         case .loading:
-            ProgressView()
+            LoadingMark()
         case .failed:
             ContentUnavailableView(String(localized: .fileViewCannotRead), systemImage: "doc.questionmark", description: Text(model.name))
         case .pdf(let controller):

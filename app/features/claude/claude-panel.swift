@@ -254,6 +254,7 @@ struct ClaudePanel: View {
                         hero
                         if model.hasKey, model.waitingCount > 0 { waitingChats }
                         if model.hasKey, !model.recentChats.isEmpty { recentChats }
+                        if model.hasKey, !model.chatsRead { LoadingMark() }
                         if model.away > 0 {
                             Text(.claudeChatsDownloading(model.away))
                                 .font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)

@@ -30,8 +30,7 @@ struct ExamsView: View {
         }
         .sheet(item: $model.editing) { ExamEditor(workspace: model.workspace, course: model.course, exam: $0) }
         .confirming($model.pending)
-        .task(id: model.course.id) { model.load() }
-        .onChange(of: model.workspace.notesRevision) { model.load() }
+        .task(id: model.readKey) { await model.load() }
     }
 
     func page(coming: [Exam], past: [Exam]) -> some View {

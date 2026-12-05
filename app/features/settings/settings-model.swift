@@ -18,7 +18,7 @@ final class SettingsModel {
     var apiKey = ""
     var keyHint = SettingsModel.hint(of: APIKeyStore.read())
     var replacingKey = false
-    var usage: [MonthlyUsage] = []
+    private(set) var usage = LoadState<[MonthlyUsage]>()
     private(set) var tab: AppLink.SettingsPage
 
     init(workspace: Workspace, tab: AppLink.SettingsPage = .general) {
@@ -287,7 +287,12 @@ final class SettingsModel {
         #endif
     }
 
-    func loadUsage() { usage = workspace.monthlyAPIUsage() }
+    func retryUsage() { Task { await loadUsage() } }
+
+    func loadUsage() async {
+        let read = usage.start()
+        usage.finish(.success(await workspace.monthlyAPIUsage()), of: read)
+    }
 
     func saveKey() {
         guard !apiKey.isEmpty else { return }

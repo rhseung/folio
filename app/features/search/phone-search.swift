@@ -21,7 +21,7 @@ struct PhoneSearch: View {
             PageHeader(title: String(localized: .commonSearch), subtitle: model.indexingText)
             if model.typed {
                 kinds
-                if groups.isEmpty, model.index != nil { EmptyLine(model.emptyMessage) }
+                if groups.isEmpty, model.index != nil, !model.finding { EmptyLine(model.emptyMessage) }
                 ForEach(groups, id: \.kind) { group in
                     Block(title: group.kind.label, note: "\(group.hits.count + group.more)") {
                         if group.more > 0 {

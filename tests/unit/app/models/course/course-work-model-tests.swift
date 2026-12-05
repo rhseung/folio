@@ -362,10 +362,10 @@ struct MaterialsModelTests {
 struct NotesModelTests {
     func headings(_ model: NoteGalleryModel) -> [String] { model.sections.compactMap { $0.heading.map(model.title) } }
 
-    @Test func galleryGroupsByKindAndCreatesIntoTheChosenKind() throws {
+    @Test func galleryGroupsByKindAndCreatesIntoTheChosenKind() async throws {
         let (workspace, course) = try fixtureCourse()
         let model = NoteGalleryModel(workspace: workspace, course: course, defaults: nil)
-        model.reload()
+        await model.load()
         #expect(model.grouping == .date)
         model.grouping = .kind
         #expect(headings(model) == ["수업 노트"])
@@ -378,7 +378,7 @@ struct NotesModelTests {
         sheet.title = "  행렬식  "
         sheet.format = .tex
         let id = try #require(sheet.add())
-        model.reload()
+        await model.load()
         #expect(model.shown.map(\.title) == ["행렬식"])
         let made = try #require(model.note(model.shown[0]))
         #expect(made.meta.id == id && made.format == .tex && model.card(model.shown[0]).tex)
@@ -395,15 +395,15 @@ struct NotesModelTests {
         if case .action(let action) = remove.kind { action() }
         #expect(!closed && headings(model) == ["수업 노트", "단원 노트"])
         try #require(asked).perform()
-        model.reload()
+        await model.load()
         #expect(closed && headings(model) == ["수업 노트"])
     }
 
-    @Test func galleryRemembersItsChoicesAndFoldsPerCourse() throws {
+    @Test func galleryRemembersItsChoicesAndFoldsPerCourse() async throws {
         let (workspace, course) = try fixtureCourse()
         let defaults = try #require(UserDefaults(suiteName: "note-gallery-tests-\(UUID().uuidString)"))
         let model = NoteGalleryModel(workspace: workspace, course: course, defaults: defaults)
-        model.reload()
+        await model.load()
         model.kind = .classes
         model.sort = .title
         model.grouping = .date
@@ -413,7 +413,7 @@ struct NotesModelTests {
         #expect(model.isOpen(section) != wasOpen)
 
         let again = NoteGalleryModel(workspace: workspace, course: course, defaults: defaults)
-        again.reload()
+        await again.load()
         #expect(again.kind == .classes && again.sort == .title && again.grouping == .date)
         #expect(again.isOpen(try #require(again.sections.first)) != wasOpen)
         again.kind = nil
@@ -422,11 +422,11 @@ struct NotesModelTests {
         #expect(again.sections.allSatisfy(again.isOpen))
     }
 
-    @Test func gallerySearchShowsMatchingNotesWithoutGroups() throws {
+    @Test func gallerySearchShowsMatchingNotesWithoutGroups() async throws {
         let (workspace, course) = try fixtureCourse()
         try #require(workspace.run(NoteAdd(course: linearAlgebra, title: "행렬식")))
         let model = NoteGalleryModel(workspace: workspace, course: course, defaults: nil)
-        model.reload()
+        await model.load()
         model.searching = true
         model.query = "행렬"
         #expect(model.sections.count == 1 && model.sections[0].heading == nil)
@@ -515,7 +515,7 @@ struct NotesModelTests {
         #expect(meta.kind == .unit && meta.unitIds == [unit])
     }
 
-    @Test func movingIntoANewFolderMakesIt() throws {
+    @Test func movingIntoANewFolderMakesIt() async throws {
         let (workspace, course) = try fixtureCourse()
         let id = try #require(workspace.run(NoteAdd(course: linearAlgebra, title: "행렬식"))?.made)
         let note = try #require(try course.store.note(id: id))
@@ -530,7 +530,7 @@ struct NotesModelTests {
         #expect(sheet.move())
 
         let list = NoteGalleryModel(workspace: workspace, course: course, defaults: nil)
-        list.reload()
+        await list.load()
         let moved = try #require(list.notes.first { $0.meta.id == id })
         #expect(course.store.coursePath(of: moved.url) == "Notes/중간 대비/행렬식.md" && list.folders == ["", "중간 대비"])
 
@@ -539,12 +539,12 @@ struct NotesModelTests {
         #expect(!again.canSave && again.message == "노트가 이미 이 폴더에 있습니다.")
     }
 
-    @Test func theListUndoesTheLastNoteMove() throws {
+    @Test func theListUndoesTheLastNoteMove() async throws {
         let (workspace, course) = try fixtureCourse()
         let id = try #require(workspace.run(NoteAdd(course: linearAlgebra, title: "행렬식"))?.made)
         let moves = MoveUndo()
         let list = NoteGalleryModel(workspace: workspace, course: course, moves: moves, defaults: nil)
-        list.reload()
+        await list.load()
         let sheet = NoteEditModel(workspace: workspace, course: course, note: try #require(try course.store.note(id: id)), moves: moves)
         sheet.name = "고윳값"
         #expect(moves.batch == nil && sheet.apply() && moves.batch != nil)
@@ -553,6 +553,7 @@ struct NotesModelTests {
         let pending = try #require(list.pending)
         #expect(pending.question.hasSuffix("의 이동을 되돌립니다.") && pending.refusal == nil)
         pending.perform()
+        await list.listingTask?.value
         #expect(moves.batch == nil && list.notes.first { $0.meta.id == id }?.title == "행렬식")
 
         let note = try #require(list.notes.first { $0.meta.id == id })
@@ -577,7 +578,7 @@ struct NotesModelTests {
         #expect(NoteEditorModel.markdown(for: URL(filePath: "/x/a b.png"), path: "assets/a b.png") == "![a b](assets/a%20b.png)")
     }
 
-    @Test func aReviewNoteCoversTheClassesPicked() throws {
+    @Test func aReviewNoteCoversTheClassesPicked() async throws {
         let (workspace, course) = try fixtureCourse()
         let day: TimeInterval = 86_400
         let first = try #require(workspace.run(SessionAdd(course: linearAlgebra, date: .now - 9 * day))?.made)
@@ -593,7 +594,7 @@ struct NotesModelTests {
         let span = try #require(file.sessionSpan(of: id, calendar: workspace.calendar))
         #expect(editor.currentLink == "\(span) 복습 노트")
         let list = NoteGalleryModel(workspace: workspace, course: course, defaults: nil)
-        list.reload()
+        await list.load()
         let item = try #require(list.items.first { $0.meta.id == id })
         let days = [first, second].compactMap { s in file.sessions.first { $0.id == s } }.map {
             file.day(of: $0, calendar: workspace.calendar)

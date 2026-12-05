@@ -53,5 +53,10 @@ final class CardsModel {
 
     var changeKey: [Int] { [workspace.notesRevision, workspace.studyRevision] }
 
-    func loadChanged() { changed = workspace.changedCardSources(in: courseId) }
+    // 원본 노트를 모두 읽으므로 main actor 밖에서 센다.
+    func loadChanged() async {
+        guard let course = workspace.course(courseId), let study else { return }
+        let (store, file) = (course.store, course.file)
+        changed = await Task.detached(priority: .userInitiated) { Workspace.changedCardSources(store, file: file, study: study) }.value
+    }
 }

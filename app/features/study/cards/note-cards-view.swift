@@ -22,12 +22,14 @@ struct NoteCardsView: View {
                 PageHeader(title: String(localized: .cardsTitle), subtitle: model.subtitle(groups)) {
                     Text(model.noteTitle).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary).lineLimit(1)
                 }
-                if groups.isEmpty {
+                if !model.loaded {
+                    SkeletonRows(count: 3, leading: false)
+                } else if groups.isEmpty {
                     EmptyCard(
                         systemImage: "rectangle.on.rectangle", title: String(localized: .noteCardsEmpty),
                         detail: String(localized: .noteCardsEmptyDetail))
                 }
-                ForEach(groups) { group in
+                ForEach(model.loaded ? groups : []) { group in
                     Block(title: group.title, note: model.note(group)) {
                         Button(.noteCardsOpenSection, systemImage: "arrow.up.forward") { open(group) }.buttonStyle(.ghost)
                     } content: {
@@ -49,7 +51,7 @@ struct NoteCardsView: View {
                 .buttonStyle(.ghost)
                 .disabled(model.unit == nil)
             }
-            .task(id: model.changeKey) { model.load() }
+            .task(id: model.changeKey) { await model.load() }
             .onChange(of: requests.cards, initial: true) { _, show in if let show { model.show(show) } }
         } else {
             ContentUnavailableView(String(localized: .noteCardsMissing), systemImage: "questionmark.folder")

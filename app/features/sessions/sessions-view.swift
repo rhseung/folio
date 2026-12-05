@@ -62,7 +62,7 @@ struct SessionsView: View {
             // 이전 수업의 답이 넘어오면 안 되므로 수업마다 시트 모델을 새로 만든다.
             .id(run.current)
         }
-        .task(id: file.sessions) { model.loadUntouched(course) }
+        .task(id: file.sessions) { await model.loadUntouched(course) }
         .onChange(of: focus, initial: true) { model.follow(focus, in: table) }
         .confirming($model.pending)
     }
