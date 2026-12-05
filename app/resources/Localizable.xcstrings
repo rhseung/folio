@@ -26334,6 +26334,83 @@
           }
         }
       }
+    },
+    "claude.cost": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "$%1$@ / $%2$@"
+          }
+        }
+      }
+    },
+    "claude.cost-help": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 답에 쓴 비용 $%1$@, 상한 $%2$@"
+          }
+        }
+      }
+    },
+    "claude.cap-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 답의 비용이 상한 $%@에 닿았습니다"
+          }
+        }
+      }
+    },
+    "claude.cap-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude가 도구를 더 쓰려고 합니다. 계속하면 상한이 $%@로 올라갑니다."
+          }
+        }
+      }
+    },
+    "claude.cap-stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여기서 멈추기"
+          }
+        }
+      }
+    },
+    "claude.cap-extend": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "$%@ 더 쓰기"
+          }
+        }
+      }
+    },
+    "claude.cap-stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비용 상한 $%@에서 멈췄습니다."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

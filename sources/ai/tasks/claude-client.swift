@@ -30,21 +30,38 @@ public struct ClaudeClient: Sendable {
     }
 
     public func text(
-        _ task: ClaudeTask, system: [ContentBlock], messages: [Message], tools: (any ToolBox)? = nil,
+        _ task: ClaudeTask, system: [ContentBlock], messages: [Message], tools: (any ToolBox)? = nil, budget: AnswerBudget? = nil,
         onEvent: (@Sendable (StreamEvent) -> Void)? = nil
     ) async throws -> MessagesResponse {
         var req = request(task, system: system, messages: messages)
-        guard let tools, !tools.tools.isEmpty else { return try await send(task, req, onEvent: onEvent) }
+        var spent = 0.0
+        func sent(_ response: MessagesResponse) {
+            guard budget != nil else { return }
+            spent += (ModelPricing.table[response.model] ?? ModelPricing.table[req.model])?.cost(of: response.usage) ?? 0
+            onEvent?(.spent(spent))
+        }
+        guard let tools, !tools.tools.isEmpty else {
+            let response = try await send(task, req, onEvent: onEvent)
+            sent(response)
+            return response
+        }
         var definitions = tools.tools
         // 도구 정의는 요청마다 같은 앞부분이므로 끝에 캐시 지점을 찍는다. 도구를 돌 때마다 이 앞부분을 다시 보내기 때문이다.
         definitions[definitions.count - 1].cacheControl = CacheControl()
         req.tools = definitions
         var usage = Usage(input_tokens: 0, output_tokens: 0)
+        var cap = budget?.cap ?? .infinity
         while true {
             var response = try await send(task, req, onEvent: onEvent)
             usage += response.usage
+            sent(response)
             let uses = response.content.compactMap(\.toolUse)
-            guard response.stop_reason == "tool_use", !uses.isEmpty else {
+            var ends = response.stop_reason != "tool_use" || uses.isEmpty
+            // 상한은 다음 요청을 보내기 전에만 본다. 이미 쓴 요청은 되돌릴 수 없고, 도구를 돌려 놓고 그 결과를 보내지 않으면 버리는 일이다.
+            if !ends, let budget, spent >= cap {
+                if await budget.extend(spent) { cap += budget.cap } else { response.capped = true; ends = true }
+            }
+            guard !ends else {
                 response.usage = usage
                 let proposals = await tools.proposals()
                 response.proposals = proposals.isEmpty ? nil : proposals

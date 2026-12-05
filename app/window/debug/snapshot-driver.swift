@@ -129,6 +129,7 @@ final class SnapshotDriver {
             let shows: [(String, ScreenRequest.ClaudeShow)] = [
                 ("draft", .draft(long)), ("editing", .editing), ("context", .context), ("changes", .changes), ("renaming", .renaming),
                 ("selection", .selection("A set of pairwise non-adjacent edges.")), ("applying", .applying), ("compact", .compact),
+                ("over-cap", .overCap),
             ]
             for (name, show) in shows {
                 ask(.claudeShow(show))

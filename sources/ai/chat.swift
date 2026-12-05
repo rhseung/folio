@@ -200,7 +200,7 @@ extension ClaudeClient {
 
     public func reply(
         to chat: Chat, context: BuiltContext, targets: [String: ProposalTarget] = [:], tools: (any ToolBox)? = nil,
-        onEvent: (@Sendable (StreamEvent) -> Void)? = nil
+        budget: AnswerBudget? = nil, onEvent: (@Sendable (StreamEvent) -> Void)? = nil
     ) async throws -> MessagesResponse {
         guard let last = chat.messages.last, last.role == .user else { throw ClaudeError.invalidOutput("no question to answer") }
         let superseded = chat.supersededProposals(targets: targets)
@@ -210,7 +210,8 @@ extension ClaudeClient {
         }
         messages.append(Message(role: .user, content: context.userBlocks + [.text(last.text)]))
         return try await text(
-            .chat, system: [.text(Self.chatInstructions)] + context.system, messages: messages, tools: tools, onEvent: onEvent)
+            .chat, system: [.text(Self.chatInstructions)] + context.system, messages: messages, tools: tools, budget: budget,
+            onEvent: onEvent)
     }
 }
 

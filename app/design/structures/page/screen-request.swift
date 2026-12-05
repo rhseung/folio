@@ -36,6 +36,8 @@ enum ScreenRequest: Hashable, Sendable {
         case editing, context, changes, renaming, compact
         // 마지막 답에서 기다리는 첫 제안을 적용하는 중으로 보인다. 실제로는 문제집을 빌드하는 몇 초 동안만 보이는 모습이다.
         case applying
+        // 답이 비용 상한에 닿아 더 쓸지 묻는 모습이다. 실제로는 도구를 많이 부르는 답에서만 보인다.
+        case overCap
         case selection(String)
     }
 

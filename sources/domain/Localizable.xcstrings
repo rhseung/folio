@@ -4037,6 +4037,39 @@
           }
         }
       }
+    },
+    "setting-group.answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답"
+          }
+        }
+      }
+    },
+    "setting-unit.dollars": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "달러"
+          }
+        }
+      }
+    },
+    "setting-item.answer-cap": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답 하나의 비용 상한"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

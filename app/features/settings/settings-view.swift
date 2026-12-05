@@ -441,6 +441,7 @@ private struct ClaudeSettings: View {
         Block(String(localized: .settingsConnection)) {
             ClaudeConnectionCard(model: model)
         }
+        if model.meters { SettingBlock(.answer, model: model) }
         SettingBlock(.noteRules, model: model)
         Block(String(localized: .settingsUsage)) {
             AsyncContent(state: model.usage, retry: model.retryUsage) { months in

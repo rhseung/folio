@@ -258,6 +258,10 @@ extension SettingItem {
         "schedule.sessionStartMinute", .time(hours: 0...23), .number(18 * 60), place: .row(.classTime),
         name: .settingItemScheduleSessionStartMinute)
 
+    // 답 하나가 쓸 수 있는 금액이다. 출력 토큰, 도구 호출 횟수, 도구를 돌 때마다 다시 붙는 맥락이 모두 비용으로 바뀌므로 한도는
+    // 이것 하나다. 닿으면 다음 도구를 부르기 전에 멈추고 같은 금액만큼 더 쓸지 묻는다.
+    public static let answerCap = SettingItem(
+        "answerCapDollars", .number(1...50), 1, place: .row(.answer), name: .settingItemAnswerCap, unit: .dollars)
     public static let gradesUnlockMinutes = SettingItem(
         "gradesUnlockMinutes", .number(1...60), 5, place: .row(.school), name: .settingItemGradesUnlockMinutes, unit: .minutes)
     public static let staffMailDomain = SettingItem(
@@ -378,7 +382,7 @@ extension SettingItem {
         dayBoundary, idleMinutes, panePresets, classPreset,
         todayExamDays, assignmentUrgentDays, assignmentSoonDays, examUrgentDays, examSoonDays, examNearDays,
         dueMinute, examStartMinute, examMinutes,
-        gradesUnlockMinutes, staffMailDomain, studentMailDomain,
+        gradesUnlockMinutes, staffMailDomain, studentMailDomain, answerCap,
         studyReadyPercent, studyMinProblems, studyMockMinutes, studyPlanShownDays, studyAutoExtract, studyCoverName, studyHalfPageLines,
         assignmentDue, assignmentLeadHours, assignmentOverdue, assignmentOverdueMinute, examDayBefore, examDayBeforeMinute, examMorning,
         examMorningMinute, attendance,
