@@ -26411,6 +26411,534 @@
           }
         }
       }
+    },
+    "settings.tab-model": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델"
+          }
+        }
+      }
+    },
+    "model.task.chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "패널 대화"
+          }
+        }
+      }
+    },
+    "model.task.review-note-draft": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "복습 노트 초안"
+          }
+        }
+      }
+    },
+    "model.task.exam-summary-draft": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시험 요약 초안"
+          }
+        }
+      }
+    },
+    "model.task.card-suggestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카드 제안"
+          }
+        }
+      }
+    },
+    "model.task.grading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "풀이 채점"
+          }
+        }
+      }
+    },
+    "model.task.collection-grading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제집 채점"
+          }
+        }
+      }
+    },
+    "model.task.same-answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "단답 비교"
+          }
+        }
+      }
+    },
+    "model.task.extract-problems": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시험지 문제 옮기기"
+          }
+        }
+      }
+    },
+    "model.task.problem-sheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 문제지 만들기"
+          }
+        }
+      }
+    },
+    "model.task.problem-art": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제 그림"
+          }
+        }
+      }
+    },
+    "model.task.problem-english": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 영어로 옮기기"
+          }
+        }
+      }
+    },
+    "model.task.classify-file": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일 분류"
+          }
+        }
+      }
+    },
+    "model.task.extract-assignment": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과제 정보 읽기"
+          }
+        }
+      }
+    },
+    "model.task.extract-grading-policy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성적 기준 읽기"
+          }
+        }
+      }
+    },
+    "model.task.exam-plan": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시험 공부 계획"
+          }
+        }
+      }
+    },
+    "model.task.widget": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노트 위젯"
+          }
+        }
+      }
+    },
+    "model.task.lecture-sections": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "렉처 단원 나누기"
+          }
+        }
+      }
+    },
+    "model.effort.low": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "낮음"
+          }
+        }
+      }
+    },
+    "model.effort.medium": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보통"
+          }
+        }
+      }
+    },
+    "model.effort.high": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "높음"
+          }
+        }
+      }
+    },
+    "model.effort.xhigh": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아주 높음"
+          }
+        }
+      }
+    },
+    "model.effort.max": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최대"
+          }
+        }
+      }
+    },
+    "model.effort": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "생각"
+          }
+        }
+      }
+    },
+    "model.group.writing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화와 초안"
+          }
+        }
+      }
+    },
+    "model.group.problems": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채점과 문제"
+          }
+        }
+      }
+    },
+    "model.group.reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽기와 분류"
+          }
+        }
+      }
+    },
+    "model.task.chat-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude 패널의 대화와 제안"
+          }
+        }
+      }
+    },
+    "model.task.review-note-draft-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수업 뒤 복습 노트의 초안"
+          }
+        }
+      }
+    },
+    "model.task.exam-summary-draft-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시험 범위를 정리한 노트의 초안"
+          }
+        }
+      }
+    },
+    "model.task.card-suggestions-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노트에서 카드로 만들 내용 고르기"
+          }
+        }
+      }
+    },
+    "model.task.exam-plan-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시험까지의 공부 계획 짜기"
+          }
+        }
+      }
+    },
+    "model.task.widget-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노트에 넣는 위젯 만들기"
+          }
+        }
+      }
+    },
+    "model.task.grading-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제 하나의 풀이 채점"
+          }
+        }
+      }
+    },
+    "model.task.collection-grading-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "손으로 푼 문제집 한 벌을 한 번에 채점"
+          }
+        }
+      }
+    },
+    "model.task.same-answer-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "적은 답이 정답과 같은지 확인"
+          }
+        }
+      }
+    },
+    "model.task.extract-problems-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자료에서 문제와 답 뽑기"
+          }
+        }
+      }
+    },
+    "model.task.problem-sheet-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "족보와 틀린 문제를 본보기로 새 문제지 만들기"
+          }
+        }
+      }
+    },
+    "model.task.problem-art-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제집에 넣을 그림을 다시 그리기"
+          }
+        }
+      }
+    },
+    "model.task.problem-english-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리와 문제를 영어로 옮기기"
+          }
+        }
+      }
+    },
+    "model.task.classify-file-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "들여온 파일의 종류 읽기"
+          }
+        }
+      }
+    },
+    "model.task.extract-assignment-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과제 안내에서 마감과 내용 읽기"
+          }
+        }
+      }
+    },
+    "model.task.extract-grading-policy-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "강의계획서에서 성적 기준 읽기"
+          }
+        }
+      }
+    },
+    "model.task.lecture-sections-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "렉처를 단원별 쪽 구간으로 나누기"
+          }
+        }
+      }
+    },
+    "model.task.spent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 달 %@"
+          }
+        }
+      }
+    },
+    "model.price": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 %1$@ · 출력 %2$@ / 100만 토큰"
+          }
+        }
+      }
+    },
+    "model.reset-default": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값으로"
+          }
+        }
+      }
+    },
+    "model.model": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

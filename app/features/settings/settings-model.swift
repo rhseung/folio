@@ -82,6 +82,30 @@ final class SettingsModel {
 
     func detail(of item: SettingItem) -> String? { nil }
 
+    // MARK: Models
+
+    var modelOptions: [ModelOption] { workspace.modelOptions(settings.modelChoices) }
+    var effortLevels: [(value: Effort, label: String)] { Effort.allCases.map { ($0, $0.label) } }
+    var taskGroups: [(group: ModelTaskGroup, tasks: [ClaudeTask])] { ModelTaskGroup.allCases.map { ($0, $0.tasks) } }
+
+    func defaultModel(_ task: ClaudeTask) -> String { TaskModel.defaults(for: task).model }
+
+    // 이번 달에 그 작업으로 쓴 돈이다. 쓰지 않았거나 사용량을 아직 읽지 않았으면 비운다.
+    func spent(_ task: ClaudeTask) -> String? {
+        let now = workspace.calendar.dateComponents([.year, .month], from: workspace.liveNow)
+        guard let month = usage.value?.first(where: { $0.year == now.year && $0.month == now.month }),
+            let cost = month.tasks[task], cost > 0
+        else { return nil }
+        return String(localized: .modelTaskSpent(cost.formatted(.currency(code: "USD").precision(.fractionLength(2)))))
+    }
+
+    func taskModel(_ task: ClaudeTask) -> TaskModel { settings.model(for: task) }
+
+    func choose(_ chosen: TaskModel, for task: ClaudeTask) {
+        guard settings.model(for: task) != chosen else { return }
+        settings.models[task.rawValue] = chosen
+    }
+
     // MARK: Class start
 
     var classStartItems: Set<ClassStartSettings.Item> {

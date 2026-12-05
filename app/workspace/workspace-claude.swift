@@ -36,11 +36,13 @@ extension Workspace {
                 ? CLIProvider.findFolio().flatMap { folio in gist.map { CLIProvider.FolioTools(executable: folio, gist: $0.url) } } : nil
             // 구독으로 처리하는 호출이므로 API 사용량과 비용 기록에 넣지 않는다.
             let folder = course?.store.url ?? gist?.url ?? FileManager.default.temporaryDirectory
-            return ClaudeClient(provider: CLIProvider(executable: executable, workingDirectory: folder, folio: tools))
+            return ClaudeClient(
+                provider: CLIProvider(executable: executable, workingDirectory: folder, folio: tools), overrides: TaskConfig.table(settings)
+            )
         }
         #endif
         let log = course?.store.log ?? gist?.log, device = device
-        return ClaudeClient(provider: APIProvider(apiKey: { APIKeyStore.read() })) { event in
+        return ClaudeClient(provider: APIProvider(apiKey: { APIKeyStore.read() }), overrides: TaskConfig.table(settings)) { event in
             try? log?.append(event, device: device, at: .now)
         }
     }
@@ -92,5 +94,25 @@ extension Workspace {
             let outside = ((try? gist?.log.readAll()) ?? []).events(APIUsageEvent.self)
             return APIUsageEvent.monthly(events + outside, calendar: calendar)
         }.value
+    }
+}
+
+extension Workspace {
+    // 로고 에셋(`logo-<계열>`)이 있는 모델 계열이다. OpenRouter로 다른 계열이 들어오면 에셋과 함께 더한다.
+    static let modelLogos: Set<String> = ["claude"]
+
+    func modelOptions(_ ids: [String]) -> [ModelOption] {
+        ids.map { id in
+            let family = ModelName.family(id)
+            let price = ModelPricing.table[id].map { p in
+                String(localized: .modelPrice(Self.dollars(p.input), Self.dollars(p.output)))
+            }
+            return ModelOption(
+                id: id, name: ModelName.display(id), logo: Self.modelLogos.contains(family) ? "logo-\(family)" : nil, detail: price)
+        }
+    }
+
+    static func dollars(_ amount: Double) -> String {
+        amount.formatted(.currency(code: "USD").precision(.fractionLength(0...2)))
     }
 }

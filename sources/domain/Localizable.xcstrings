@@ -4070,6 +4070,17 @@
           }
         }
       }
+    },
+    "setting-item.models": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작업별 모델"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

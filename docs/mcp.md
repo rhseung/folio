@@ -21,6 +21,12 @@
     - 제안 단계의 CLI는 그리는 함수(`drawsFigure`)를 가지므로 사본에서 그려 만들어 본다. `PanelTools`는 앱의 main actor 밖에서 돌아 그리지 못하므로 미리 실행만 한다.
     - 모두 적용의 사본 검사(`Workspace.stagedRefusal`)는 문제집을 만드는 제안을 dry run으로만 본다. 사본에서 실제로 만들면 컴파일이 main actor를 막는다. 그래서 만든 문제집에 기대는 뒤의 제안은 모두 적용으로 한 번에 적용하지 못하고, 문제집을 적용한 뒤에 적용한다.
 
+## 작업별 모델
+
+- Claude를 부르는 작업(`ClaudeTask`)마다 모델과 effort를 `settings.json`의 `models`에 둔다. 기본값은 `TaskModel.defaults(for:)` 한 곳에 있고, 파일에 없는 작업은 기본값으로 읽는다. 출력 길이(`max_tokens`)는 작업이 정하므로 표에 두지 않는다(`TaskConfig`).
+- 모델 메뉴의 항목은 작업 표와 기본 표에 있는 모델을 작업 순서대로 한 번씩 보인 것이다(`Settings.modelChoices`). 앱에 모델 목록을 따로 두지 않는다. 기본 표의 모델을 함께 보이는 것은, 모든 작업을 다른 모델로 바꾼 뒤에도 원래 모델로 돌아올 수 있게 하기 위해서다. 이름은 ID에서 읽는다(`ModelName`).
+- 설정 탭은 `folio://settings/model`이다. 옛 이름 `claude`로 연 링크도 이 탭을 연다.
+
 ## 답의 비용 상한
 
 - API 키 경로의 답은 요청이 끝날 때마다 그때까지 쓴 비용(`StreamEvent.spent`, `ModelPricing`)을 알리고, 패널의 상태 줄이 상한과 함께 고리로 보인다. Claude Code 경로는 구독으로 처리하므로 세지 않고, 설정에도 상한 줄을 보이지 않는다.

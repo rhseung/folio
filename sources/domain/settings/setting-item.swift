@@ -284,6 +284,12 @@ extension SettingItem {
         "study.coverName", .text, "", place: .row(.study), name: .settingItemStudyCoverName)
     public static let studyHalfPageLines = SettingItem(
         "study.halfPageLines", .number(1...40), 12, place: .row(.study), name: .settingItemStudyHalfPageLines, unit: .lines)
+    // 작업마다의 모델과 effort다. 모델 탭의 작업 표가 그리고, 메뉴의 모델 목록도 이 표에서 나온다(`Settings.modelChoices`).
+    public static let models = SettingItem(
+        "models", .custom,
+        .object(TaskModel.defaultTable.mapValues { ["model": .string($0.model), "effort": .string($0.effort.rawValue)] }),
+        place: .own(.model), name: .settingItemModels)
+
     public static let callouts = SettingItem("callouts", .custom, .null, optional: true, place: .own(.notes), name: .settingItemCallouts)
 
     // 알림 종류마다 `notifications.<종류>.<칸>`이다. `NotificationSettings.Kind.item`이 이 키로 종류의 칸과 기본값을 찾는다.
@@ -382,7 +388,7 @@ extension SettingItem {
         dayBoundary, idleMinutes, panePresets, classPreset,
         todayExamDays, assignmentUrgentDays, assignmentSoonDays, examUrgentDays, examSoonDays, examNearDays,
         dueMinute, examStartMinute, examMinutes,
-        gradesUnlockMinutes, staffMailDomain, studentMailDomain, answerCap,
+        gradesUnlockMinutes, staffMailDomain, studentMailDomain, answerCap, models,
         studyReadyPercent, studyMinProblems, studyMockMinutes, studyPlanShownDays, studyAutoExtract, studyCoverName, studyHalfPageLines,
         assignmentDue, assignmentLeadHours, assignmentOverdue, assignmentOverdueMinute, examDayBefore, examDayBeforeMinute, examMorning,
         examMorningMinute, attendance,

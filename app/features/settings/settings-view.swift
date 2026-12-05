@@ -75,7 +75,7 @@ struct SettingsView: View {
             SettingBlock(.assignmentAlerts, model: model)
             SettingBlock(.examAlerts, model: model)
             SettingBlock(.attendanceAlerts, model: model)
-        case .claude: ClaudeSettings(model: model)
+        case .model: ModelSettings(model: model)
         case .lms:
             LMSSettingsForm(workspace: model.workspace)
             SettingBlock(.lmsSync, model: model)
@@ -434,12 +434,27 @@ private struct NoteSettingsForm: View {
     }
 }
 
-private struct ClaudeSettings: View {
+private struct ModelSettings: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
         Block(String(localized: .settingsConnection)) {
             ClaudeConnectionCard(model: model)
+        }
+        ForEach(model.taskGroups, id: \.group) { group, tasks in
+            Block(group.label) {
+                Card {
+                    ForEach(Array(tasks.enumerated()), id: \.element) { i, task in
+                        FormRow(label: task.label, detail: detail(task), last: i == tasks.count - 1) {
+                            ModelMenu(
+                                selection: chosen(task, \.model), options: model.modelOptions, modelTitle: String(localized: .modelModel),
+                                level: chosen(task, \.effort),
+                                levels: model.effortLevels, levelTitle: String(localized: .modelEffort),
+                                reset: (String(localized: .modelResetDefault), model.defaultModel(task)))
+                        }
+                    }
+                }
+            }
         }
         if model.meters { SettingBlock(.answer, model: model) }
         SettingBlock(.noteRules, model: model)
@@ -451,6 +466,20 @@ private struct ClaudeSettings: View {
             }
         }
         .task { await model.loadUsage() }
+    }
+
+    func detail(_ task: ClaudeTask) -> String {
+        [task.detail, model.spent(task)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    func chosen<T>(_ task: ClaudeTask, _ part: WritableKeyPath<TaskModel, T>) -> Binding<T> {
+        Binding(
+            get: { model.taskModel(task)[keyPath: part] },
+            set: {
+                var chosen = model.taskModel(task)
+                chosen[keyPath: part] = $0
+                model.choose(chosen, for: task)
+            })
     }
 
     func usage(_ months: [MonthlyUsage]) -> some View {

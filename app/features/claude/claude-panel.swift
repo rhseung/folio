@@ -284,7 +284,7 @@ struct ClaudePanel: View {
                 .font(Theme.Typeface.caption)
                 .foregroundStyle(Theme.Palette.textSecondary)
                 .multilineTextAlignment(.center)
-            if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.claude) }.padding(.top, Theme.Space.xs) }
+            if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.model) }.padding(.top, Theme.Space.xs) }
         }
         .padding(.horizontal, Theme.Space.m)
     }
