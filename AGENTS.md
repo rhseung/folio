@@ -309,7 +309,7 @@ Me/GIST/
 - `test-a11y`는 화면과 키보드를 가져가고 앱의 UserDefaults를 설치한 Folio와 함께 쓰므로 사용 중인 Mac에서 돌리지 않는다(`docs/ci.md`).
 - `render`는 창 없이 그리고 실제 GIST 폴더와 시계를 쓰지 않는다. 폭과 높이는 `FOLIO_RENDER_SIZES=1180,720,1440x900`(높이를 빼면 페이지 끝까지), 고르기는 `FOLIO_RENDER_SCREENS=today,course-`(이름 앞부분)와 `FOLIO_RENDER_SCENARIOS=busyDay`다. 리퀴드 글라스, 노트 보기와 `WKWebView`, 뷰 안에서 여는 시트, 창 틀은 그리지 못하니 창 스냅숏으로 본다. 화면 확인 방법은 `docs/design/screen-check.md`에 있다.
 - `fixture`는 이미 있는 폴더에 쓰지 않는다. 상황(`busyDay` 등)은 회차와 마감이 채워진 폴더다. 다른 `.pdf`는 열리지 않는 자리표시자지만, `busyDay`와 `manyExams`의 그래프 이론 렉처(`05_Matchings.pdf`)는 단원으로 나눈 24쪽 PDF(`SampleLecture`)다.
-- 앱을 설치할 때는 `install-release`로 커밋된 코드를 깨끗한 임시 워크트리에서 빌드한다(`docs/release.md`). iPad와 iPhone에는 `install-release --devices`나 `install-device`로 넣는다.
+- 앱을 설치할 때는 `install-release`로 커밋된 코드를 깨끗한 임시 워크트리에서 빌드한다(`docs/release.md`). iPad와 iPhone에는 `install-release --testflight`로 TestFlight에 올려 받는다. 선으로 바로 넣을 때는 `install-release --devices`나 `install-device`를 쓴다.
 - 서명은 팀 ID(`FOLIO_TEAM`)가 있을 때만 팀으로 하고 iCloud 권한을 넣는다. 없으면 Sign to Run Locally라 CI와 새 체크아웃이 설정 없이 빌드된다. 그렇게 빌드한 Mac 앱과 CLI는 시스템에 컨테이너를 묻지 못하므로, 팀으로 서명한 앱이 만들어 둔 컨테이너 폴더를 경로로 연다.
 - 모든 CLI 쓰기 명령은 `--dry-run`으로 먼저 본다. GIST 폴더는 `--gist <경로>`, `FOLIO_GIST`, iCloud 컨테이너의 폴더, 앱이 연 폴더 순으로 정한다. 컨테이너를 앞에 두는 것은 앱과 같은 이유다.
 - 에이전트 스킬의 원본은 `sources/cli/commands/skill.swift`다. 고친 뒤 `mise run cli -- skill > .claude/skills/folio/SKILL.md`로 사본을 맞춘다(테스트가 확인한다).
