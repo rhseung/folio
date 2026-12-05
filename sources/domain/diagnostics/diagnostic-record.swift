@@ -1,14 +1,18 @@
 import FolioCore
 import Foundation
 
-// MetricKit 보고 하나다. 원문 JSON은 경로를 지운 채(`DiagnosticRedaction`) 그대로 두어, 내보낸 파일로 호출 스택까지 볼 수 있게 한다.
+// MetricKit 보고 하나다. 원문 JSON은 경로를 지우고(`DiagnosticRedaction`) 호출 스택을 갈래 하나로 줄여(`DiagnosticTrim`) 두어,
+// 내보낸 파일로 호출 스택까지 볼 수 있게 한다.
 public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
     public enum Source: String, Codable, Sendable {
         case diagnostic
         case metric
     }
 
-    public var schemaVersion = 1
+    // v2부터 호출 스택을 줄여 둔다. v1 파일은 그대로 읽히고, 기기에 남은 v1 보고는 `trimmed()`로 다시 쓴다.
+    public static let schemaVersion = 2
+
+    public var schemaVersion = DiagnosticRecord.schemaVersion
     public var id: UUID
     public var source: Source
     public var received: Date
@@ -20,11 +24,40 @@ public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
         self.source = source
         self.received = received
         self.span = span
-        self.payload = DiagnosticRedaction.redact(payload)
+        self.payload = DiagnosticRedaction.redact(DiagnosticTrim.trim(payload))
     }
 
     public init(source: Source, received: Date, span: DateInterval, json: Data, id: UUID = UUID()) throws {
-        self.init(source: source, received: received, span: span, payload: try JSONDecoder().decode(JSONValue.self, from: json), id: id)
+        self.init(source: source, received: received, span: span, payload: try JSONValue(json: json), id: id)
+    }
+
+    private init(fields: Fields, payload: JSONValue) {
+        (schemaVersion, id, source, received, span) = (fields.schemaVersion, fields.id, fields.source, fields.received, fields.span)
+        self.payload = payload
+    }
+
+    private struct Fields: Decodable {
+        var schemaVersion: Int
+        var id: UUID
+        var source: Source
+        var received: Date
+        var span: DateInterval
+    }
+
+    // 저장한 보고를 읽는다. payload를 `JSONDecoder`로 `JSONValue`로 읽으면 몇 MB짜리 보고에 몇 초가 걸리므로(`JSONValue(json:)`)
+    // payload만 따로 읽는다. 저장할 때 이미 지우고 줄였으므로 다시 하지 않는다.
+    public static func decode(_ data: Data, using decoder: JSONDecoder) throws -> DiagnosticRecord {
+        let fields = try decoder.decode(Fields.self, from: data)
+        return DiagnosticRecord(fields: fields, payload: try JSONValue(json: data)["payload"] ?? .null)
+    }
+
+    public var isTrimmed: Bool { schemaVersion >= Self.schemaVersion }
+
+    public func trimmed() -> DiagnosticRecord {
+        var record = self
+        record.payload = DiagnosticTrim.trim(payload)
+        record.schemaVersion = Self.schemaVersion
+        return record
     }
 
     public var events: [DiagnosticEvent] {
