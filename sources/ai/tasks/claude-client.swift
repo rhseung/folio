@@ -60,7 +60,11 @@ public struct ClaudeClient: Sendable {
         var usage = Usage(input_tokens: 0, output_tokens: 0)
         var cap = budget?.cap ?? .infinity
         while true {
-            var response = try await send(task, req, onEvent: onEvent)
+            // 도구를 돌 때마다 앞의 대화를 모두 다시 보내므로, 이번 요청의 끝에 캐시 지점을 둔다. 다음 요청은 그 지점까지를 캐시에서
+            // 읽는다. 지점은 이번 요청에만 찍고 `req`에는 남기지 않는다. 남기면 지점이 요청마다 하나씩 늘어 한도인 네 개를 넘는다.
+            var marked = req
+            if req.cachePoints < MessagesRequest.cacheLimit { marked.messages = req.messages.cachedToEnd }
+            var response = try await send(task, marked, onEvent: onEvent)
             usage += response.usage
             sent(response)
             let uses = response.content.compactMap(\.toolUse)

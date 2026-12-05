@@ -208,6 +208,8 @@ extension ClaudeClient {
             let replaced = Set(superseded.filter { $0.message == m.id }.map(\.index))
             return Message(role: m.role == .user ? .user : .assistant, content: [.text(Self.history(m, superseded: replaced))])
         }
+        // 지난 대화는 질문마다 그대로이므로 그 끝에 캐시 지점을 둔다. 그 뒤의 맥락은 화면에 따라 바뀌어 지점 뒤에 둔다.
+        messages = messages.cachedToEnd
         messages.append(Message(role: .user, content: context.userBlocks + [.text(last.text)]))
         return try await text(
             .chat, system: [.text(Self.chatInstructions)] + context.system, messages: messages, tools: tools, budget: budget,
