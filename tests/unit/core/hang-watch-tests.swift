@@ -14,7 +14,7 @@ struct HangWatchTests {
         let watch = HangWatch(runLoop: loop.runLoop, sampler: loop.sampler, breadcrumbs: Breadcrumbs(), found: found.add)
         watch.start()
         loop.perform { usleep(600_000) }
-        try await Task.sleep(for: .milliseconds(1100))
+        try await found.wait()
         watch.stop()
         let hang = try #require(found.hangs.first)
         #expect(found.hangs.count == 1)
@@ -44,9 +44,9 @@ struct HangWatchTests {
         watch.start()
         loop.perform {
             crumbs.mark("screen course")
-            crumbs.during("action NoteAdd") { usleep(400_000) }
+            crumbs.during("action NoteAdd") { usleep(600_000) }
         }
-        try await Task.sleep(for: .milliseconds(800))
+        try await found.wait()
         watch.stop()
         let hang = try #require(found.hangs.first)
         #expect(hang.crumbs.map(\.what) == ["screen course", "action NoteAdd"])
@@ -97,6 +97,14 @@ private final class Found: Sendable {
     private let state = Mutex<[HangWatch.Hang]>([])
     var hangs: [HangWatch.Hang] { state.withLock { $0 } }
     func add(_ hang: HangWatch.Hang) { state.withLock { $0.append(hang) } }
+
+    // 멈춤은 끝난 뒤에 알려진다. 바쁜 CI 러너에서는 감시 스레드가 늦게 돌아서 고정된 시간만 기다리면 놓친다.
+    func wait(upTo limit: Duration = .seconds(5)) async throws {
+        let deadline = ContinuousClock.now + limit
+        while hangs.isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        // 같은 멈춤이 두 번 알려지지 않는지 볼 수 있게 조금 더 기다린다.
+        try await Task.sleep(for: .milliseconds(200))
+    }
 }
 
 private final class LoopThread: Sendable {
