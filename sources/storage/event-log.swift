@@ -58,21 +58,33 @@ public struct EventLog: Sendable {
             .filter { $0.pathExtension == StandardLayout.logExtension }
     }
 
+    // 한 파일의 줄을 쓴 차례대로 기억한다. 줄을 더하면 크기가 바뀌어 다시 읽는다.
+    static let parsed = StampCache<[LoggedEvent]>()
+
+    // 줄 머리만 `JSONDecoder`로 읽고 `data`는 `JSONValue(json:)`로 읽는다. `JSONValue`를 `Codable`로 읽으면 노드마다 형식을
+    // 하나씩 시도하고 실패를 던져서, 로그를 읽는 시간의 대부분이 여기에 들었다.
+    private struct Header: Decodable {
+        var schemaVersion: Int
+        var id: UUID
+        var at: Date
+        var device: DeviceID
+        var type: String
+    }
+
+    static func parse(_ file: URL) throws -> [LoggedEvent] {
+        try CoordinatedFile.read(file).split(separator: UInt8(ascii: "\n")).compactMap { slice in
+            let line = Data(slice)
+            guard let head = try? JSONFormat.decoder.decode(Header.self, from: line), let data = try? JSONValue(json: line)["data"]
+            else { return nil }
+            return LoggedEvent(id: head.id, at: head.at, device: head.device, type: head.type, data: data)
+        }
+    }
+
     // 시각이 같은 줄은 기기 순으로, 한 기기의 줄은 파일에 쓴 차례로 놓는다. 한 기기가 같은 순간에 쓴 줄(답을 무르고 곧바로 다시
     // 넘긴 줄)의 앞뒤가 읽을 때마다 바뀌면 안 된다.
     public func readAll() throws -> [LoggedEvent] {
         try files().flatMap { file in
-            try CoordinatedFile.read(file)
-                .split(separator: UInt8(ascii: "\n"))
-                .compactMap { try? JSONFormat.decoder.decode(Line<JSONValue>.self, from: Data($0)) }
-                .enumerated()
-                .map {
-                    (
-                        line: $0.offset,
-                        event: LoggedEvent(
-                            id: $0.element.id, at: $0.element.at, device: $0.element.device, type: $0.element.type, data: $0.element.data)
-                    )
-                }
+            try Self.parsed.load(file) { try Self.parse(file) }.enumerated().map { (line: $0.offset, event: $0.element) }
         }
         .sorted { ($0.event.at, $0.event.device.uuidString, $0.line) < ($1.event.at, $1.event.device.uuidString, $1.line) }
         .map(\.event)

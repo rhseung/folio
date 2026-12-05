@@ -353,7 +353,7 @@ extension CardFile: StoredModel {
 public struct StoredDocument<Model: StoredModel> {
     public var model: Model
     public let fileVersion: Int
-    private let raw: JSONValue?
+    let raw: JSONValue?
 
     static var versionKey: String { "schemaVersion" }
 
@@ -366,7 +366,14 @@ public struct StoredDocument<Model: StoredModel> {
     public var isReadOnly: Bool { fileVersion > Model.schemaVersion }
 
     public static func read(from url: URL) throws -> Self {
-        var raw = try JSONFormat.decoder.decode(JSONValue.self, from: CoordinatedFile.read(url))
+        try decode(CoordinatedFile.read(url), url: url)
+    }
+
+    // `JSONDecoder`로 `JSONValue`를 읽는 길은 노드마다 오류를 만들어 느리다(`JSONValue(json:)`). 1MB 과목 파일에서 읽기 하나가
+    // 62ms였고 그중 38ms가 이 길이었다. 그래서 원문은 `JSONSerialization`으로 읽고, 옮길 것이 없으면 모델을 원문 바이트에서
+    // 바로 읽는다.
+    static func decode(_ data: Data, url: URL) throws -> Self {
+        var raw = try JSONValue(json: data)
         guard case .number(let v)? = raw[versionKey] else { throw StorageError.missingSchemaVersion(url) }
         var version = Int(v)
         let fileVersion = version
@@ -375,7 +382,8 @@ public struct StoredDocument<Model: StoredModel> {
             try migrate(&raw)
             version += 1
         }
-        let model = try JSONFormat.decoder.decode(Model.self, from: JSONFormat.encoder.encode(raw))
+        let source = fileVersion < Model.schemaVersion ? try JSONFormat.encoder.encode(raw) : data
+        let model = try JSONFormat.decoder.decode(Model.self, from: source)
         return Self(model: model, fileVersion: fileVersion, raw: raw)
     }
 
@@ -389,10 +397,24 @@ public struct StoredDocument<Model: StoredModel> {
         guard !isReadOnly else {
             throw StorageError.newerSchema(found: fileVersion, supported: Model.schemaVersion, url)
         }
-        let encoded = try JSONFormat.decoder.decode(JSONValue.self, from: JSONFormat.encoder.encode(model))
-        var merged = raw.map { JSONValue.preservingUnknownKeys(old: $0, new: encoded, model: model) } ?? encoded
+        try CoordinatedFile.write(encoded(), to: url)
+    }
+
+    func encoded() throws -> Data {
+        var merged = try written()
         merged[Self.versionKey] = .number(Double(Model.schemaVersion))
-        try CoordinatedFile.write(JSONFormat.encoder.encode(merged), to: url)
+        return try JSONFormat.encoder.encode(merged)
+    }
+
+    // 쓸 내용이다. 모르는 칸을 지키는 합치기(`preservingUnknownKeys`)는 모델 전체를 `Mirror`로 훑어 1MB 과목 파일에서 수십
+    // ms가 걸린다. 원문에 새 값에 없는 칸이 하나도 없으면 지킬 것이 없으므로 합치지 않는다.
+    func written() throws -> JSONValue {
+        let encoded = try JSONValue(json: JSONFormat.encoder.encode(model))
+        guard var old = raw else { return encoded }
+        // 버전은 모델의 칸이 아니라 `encoded()`가 다시 적는다.
+        old[Self.versionKey] = nil
+        guard JSONValue.mayHoldUnknownKeys(old: old, new: encoded) else { return encoded }
+        return JSONValue.preservingUnknownKeys(old: old, new: encoded, model: model)
     }
 }
 

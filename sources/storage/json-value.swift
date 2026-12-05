@@ -36,6 +36,24 @@ extension JSONValue {
         }
     }
 
+    // `preservingUnknownKeys`가 새 값에 더할 칸이 있을 수 있으면 true다. 원문의 객체에 새 값에 없는 키가 있을 때만 더하므로 그것만
+    // 본다. 배열은 합치기처럼 길이가 같을 때 `id`로 짝지어 본다. 옵셔널을 지운 칸처럼 모르는 칸이 아닌 것도 true로 보아, 그때는
+    // 합치기가 모델을 보고 가린다.
+    static func mayHoldUnknownKeys(old: JSONValue, new: JSONValue) -> Bool {
+        switch (old, new) {
+        case (.object(let o), .object(let n)):
+            return o.contains { key, oldValue in n[key].map { mayHoldUnknownKeys(old: oldValue, new: $0) } ?? true }
+        case (.array(let o), .array(let n)):
+            guard o.count == n.count else { return false }
+            let oldByID = Dictionary(o.compactMap { v in v["id"].map { ($0, v) } }, uniquingKeysWith: { a, _ in a })
+            return n.contains { element in
+                element["id"].flatMap { oldByID[$0] }.map { mayHoldUnknownKeys(old: $0, new: element) } ?? false
+            }
+        default:
+            return false
+        }
+    }
+
     private static func unwrapped(_ value: Any) -> Any {
         let mirror = Mirror(reflecting: value)
         guard mirror.displayStyle == .optional, let wrapped = mirror.children.first?.value else { return value }

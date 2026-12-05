@@ -42,6 +42,14 @@ struct EventLogTests {
         #expect(try events[1].decode(Ping.self) == nil)
     }
 
+    @Test func aLineAddedAfterReadingIsReadToo() throws {
+        let device = UUID()
+        try log.append(Ping(n: 1), device: device, at: Date(timeIntervalSince1970: 1))
+        #expect(try log.readAll().compactMap { try $0.decode(Ping.self)?.n } == [1])
+        try log.append(Ping(n: 2), device: device, at: Date(timeIntervalSince1970: 2))
+        #expect(try log.readAll().compactMap { try $0.decode(Ping.self)?.n } == [1, 2])
+    }
+
     @Test func deviceIDIsStable() {
         let defaults = UserDefaults(suiteName: "folio-test-\(UUID().uuidString)")!
         #expect(LocalDevice.id(in: defaults) == LocalDevice.id(in: defaults))
