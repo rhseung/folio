@@ -456,23 +456,7 @@ struct MCPServer {
         return string(pruned(value))
     }
 
-    // 배열의 위치가 뜻을 지키도록 배열 요소는 비어 있어도 남긴다.
-    static func pruned(_ v: JSONValue) -> JSONValue {
-        switch v {
-        case .object(let o):
-            return .object(
-                o.compactMapValues { member in
-                    switch pruned(member) {
-                    case .null: nil
-                    case .array(let a) where a.isEmpty: nil
-                    case .object(let o) where o.isEmpty: nil
-                    case let p: p
-                    }
-                })
-        case .array(let a): return .array(a.map(pruned))
-        default: return v
-        }
-    }
+    static func pruned(_ v: JSONValue) -> JSONValue { ToolCatalog.pruned(v) }
 
     static func string(_ v: JSONValue) -> String { String(decoding: encode(v) ?? Data(), as: UTF8.self) }
 
