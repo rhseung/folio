@@ -1,16 +1,17 @@
-import FolioActions
 import FolioCore
 import FolioDomain
 import FolioStorage
 import Foundation
 
-final class SchemaBuilder {
-    var defs: [String: JSONValue] = [:]
+public final class SchemaBuilder {
+    public private(set) var defs: [String: JSONValue] = [:]
+    public init() {}
+
     private var building: Set<String> = []
 
     func schema(_ type: any Decodable.Type) -> JSONValue { schemaOf(type) }
 
-    func inline(_ type: any Decodable.Type) -> JSONValue { sniffing(type) }
+    public func inline(_ type: any Decodable.Type) -> JSONValue { sniffing(type) }
     private func sniffing<T: Decodable>(_ type: T.Type) -> JSONValue { sniff(T.self) }
 
     private func schemaOf<T: Decodable>(_ type: T.Type) -> JSONValue {

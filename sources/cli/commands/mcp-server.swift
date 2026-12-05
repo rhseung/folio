@@ -311,71 +311,39 @@ struct MCPServer {
 
     // MARK: Tools
 
-    static func name(_ command: String) -> String {
-        command.replacing(" --", with: "_").replacing(" ", with: "_")
-    }
+    static func name(_ command: String) -> String { ToolCatalog.name(command) }
 
     static func writeTools(propose: Bool) -> [Tool] {
-        guard case .object(let all) = actionSchemas(), case .array(let actions)? = all["actions"], case .object(let defs)? = all["$defs"]
-        else { return [] }
-        return actions.compactMap { a -> Tool? in
-            guard case .string(let command)? = a["command"], var input = a["input"] else { return nil }
+        ToolCatalog.actions().map { t in
+            var input = t.inputSchema
             if !propose { input["properties"]?["dryRun"] = ["type": "boolean", "description": .string(String(localized: .mcpDryRunHelp))] }
-            let used = referenced(input, defs)
-            if !used.isEmpty { input["$defs"] = .object(defs.filter { used.contains($0.key) }) }
-            let removes = a["asks"] == .bool(true)
-            let summary = a["summary"].flatMap { if case .string(let s) = $0 { s } else { nil } } ?? command
             let spec: JSONValue = [
-                "name": .string(name(command)),
-                "title": .string(summary),
-                "description": .string(summary + (removes ? " " + String(localized: .mcpRemovesNote) : "")),
+                "name": .string(t.name),
+                "title": .string(t.summary),
+                "description": .string(t.summary + (t.removes ? " " + String(localized: .mcpRemovesNote) : "")),
                 "inputSchema": input,
-                "annotations": ["readOnlyHint": .bool(false), "destructiveHint": .bool(removes), "openWorldHint": .bool(false)],
+                "annotations": ["readOnlyHint": .bool(false), "destructiveHint": .bool(t.removes), "openWorldHint": .bool(false)],
             ]
-            let panel = Actions.all.first { $0.command == command }?.spec.panel ?? false
-            return Tool(name: name(command), command: command, write: true, panel: panel, spec: spec) { args in
+            return Tool(name: t.name, command: t.command, write: true, panel: t.panel, spec: spec) { args in
                 var input = args
                 input["dryRun"] = nil
-                return ["run"] + command.split(separator: " ").map(String.init) + ["--input", string(input), "--json", "--yes"]
+                return ["run"] + t.command.split(separator: " ").map(String.init) + ["--input", string(input), "--json", "--yes"]
             }
         }
-    }
-
-    static func referenced(_ schema: JSONValue, _ defs: [String: JSONValue]) -> Set<String> {
-        var found: Set<String> = []
-        func walk(_ v: JSONValue) {
-            switch v {
-            case .object(let o):
-                if case .string(let ref)? = o["$ref"], ref.hasPrefix("#/$defs/") {
-                    let key = String(ref.dropFirst("#/$defs/".count))
-                    if found.insert(key).inserted, let d = defs[key] { walk(d) }
-                }
-                o.values.forEach(walk)
-            case .array(let a): a.forEach(walk)
-            default: break
-            }
-        }
-        walk(schema)
-        return found
     }
 
     // 읽기 선언은 선언한 필드를 그대로 입력으로 받고 `run`으로 돈다. 쓰기 도구와 같은 길이다.
     static func queryTools() -> [Tool] {
-        let builder = SchemaBuilder()
-        return Queries.all.map { type in
-            let spec = type.spec
-            var input = declaredInput(spec.fields, builder.inline(type))
-            let used = referenced(input, builder.defs)
-            if !used.isEmpty { input["$defs"] = .object(builder.defs.filter { used.contains($0.key) }) }
+        ToolCatalog.queries().map { t in
             let tool: JSONValue = [
-                "name": .string(name(spec.command)),
-                "title": .string(spec.summary),
-                "description": .string(spec.summary),
-                "inputSchema": input,
+                "name": .string(t.name),
+                "title": .string(t.summary),
+                "description": .string(t.summary),
+                "inputSchema": t.inputSchema,
                 "annotations": ["readOnlyHint": .bool(true), "openWorldHint": .bool(false)],
             ]
-            return Tool(name: name(spec.command), command: spec.command, write: false, panel: spec.panel, spec: tool) { args in
-                ["run"] + spec.command.split(separator: " ").map(String.init) + ["--input", string(args), "--json"]
+            return Tool(name: t.name, command: t.command, write: false, panel: t.panel, spec: tool) { args in
+                ["run"] + t.command.split(separator: " ").map(String.init) + ["--input", string(args), "--json"]
             }
         }
     }

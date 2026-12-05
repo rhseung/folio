@@ -1,4 +1,3 @@
-import FolioActions
 import FolioCore
 import FolioDomain
 import FolioStorage
@@ -34,7 +33,7 @@ extension Aggregation: SchemaHint {
     static var example: Any { Aggregation.sum }
 }
 
-func declaredInput(_ fields: [FieldSpec], _ sniffed: JSONValue) -> JSONValue {
+public func declaredInput(_ fields: [FieldSpec], _ sniffed: JSONValue) -> JSONValue {
     guard case .object(var o) = sniffed, case .object(var props)? = o["properties"], case .array(let required)? = o["required"] else {
         return sniffed
     }
@@ -57,10 +56,10 @@ func declaredInput(_ fields: [FieldSpec], _ sniffed: JSONValue) -> JSONValue {
     return .object(o)
 }
 
-let actionRefNote =
+public let actionRefNote =
     "항목을 가리키는 필드(course, semester, session, exam, unit, material, component, assignment, set, note)는 UUID와 이름(EC4207, 11-03, Quiz1)을 모두 받는다. 새 항목의 id는 빼면 만들어진다. x-folio-ref가 있는 필드는 그 종류의 항목을 가리킨다. NotePath는 노트를 과목 폴더 기준 경로로 가리키고, 노트 이름도 받는다."
 
-func actionSchemas() -> JSONValue {
+public func actionSchemas() -> JSONValue {
     let builder = SchemaBuilder()
     let refNote = actionRefNote + " asks가 true인 액션은 --yes 없이 터미널이 아니면 종료 코드 5로 멈춘다."
     let actions = Actions.all.map { type -> JSONValue in

@@ -1,4 +1,5 @@
 import ArgumentParser
+import FolioActions
 import FolioDomain
 import FolioStorage
 import Foundation
@@ -94,7 +95,7 @@ struct LinkTarget: ParsableArguments {
                 }
             }
         }
-        throw CLIError(exit: .notFound, message: String(localized: .resolveNotFound(ItemKind.studyCard.noun, rest)))
+        throw ResolveError.notFound(ItemKind.studyCard.noun, rest)
     }
 
     func page<Page: RawRepresentable & CaseIterable>(_: Page.Type) throws -> Page? where Page.RawValue == String {

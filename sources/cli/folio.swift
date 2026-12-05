@@ -1,4 +1,5 @@
 import ArgumentParser
+import FolioActions
 import FolioDomain
 import Foundation
 
@@ -118,6 +119,10 @@ struct Folio: ParsableCommand {
         } catch let e as CLIError {
             report(e, json: json)
             return e.exit.rawValue
+        } catch let e as ResolveError {
+            let error = CLIError(e)
+            report(error, json: json)
+            return error.exit.rawValue
         } catch let e as ExitCode {
             return e.rawValue
         } catch {

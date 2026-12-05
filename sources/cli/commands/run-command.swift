@@ -43,36 +43,9 @@ struct RunCommand: ParsableCommand {
         try show(try decodeInput(Q.self, JSONEncoder().encode(JSONValue.object(o))), g, ctx: ctx)
     }
 
-    // 이름으로 준 항목을 ID로 바꾼다. 과목을 먼저 찾아야 과목 안의 항목을 그 과목에서 찾는다.
     static func resolved(_ json: JSONValue, _ fields: [FieldSpec], _ ctx: ActionContext) throws -> [String: JSONValue] {
-        guard case .object(var o) = json else { throw CLIError(exit: .usage, message: String(localized: .runNotObject)) }
-        let r = Resolver(ctx)
-        var course: CourseRef?
-        for f in fields.sorted(by: { ($0.ref == .course ? 0 : 1) < ($1.ref == .course ? 0 : 1) }) {
-            if f.role == .new {
-                if o[f.name] == nil { o[f.name] = .string(UUID().uuidString) }
-                continue
-            }
-            guard let kind = f.ref, let v = o[f.name] else { continue }
-            o[f.name] = try strings(v) { s in
-                if kind == .course {
-                    let c = try r.course(s)
-                    course = course ?? c
-                    return c.id.uuidString
-                }
-                if kind.byPath { return try r.path(kind, s, in: course) }
-                return UUID(uuidString: s) != nil ? s : try r.id(kind, s, in: course).uuidString
-            }
-        }
-        return o
-    }
-
-    static func strings(_ v: JSONValue, _ f: (String) throws -> String) throws -> JSONValue {
-        switch v {
-        case .string(let s): .string(try f(s))
-        case .array(let items): .array(try items.map { try strings($0, f) })
-        default: v
-        }
+        guard case .object = json else { throw CLIError(exit: .usage, message: String(localized: .runNotObject)) }
+        return try Resolver(ctx).resolved(json, fields)
     }
 
     static func describe(_ e: DecodingError) -> String { e.summary }

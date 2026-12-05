@@ -31,8 +31,9 @@ enum RepoPath {
     static let areaLayers = [
         "sources/domain", "sources/storage", actions, "sources/cli/commands", "sources/cli/generated", features, platform,
     ]
-    // 영역 층에 있지만 영역이 아니라 그 층의 바탕을 담는 폴더다. `actions/query`는 모든 읽기의 바탕이다.
-    static let layerBases: Set = ["query", generated]
+    // 영역 층에 있지만 영역이 아니라 그 층의 바탕을 담는 폴더다. `actions/query`는 모든 읽기의 바탕이고, `actions/schema`는
+    // CLI, MCP, 패널 도구가 함께 쓰는 액션과 읽기의 입력 스키마다.
+    static let layerBases: Set = ["query", "schema", generated]
     // 도구가 쓰는 폴더라서 무게와 이름을 보지 않는다.
     static let generated = "generated"
     // 이 폴더들의 바로 아래 폴더는 모듈(또는 그 테스트) 하나다. 모듈 폴더는 Package.swift와 project.yml이 정하므로 무게와
