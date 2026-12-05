@@ -7,7 +7,12 @@ import Foundation
 public final class ReadContext {
     let base: ActionContext
 
+    // 읽기가 함께 돌려주는 그림이다. 결과의 JSON에는 넣지 않고, 부른 쪽이 읽은 뒤 가져가 놓는다(`PictureReading`).
+    public private(set) var pictures: [ReadPicture] = []
+
     public init(_ base: ActionContext) { self.base = base }
+
+    public func attach(_ picture: ReadPicture) { pictures.append(picture) }
 
     public var now: Date { base.now }
     public var calendar: Calendar { base.calendar }

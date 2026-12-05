@@ -214,50 +214,35 @@ struct MCPServer {
 
     // MARK: Any action
 
-    static let searchTool = "action_search"
-    static let runTool = "action_run"
+    static let searchTool = ToolCatalog.searchTool
+    static let runTool = ToolCatalog.runTool
 
     static func generalTools(propose: Bool) -> [Tool] {
-        var run: JSONValue = [
-            "action": ["type": "string", "description": .string(String(localized: .mcpRunActionHelp))],
-            "input": ["type": "object", "description": .string(String(localized: .mcpRunInputHelp))],
-        ]
-        if !propose { run["dryRun"] = ["type": "boolean", "description": .string(String(localized: .mcpDryRunHelp))] }
-        let search: JSONValue = [
-            "name": .string(searchTool),
-            "title": .string(String(localized: .mcpSearchTitle)),
-            "description": .string(String(localized: .mcpSearchDescription)),
-            "inputSchema": [
-                "type": "object",
-                "properties": [
-                    "query": ["type": "string", "description": .string(String(localized: .mcpSearchQueryHelp))],
-                    "limit": ["type": "integer", "minimum": .number(1), "maximum": .number(Double(searchMost))],
-                ],
-                "required": .array(["query"]),
-            ],
-            "annotations": ["readOnlyHint": .bool(true), "openWorldHint": .bool(false)],
-        ]
-        let runSpec: JSONValue = [
-            "name": .string(runTool),
-            "title": .string(String(localized: .mcpRunTitle)),
-            "description": .string(String(localized: .mcpRunDescription) + " " + String(localized: .mcpRemovesNote)),
-            "inputSchema": ["type": "object", "properties": run, "required": .array(["action"])],
-            "annotations": ["readOnlyHint": .bool(false), "destructiveHint": .bool(true), "openWorldHint": .bool(false)],
-        ]
-        return [
-            Tool(name: searchTool, command: "", write: false, panel: true, spec: search) { _ in [] },
-            Tool(name: runTool, command: "", write: true, panel: true, spec: runSpec) { _ in [] },
-        ]
+        ToolCatalog.general().map { t in
+            var input = t.inputSchema
+            if t.write, !propose {
+                input["properties"]?["dryRun"] = ["type": "boolean", "description": .string(String(localized: .mcpDryRunHelp))]
+            }
+            let annotations: JSONValue =
+                t.write
+                ? ["readOnlyHint": .bool(false), "destructiveHint": .bool(true), "openWorldHint": .bool(false)]
+                : ["readOnlyHint": .bool(true), "openWorldHint": .bool(false)]
+            let spec: JSONValue = [
+                "name": .string(t.name), "title": .string(t.title ?? t.summary),
+                "description": .string(t.summary + (t.removes ? " " + String(localized: .mcpRemovesNote) : "")),
+                "inputSchema": input, "annotations": annotations,
+            ]
+            return Tool(name: t.name, command: "", write: t.write, panel: true, spec: spec) { _ in [] }
+        }
     }
 
-    static let searchMost = 10
+    static let searchMost = ToolCatalog.searchMost
 
     func search(_ arguments: JSONValue) -> JSONValue {
         guard case .string(let query)? = arguments["query"], !query.trimmingCharacters(in: .whitespaces).isEmpty else {
-            return Self.failure(String(localized: .mcpSearchNoQuery))
+            return Self.failure(ToolCatalog.searchNoQuery())
         }
-        // `Int(1e300)`은 멈춰 서버를 끝내므로 Double로 자른다.
-        let limit = if case .number(let n)? = arguments["limit"] { Int(min(max(n, 1), Double(Self.searchMost))) } else { 5 }
+        let limit = ToolCatalog.searchLimit(arguments)
         let listed = Set(tools.map(\.name))
         let found = Finder.find(query, limit: Self.searchMost * 2).compactMap { m -> JSONValue? in
             let command = String(m.command.dropFirst("folio ".count))
@@ -269,17 +254,17 @@ struct MCPServer {
             if listed.contains(t.name) { one["tool"] = .string(t.name) }
             return one
         }.prefix(limit)
-        guard !found.isEmpty else { return Self.failure(String(localized: .finderNoMatch(query))) }
+        guard !found.isEmpty else { return Self.failure(ToolCatalog.noMatch(query)) }
         return [
             "content": .array([["type": "text", "text": .string(Self.string(Self.pruned(.array(Array(found)))))]]), "isError": .bool(false),
         ]
     }
 
     func runAny(_ arguments: JSONValue) -> JSONValue {
-        guard case .string(let given)? = arguments["action"] else { return Self.failure(String(localized: .mcpRunNoAction)) }
+        guard case .string(let given)? = arguments["action"] else { return Self.failure(ToolCatalog.runNoAction()) }
         let name = given.trimmingCharacters(in: .whitespaces).replacing(/^folio\s+/, with: "")
         guard let tool = catalog.first(where: { $0.command == name || $0.name == name }) else {
-            return Self.failure(String(localized: .mcpRunUnknown(name)))
+            return Self.failure(ToolCatalog.runUnknown(name))
         }
         var input = arguments["input"] ?? [:]
         guard case .object = input else { return Self.failure(String(localized: .runNotObject)) }
@@ -342,7 +327,7 @@ struct MCPServer {
                 "inputSchema": t.inputSchema,
                 "annotations": ["readOnlyHint": .bool(true), "openWorldHint": .bool(false)],
             ]
-            return Tool(name: t.name, command: t.command, write: false, panel: t.panel, spec: tool) { args in
+            return Tool(name: t.name, command: t.command, write: false, panel: t.panel, staged: t.staged, spec: tool) { args in
                 ["run"] + t.command.split(separator: " ").map(String.init) + ["--input", string(args), "--json"]
             }
         }

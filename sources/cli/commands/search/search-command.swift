@@ -4,13 +4,7 @@ import FolioDomain
 import FolioIndex
 import Foundation
 
-struct SearchCommand: ParsableCommand, HandRead {
-
-    static let reason = "검색 색인(FolioIndex)은 이 기기의 캐시라 FolioActions가 읽지 않는다"
-
-    static let panel = true
-
-    static let staged = false
+struct SearchCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "search", abstract: String(localized: .searchAbstract), discussion: String(localized: .searchDiscussion))
     @OptionGroup var g: GlobalOptions
@@ -24,52 +18,11 @@ struct SearchCommand: ParsableCommand, HandRead {
     @Flag(help: ArgumentHelp(String(localized: .commonHelpLines))) var lines = false
 
     func run() throws {
-        let r = Resolver(try CLI.context(g))
-        var courses: Set<UUID>? = course.isEmpty ? nil : Set(try course.map { try r.course($0).id })
-        if let semester {
-            let id = try r.semester(semester).id
-            let inSemester = Set(r.courses.filter { $0.course.semesterId == id }.map(\.id))
-            courses = courses.map { $0.intersection(inSemester) } ?? inSemester
-        }
-        let index = try CLI.overrides == nil ? SearchStore.local(for: r.ctx.gist) : SearchStore(url: nil)
-        let showProgress = isatty(STDERR_FILENO) == 1 && !g.json
-        try index.refresh(r.ctx.gist) { done, total in
-            guard showProgress else { return }
-            FileHandle.standardError.write(
-                Data((done < total ? "\r" + String(localized: .searchIndexing(done, total)) : "\r\u{1B}[2K").utf8))
-        }
-        let hits = try index.search(words.joined(separator: " "), kinds: kind.isEmpty ? nil : Set(kind), courses: courses, limit: limit)
-        if g.json { return try printJSON(hits.map(Hit.init)) }
-        let code = Dictionary(r.courses.map { ($0.id, $0.code) }) { a, _ in a }
-        let tag = Dictionary(r.courses.map { ($0.id, $0.tag) }) { a, _ in a }
-        if lines {
-            for h in hits {
-                line([
-                    "\(code[h.item.courseId] ?? h.item.courseId.uuidString)/\(h.item.id)", h.item.kind.rawValue, h.item.title,
-                    h.snippet ?? "",
-                ])
-            }
-            return
-        }
-        var t = Table(
-            header: [
-                String(localized: .searchHeaderCourse), String(localized: .searchHeaderKind), String(localized: .searchHeaderTitle),
-                String(localized: .searchHeaderBody),
-            ], shrink: [3, 2])
-        for h in hits {
-            t.rows.append([
-                tag[h.item.courseId] ?? "", h.item.kind.rawValue.styled(.cyan), h.item.title.highlighting(words),
-                (h.snippet ?? "").highlighting(words),
-            ])
-        }
-        t.print()
-        footer(hits.count)
-    }
-
-    struct Hit: Encodable {
-        var kind: String, course: UUID, id: UUID, title: String, snippet: String?
-        init(_ h: SearchHit) {
-            (kind, course, id, title, snippet) = (h.item.kind.rawValue, h.item.courseId, h.item.id, h.item.title, h.snippet)
-        }
+        let ctx = try CLI.context(g)
+        let r = Resolver(ctx)
+        let query = FolioActions.SearchItems(
+            words: words.joined(separator: " "), course: try course.map { try r.course($0).id },
+            semester: try semester.map { try r.semester($0).id }, kind: kind, limit: limit)
+        try show(query, g, lines: lines, ctx: ctx)
     }
 }

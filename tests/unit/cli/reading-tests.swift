@@ -214,7 +214,7 @@ struct ReadingTests {
         let gist = try withDeck()
         let (failed, blocks) = try content(
             MCPServer(gist: nil, propose: true), gist, "material_read",
-            ["material": "EC4207/06_Hall.pdf", "pages": "9-10", "images": .bool(true)])
+            ["course": "EC4207", "material": "06_Hall.pdf", "pages": "9-10", "images": .bool(true)])
         #expect(!failed)
         let pictures = try images(blocks)
         #expect(pictures.count == 2 && pictures.allSatisfy { isJPEG($0, edge: ReadingLimit.imageEdge) })
@@ -228,7 +228,8 @@ struct ReadingTests {
 
     @Test func thePanelGetsANotesPicturesShrunk() throws {
         let gist = try withPicture()
-        let (failed, blocks) = try content(MCPServer(gist: nil, propose: true), gist, "note_images", ["note": "EC4207/09-08(화) 매칭"])
+        let (failed, blocks) = try content(
+            MCPServer(gist: nil, propose: true), gist, "note_images", ["course": "EC4207", "note": "09-08(화) 매칭"])
         #expect(!failed)
         let pictures = try images(blocks)
         #expect(pictures.count == 1 && isJPEG(pictures[0], edge: ReadingLimit.imageEdge))

@@ -8,18 +8,21 @@ protocol QueryOutput: Query {
     func say(_ result: Result, _ r: Resolver) throws
 }
 
-func show<Q: QueryOutput>(_ query: Q, _ g: GlobalOptions, ctx: ActionContext) throws {
-    let result = try read(query, ctx)
+func show<Q: QueryOutput>(_ query: Q, _ g: GlobalOptions, ctx: ActionContext, out: String? = nil) throws {
+    let reading = ReadContext(ctx)
+    let result = try Pictures.placed(try read(query, reading), reading.pictures, out: out, gist: ctx.gist.url)
+    // 글 하나인 결과(노트 형식 안내)는 --json에서도 글 그대로 쓴다.
+    if let text = result as? String { return say(text) }
     if g.json { return try printJSON(result) }
     try query.say(result, Resolver(ctx))
 }
 
 func show<Q: QueryLines>(_ query: Q, _ g: GlobalOptions, lines: Bool, ctx: ActionContext) throws {
     guard lines, !g.json else { return try show(query, g, ctx: ctx) }
-    for cells in try query.lines(try read(query, ctx), Resolver(ctx)) { line(cells) }
+    for cells in try query.lines(try read(query, ReadContext(ctx)), Resolver(ctx)) { line(cells) }
 }
 
-private func read<Q: Query>(_ query: Q, _ ctx: ActionContext) throws -> Q.Result {
+private func read<Q: Query>(_ query: Q, _ ctx: ReadContext) throws -> Q.Result {
     if Q.spec.grades { try GradesLock.require(minutes: try ctx.settings().gradesUnlockMinutes) }
-    return try reporting { try query.read(ReadContext(ctx)) }
+    return try reporting { try query.read(ctx) }
 }

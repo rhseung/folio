@@ -8,7 +8,7 @@ AGENTS.md "구조 축" 표의 축마다 지킬 규칙이다. 축에 기능을 �
 
 ## 읽기 `@Query`
 
-항목을 읽는 명령이다. 입력 필드는 액션과 같은 표시(`@Arg`, 종류의 ID)로 쓰고 `read(_:)`가 값을 돌려준다. CLI 명령과 `--json`, `folio run`, MCP 도구(입력 형식, 패널에 여는지 `panel:`, `folio help`의 `phrases:`)가 같은 선언에서 나온다. 사람용 출력은 FolioCLI에 `QueryOutput` 확장(`<명령>-output.swift`)으로 두고, 없으면 컴파일되지 않는다. 쓰기와 달리 `@New`, `Patch`, 문서 전체 필드는 받지 않는다. 선언으로 쓸 수 없는 읽기(그림을 주는 `material read`와 `note images`, 화면 밖 렌더, `search`, 검사 명령, `link`, `note format`, `settings show`)만 손 명령이고, `HandRead`에 이유와 패널·사본 표시를 단다(`actions --check`가 본다).
+항목을 읽는 명령이다. 입력 필드는 액션과 같은 표시(`@Arg`, 종류의 ID)로 쓰고 `read(_:)`가 값을 돌려준다. CLI 명령과 `--json`, `folio run`, MCP 도구(입력 형식, 패널에 여는지 `panel:`, `folio help`의 `phrases:`)가 같은 선언에서 나온다. 사람용 출력은 FolioCLI에 `QueryOutput` 확장(`<명령>-output.swift`)으로 두고, 없으면 컴파일되지 않는다. 쓰기와 달리 `@New`, `Patch`, 문서 전체 필드는 받지 않는다. 선언으로 쓸 수 없는 읽기(화면 밖 렌더, 검사 명령, `link`, `settings show`)만 손 명령이고, `HandRead`에 이유와 패널·사본 표시를 단다(`actions --check`가 본다). 앱의 패널은 선언만 돌리므로 패널에 여는 읽기는 선언으로 둔다. 그림을 주는 읽기는 결과가 `PictureReading`을 따르고, 이 모듈이 못 읽는 검색 색인은 `ActionContext.searches`로 받으며 사본 대신 실제 폴더로 읽는다(`LocalIndexRead`). 명령줄의 모양이 선언과 다르면(`--out`, 여러 낱말) `cli: .manual`로 손 명령을 두고 같은 선언을 부른다.
 
 ## 앱 링크 `AppLink`
 

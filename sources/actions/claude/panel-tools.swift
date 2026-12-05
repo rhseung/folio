@@ -18,6 +18,9 @@ public final class PanelTools: ToolBox, @unchecked Sendable {
     let now: @Sendable () -> Date
     let gradesUnlocked: @Sendable () -> Bool
     let configure: @Sendable (ActionContext) -> Void
+    // 하고 싶은 일을 적은 말로 명령을 순위대로 찾는다. 순위는 검색 색인 모듈(FolioIndex)이 매겨서 이 모듈에 없고, 앱이 넣는다.
+    let finds: @Sendable (_ request: String, _ specs: [ToolSpec], _ limit: Int) -> [String]
+    let all: [String: ToolSpec]
     let stage = ProposalStage()
     // 답의 도구 반복은 도구를 하나씩 부르지만, 답을 멈춘 뒤에 남은 호출이 겹칠 수 있다.
     private let lock = NSLock()
@@ -25,7 +28,8 @@ public final class PanelTools: ToolBox, @unchecked Sendable {
 
     public init(
         gist: URL, device: DeviceID, calendar: Calendar = .current, now: @escaping @Sendable () -> Date = { .now },
-        gradesUnlocked: @escaping @Sendable () -> Bool, configure: @escaping @Sendable (ActionContext) -> Void = { _ in }
+        gradesUnlocked: @escaping @Sendable () -> Bool, configure: @escaping @Sendable (ActionContext) -> Void = { _ in },
+        finds: @escaping @Sendable (_ request: String, _ specs: [ToolSpec], _ limit: Int) -> [String] = { _, _, _ in [] }
     ) {
         self.gist = gist
         self.device = device
@@ -33,13 +37,15 @@ public final class PanelTools: ToolBox, @unchecked Sendable {
         self.now = now
         self.gradesUnlocked = gradesUnlocked
         self.configure = configure
-        let specs = (ToolCatalog.actions() + ToolCatalog.queries()).filter(\.panel)
+        self.finds = finds
+        let every = ToolCatalog.actions() + ToolCatalog.queries()
+        all = Dictionary(every.map { ($0.command, $0) }, uniquingKeysWith: { a, _ in a })
+        let specs = every.filter(\.panel) + ToolCatalog.general()
         self.specs = Dictionary(specs.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         tools = specs.map { ToolDefinition(name: $0.name, description: Self.description(of: $0), inputSchema: $0.inputSchema) }
     }
 
     static func description(of spec: ToolSpec) -> String {
-        guard spec.write else { return spec.summary }
         let removes = spec.removes ? " " + String(localized: .claudeToolsRemovesNote) : ""
         return spec.summary + removes
     }
@@ -51,7 +57,17 @@ public final class PanelTools: ToolBox, @unchecked Sendable {
     }
 
     func run(_ name: String, _ input: JSONValue) -> ToolOutput {
+        switch name {
+        case ToolCatalog.searchTool: return search(input)
+        case ToolCatalog.runTool: return runAny(input)
+        default: break
+        }
         guard let spec = specs[name] else { return .failure(String(localized: .claudeToolsUnknown(name))) }
+        return run(spec, input)
+    }
+
+    func run(_ spec: ToolSpec, _ input: JSONValue) -> ToolOutput {
+        let name = spec.name
         do {
             if spec.write {
                 guard let type = Actions.all.first(where: { $0.command == spec.command }) else {
@@ -68,22 +84,71 @@ public final class PanelTools: ToolBox, @unchecked Sendable {
         }
     }
 
+    // MARK: Any action
+
+    func search(_ input: JSONValue) -> ToolOutput {
+        guard case .string(let query)? = input["query"], !query.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return .failure(ToolCatalog.searchNoQuery())
+        }
+        let found = finds(query, Array(all.values).sorted { $0.command < $1.command }, ToolCatalog.searchMost * 2)
+            .compactMap { all[$0] }.prefix(ToolCatalog.searchLimit(input))
+            .map { t -> JSONValue in
+                var one: JSONValue = [
+                    "command": .string(t.command), "summary": .string(Self.description(of: t)), "write": .bool(t.write),
+                    "inputSchema": t.inputSchema, "examples": .array(t.examples.map(JSONValue.string)),
+                ]
+                if specs[t.name] != nil { one["tool"] = .string(t.name) }
+                return one
+            }
+        guard !found.isEmpty else { return .failure(ToolCatalog.noMatch(query)) }
+        return ToolOutput([.text(ToolCatalog.string(ToolCatalog.pruned(.array(Array(found)))))])
+    }
+
+    func runAny(_ input: JSONValue) -> ToolOutput {
+        guard case .string(let given)? = input["action"] else { return .failure(ToolCatalog.runNoAction()) }
+        let name = given.trimmingCharacters(in: .whitespaces).replacing(/^folio\s+/, with: "")
+        guard let spec = all[name] ?? all.values.first(where: { $0.name == name }) else {
+            return .failure(ToolCatalog.runUnknown(name))
+        }
+        let object = input["input"] ?? [:]
+        guard case .object = object else { return .failure(String(localized: .resolveNotObject)) }
+        return run(spec, object)
+    }
+
     // MARK: Reads
 
     func read<Q: Query>(_ type: Q.Type, _ input: JSONValue) throws -> ToolOutput {
         if Q.spec.grades, !gradesUnlocked() { return .failure(String(localized: .claudeToolsGradesLocked)) }
-        let folder = stage.folder
+        // 이 기기의 색인은 사본에 없으므로 실제 폴더로 읽는다.
+        let folder = Q.self is any LocalIndexRead.Type ? nil : stage.folder
         let ctx = context(folder?.url ?? gist, dryRun: true)
+        let reading = ReadContext(ctx)
         let result = try inside(folder) {
             let query = try Self.decode(Q.self, try Resolver(ctx).resolved(input, Q.spec.fields))
-            return try query.read(ReadContext(ctx))
+            return try query.read(reading)
         }
-        let value = try JSONValue(result)
-        guard folder != nil, stage.staged > 0 else { return ToolOutput([.text(ToolCatalog.string(ToolCatalog.pruned(value)))]) }
-        return ToolOutput([
-            .text(String(localized: .claudeToolsStagedRead(stage.staged))),
-            .text(ToolCatalog.string(ToolCatalog.pruned(stage.marked(value)))),
-        ])
+        let pictures = reading.pictures
+        var blocks: [ContentBlock] = []
+        if let text = result as? String {
+            blocks.append(.text(text))
+        } else {
+            let value = try JSONValue(Self.placed(result, pictures))
+            if folder != nil, stage.staged > 0 {
+                blocks.append(.text(String(localized: .claudeToolsStagedRead(stage.staged))))
+                blocks.append(.text(ToolCatalog.string(ToolCatalog.pruned(stage.marked(value)))))
+            } else {
+                blocks.append(.text(ToolCatalog.string(ToolCatalog.pruned(value))))
+            }
+        }
+        for p in pictures { blocks += [.text(p.label), .image(p.data, mediaType: p.mimeType)] }
+        return ToolOutput(blocks)
+    }
+
+    // 그림은 이미지 블록 앞에 이름표를 두므로, 결과에는 그 이름표를 그대로 둔다.
+    static func placed<R: Encodable>(_ result: R, _ pictures: [ReadPicture]) -> any Encodable {
+        guard var reading = result as? any PictureReading else { return result }
+        reading.place(Dictionary(pictures.map { ($0.label, $0.label) }, uniquingKeysWith: { a, _ in a }))
+        return reading
     }
 
     // MARK: Writes

@@ -1,7 +1,7 @@
 import ArgumentParser
 import FolioActions
+import FolioIndex
 import Foundation
-import GRDB
 
 enum Finder {
     struct Entry {
@@ -19,27 +19,6 @@ enum Finder {
         var score: Double
     }
 
-    static let synonyms: [(String, [String])] = [
-        ("할 일", ["assignment", "plan"]), ("할일", ["assignment", "plan"]), ("과제", ["assignment"]), ("숙제", ["assignment"]),
-        ("마감", ["assignment", "due"]), ("제출", ["assignment", "status"]),
-        ("시험", ["exam"]), ("중간", ["exam"]), ("기말", ["exam"]), ("범위", ["scope"]), ("공부 계획", ["plan"]), ("계획", ["plan"]),
-        ("회차", ["session"]), ("수업", ["session"]), ("강의", ["session"]), ("휴강", ["session", "set"]), ("보강", ["session", "add"]),
-        ("출석", ["attendance"]), ("결석", ["attendance"]), ("지각", ["attendance"]), ("공결", ["attendance"]),
-        ("단원", ["unit"]), ("챕터", ["unit"]), ("연결", ["link"]),
-        ("점수", ["score"]), ("성적 항목", ["component"]), ("비율", ["component"]), ("성적표", ["transcript"]), ("학점", ["gpa", "transcript"]),
-        ("평점", ["gpa"]), ("졸업", ["requirement"]), ("잠금 해제", ["unlock"]), ("잠금 풀", ["unlock"]), ("잠그", ["lock"]),
-        ("노트", ["note"]), ("메모", ["note"]), ("자료", ["material"]), ("파일", ["material"]), ("pdf", ["material"]),
-        ("공부", ["study"]), ("오답", ["study"]), ("카드", ["card"]), ("문제", ["problem", "problem-set"]),
-        ("학기", ["semester"]), ("과목", ["course"]), ("교수", ["catalog"]), ("설정", ["settings"]),
-        ("백업", ["backup"]), ("되돌", ["undo", "restore"]), ("검색", ["search"]), ("찾", ["search"]), ("오늘", ["today"]),
-        ("가져오", ["import"]), ("노션", ["import", "notion"]), ("캘린더", ["import", "calendar"]), ("점검", ["check"]), ("정리 도구", ["cleanup"]),
-        ("추가", ["add"]), ("만들", ["add"]), ("생성", ["add"]), ("등록", ["add", "track"]), ("새", ["add"]), ("넣", ["add"]),
-        ("바꾸", ["set"]), ("바꿔", ["set"]), ("수정", ["set"]), ("변경", ["set"]), ("고치", ["set"]), ("고쳐", ["set"]), ("이름", ["set", "rename"]),
-        ("지우", ["rm"]), ("지워", ["rm"]), ("삭제", ["rm"]), ("제거", ["rm"]), ("없애", ["rm"]),
-        ("보기", ["show", "list"]), ("보여", ["show", "list"]), ("확인", ["show", "list"]), ("조회", ["show", "list"]), ("목록", ["list"]),
-        ("기록", ["solve", "add"]), ("풀었", ["solve"]), ("채점", ["solve", "verdict"]), ("옮기", ["move"]), ("순서", ["move"]),
-    ]
-
     static let phrases: [String: [String]] = written.merging(
         (Actions.all.map { ($0.spec.command, $0.spec.phrases) } + Queries.all.map { ($0.spec.command, $0.spec.phrases) })
             .filter { !$0.1.isEmpty },
@@ -56,12 +35,8 @@ enum Finder {
         "component policy": ["최저 점수 빼기", "하나 빼", "최저 점수 제외", "결석 감점", "성적 규칙", "드롭"],
         "requirement check": ["분류 확인", "졸업 요건 점검"],
         "unlock": ["성적 보이게", "성적 보여", "성적 보기", "성적 잠금 풀기", "가린 성적"], "lock": ["성적 숨기기", "성적 가리기"],
-        "material read": ["자료 읽기", "pdf 읽기", "슬라이드 읽기", "렉처 읽기", "몇 쪽 내용", "쪽 그림", "교재 읽기"],
-        "note images": ["노트 그림", "손필기 사진", "노트 사진", "필기 사진 보기"],
-        "note format": ["노트 형식", "노트 문법", "콜아웃 쓰는 법", "다크 모드 색"],
         "note figure render": ["그림 그려 보기", "SVG 미리 보기", "다크 모드로 보기"],
         "note widget render": ["위젯 그려 보기", "위젯 미리 보기", "위젯 오류"],
-        "search": ["어디", "찾아", "찾기", "어디 있지", "검색", "내용 찾기"],
         "link": ["링크 만들기", "링크 복사", "앱 링크", "folio 링크", "주소"], "open": ["앱에서 열기", "앱으로 열기", "화면 열기"],
         "settings show": ["설정 보기"],
         "check": ["폴더 검사", "구조 확인", "문제 있나"], "cleanup plan": ["폴더 정리", "파일 정리 계획"],
@@ -85,42 +60,20 @@ enum Finder {
         return subs.filter { seen.insert($0._commandName).inserted }.flatMap { entries($0, path: path + [$0._commandName]) }
     }
 
-    // BM25(SQLite FTS5)로 명령의 경로, 요약, 구절, 도움말을 10 : 5 : 8 : 1로 가중한다. 요청의 낱말과 동의어를 OR로 잇고,
-    // 낱말은 접두어로 맞으므로 `과제`가 `과제를`을 찾는다.
     static func find(_ request: String, limit: Int = 5) -> [Match] {
-        let text = request.lowercased().precomposedStringWithCanonicalMapping
-        let words = text.split(whereSeparator: \.isWhitespace).map { w in
-            String(w).replacing(/(으로|하기|하고|해줘|하는|어요|에요|을|를|이|가|은|는|에|의|로|해|기|어|아|음|대|래|야|지|냐|줘|요)$/, with: "")
-        }.filter { !$0.isEmpty }
-        let terms = Set(words + synonyms.filter { text.contains($0.0) }.flatMap(\.1))
-        guard !terms.isEmpty else { return [] }
+        let asked = CommandFinder.request(request, synonyms: ToolCatalog.synonyms)
+        let (words, terms) = (asked.words, asked.terms)
         let entries = allEntries
-        let query = terms.sorted().map { "\"" + $0.replacing("\"", with: "\"\"") + "\"*" }.joined(separator: " OR ")
-        let ranked: [(Int, Double)]
-        do {
-            let db = try DatabaseQueue()
-            ranked = try db.write { db in
-                try db.execute(sql: "CREATE VIRTUAL TABLE c USING fts5(path, abstract, phrases, body, tokenize='unicode61')")
-                for e in entries {
-                    let path = e.path.joined(separator: " ")
-                    try db.execute(
-                        sql: "INSERT INTO c VALUES (?, ?, ?, ?)",
-                        arguments: [
-                            path, e.abstract, (phrases[path] ?? []).joined(separator: " · "),
-                            e.help + "\n" + e.examples.joined(separator: "\n"),
-                        ])
-                }
-                // 같은 요청이 늘 같은 목록을 내도록 동점은 앞선 명령이 이긴다.
-                return try Row.fetchAll(
-                    db, sql: "SELECT rowid, bm25(c, 10.0, 5.0, 8.0, 1.0) AS s FROM c WHERE c MATCH ? ORDER BY s, rowid LIMIT ?",
-                    arguments: [query, limit]
-                ).map { ($0["rowid"] as Int, $0["s"] as Double) }
-            }
-        } catch {
-            return []
-        }
-        return ranked.map { rowid, s in
-            let e = entries[rowid - 1]
+        let ranked = CommandFinder.rank(
+            asked,
+            in: entries.map { e in
+                let path = e.path.joined(separator: " ")
+                return CommandFinder.Entry(
+                    path: path, abstract: e.abstract, phrases: (phrases[path] ?? []).joined(separator: " · "),
+                    body: e.help + "\n" + e.examples.joined(separator: "\n"))
+            }, limit: limit)
+        return ranked.map { i, s in
+            let e = entries[i]
             var options: [String] = []
             for line in e.help.split(separator: "\n") where line.trimmingCharacters(in: .whitespaces).hasPrefix("-") {
                 let l = line.lowercased()
@@ -140,7 +93,7 @@ enum Finder {
         let matches = find(request)
         if json { return try printJSON(matches) }
         guard !matches.isEmpty else {
-            warn("✗".styled(.red) + " " + String(localized: .finderNoMatch(request)))
+            warn("✗".styled(.red) + " " + ToolCatalog.noMatch(request))
             warn(String(localized: .finderNoMatchHint).styled(.dim))
             throw ExitCode(Exit.notFound.rawValue)
         }
