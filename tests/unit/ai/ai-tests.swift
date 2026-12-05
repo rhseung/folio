@@ -396,3 +396,90 @@ struct CLIProviderTests {
     }
 }
 #endif
+
+// 같은 `StubProtocol`을 쓰므로 직렬 스위트 안에 둔다.
+extension APIProviderTests {
+    static func sse(_ events: [(String, String)]) -> Data {
+        Data(events.map { "event: \($0.0)\ndata: \($0.1)\n\n" }.joined().utf8)
+    }
+
+    @Test func answersArriveAsTheyAreWrittenAndAddUpToTheSameResponse() async throws {
+        StubProtocol.reply = (
+            200,
+            Self.sse([
+                (
+                    "message_start",
+                    #"{"type":"message_start","message":{"id":"m1","model":"claude-opus-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":30,"output_tokens":1,"cache_read_input_tokens":20}}}"#
+                ),
+                ("content_block_start", #"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}"#),
+                ("content_block_delta", #"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"시험을"}}"#),
+                ("content_block_delta", #"{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig"}}"#),
+                ("content_block_stop", #"{"type":"content_block_stop","index":0}"#),
+                ("content_block_start", #"{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}"#),
+                ("ping", #"{"type":"ping"}"#),
+                ("content_block_delta", #"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"찾아"}}"#),
+                ("content_block_delta", #"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"볼게요"}}"#),
+                ("content_block_stop", #"{"type":"content_block_stop","index":1}"#),
+                (
+                    "content_block_start",
+                    #"{"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"t1","name":"exam_list","input":{}}}"#
+                ),
+                (
+                    "content_block_delta",
+                    #"{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"course\":"}}"#
+                ),
+                (
+                    "content_block_delta",
+                    #"{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"\"EC4207\"}"}}"#
+                ),
+                ("content_block_stop", #"{"type":"content_block_stop","index":2}"#),
+                (
+                    "content_block_start",
+                    #"{"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"t2","name":"today","input":{}}}"#
+                ),
+                ("content_block_stop", #"{"type":"content_block_stop","index":3}"#),
+                ("message_delta", #"{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":42}}"#),
+                ("message_stop", #"{"type":"message_stop"}"#),
+            ])
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let provider = APIProvider(apiKey: { "sk-test" }, session: URLSession(configuration: config), maxRetries: 0)
+        let events = Mutex<[StreamEvent]>([])
+        let request = ClaudeClient(provider: provider).request(.chat, system: [], messages: [])
+        let response = try await provider.send(request) { e in events.withLock { $0.append(e) } }
+
+        #expect(
+            events.withLock { $0 } == [
+                .turn, .text("찾아"), .text("볼게요"), .tool("exam_list"), .toolInput(#"{"course":"#), .toolInput(#""EC4207"}"#),
+                .tool("today"),
+            ])
+        #expect(response.text == "찾아볼게요")
+        #expect(response.stop_reason == "tool_use")
+        #expect(response.usage.input_tokens == 30 && response.usage.output_tokens == 42 && response.usage.cache_read_input_tokens == 20)
+        #expect(response.content.compactMap(\.toolUse).map(\.input) == [["course": "EC4207"], [:]])
+        let thinking = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(response.content[0]))
+        #expect(thinking == ["type": "thinking", "thinking": "시험을", "signature": "sig"])
+        let body = try JSONDecoder().decode(JSONValue.self, from: try #require(StubProtocol.body))
+        #expect(body["stream"] == .bool(true))
+    }
+
+    @Test func anErrorInTheStreamSurfacesAsItsStatus() async {
+        StubProtocol.reply = (
+            200,
+            Self.sse([
+                (
+                    "message_start",
+                    #"{"type":"message_start","message":{"id":"m1","model":"claude-opus-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":1,"output_tokens":1}}}"#
+                ),
+                ("error", #"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#),
+            ])
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let provider = APIProvider(apiKey: { "sk-test" }, session: URLSession(configuration: config), maxRetries: 0)
+        await #expect(throws: ClaudeError.self) {
+            _ = try await provider.send(ClaudeClient(provider: provider).request(.chat, system: [], messages: [])) { _ in }
+        }
+    }
+}
