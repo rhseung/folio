@@ -55,6 +55,8 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
     public var title: String
     // 정리 노트를 만들 단원의 이름이다. 다른 줄은 제목이 대상을 말한다.
     public var subject: String?
+    // 노트 줄의 주제다. 줄의 이름은 그날 할 일("06 정독 및 증명")이고 노트 이름은 이 둘째 줄로 내린다.
+    public var topic: String?
     public var day: LocalDate
     // 밀린 줄이 원래 있던 날이다.
     public var lateFrom: LocalDate?
@@ -62,8 +64,9 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
 
     public init(
         id: String, courseId: UUID, examId: UUID?, kind: Kind, title: String, subject: String?, day: LocalDate, lateFrom: LocalDate?,
-        steps: [Step]
+        steps: [Step], topic: String? = nil
     ) {
+        self.topic = topic
         self.id = id
         self.courseId = courseId
         self.examId = examId
@@ -94,6 +97,7 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
 
     // 단계를 누르면 여는 곳이다. 모의고사와 어제 오답은 풀기를 열므로 여기서 정하지 않는다.
     public func link(for stage: PlanStage?) -> AppLink? {
+        let stage = stage ?? onlyStage
         switch kind {
         case .note(let note):
             // 증명과 문제풀이는 그 노트의 문제집으로 푼다. 문제집이 없으면 그 주소가 만들기를 연다. 줄의 이름을 누르면 노트를 연다.
@@ -107,8 +111,31 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
 
     // 정독은 노트를 읽으며 그 노트의 카드를 넘기는 일이다. 정독 단계를 누르면 노트 옆 칸에 이 카드 칸을 함께 연다.
     public func companion(for stage: PlanStage?) -> AppLink? {
-        if case .note(let note) = kind, stage == .read { return AppLink(.noteCards, note) }
+        if case .note(let note) = kind, (stage ?? onlyStage) == .read { return AppLink(.noteCards, note) }
         return nil
+    }
+
+    // 단계가 하나인 줄은 이름이 그 단계를 말하므로("08 문제풀이"), 이름을 누르면 노트가 아니라 그 단계가 열린다.
+    private var onlyStage: PlanStage? { steps.count == 1 ? steps[0].stage : nil }
+
+    // 노트 이름의 차례 번호와 주제다. "기말 06 Menger 정리"는 ("06", "Menger 정리")이고 번호가 없으면 nil이다.
+    public static func numbered(_ note: String) -> (number: String, topic: String)? {
+        guard let match = note.wholeMatch(of: /\S+\s+(\d+)\s+(.+)/) else { return nil }
+        return (String(match.1), String(match.2))
+    }
+
+    // 노트 줄의 이름은 그날 할 단계다. 노트 이름을 앞에 두면 작은 카드에서 할 일이 잘린다.
+    public static func task(note: String, stages: [PlanStage]) -> (title: String, topic: String) {
+        let labels = stages.map(\.label)
+        let work =
+            switch labels.count {
+            case 0: note
+            case 1: labels[0]
+            case 2: String(localized: .planRowStagesTwo(labels[0], labels[1]))
+            default: String(localized: .planRowStagesMany(labels.dropLast().joined(separator: ", "), labels[labels.count - 1]))
+            }
+        guard let (number, topic) = numbered(note) else { return (work, note) }
+        return (String(localized: .planRowNumbered(number, work)), topic)
     }
 
     public func commands(today: LocalDate) -> [PlanItemMenuCommand] {

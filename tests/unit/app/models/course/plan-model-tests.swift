@@ -43,9 +43,9 @@ struct PlanModelTests {
         let model = PlanModel(workspace: p.workspace, scope: .course(graphTheory))
         let board = model.board
         // 나흘에 노트 둘이라 오늘과 모레다. 노트 만들기는 첫날 맨 앞이다.
-        #expect(board.today.map(\.title) == ["정리 노트 만들기", "기말 01 Hall의 정리"])
+        #expect(board.today.map(\.title) == ["정리 노트 만들기", "01 정독, 증명 및 문제풀이"])
         #expect(board.today[1].steps.map(\.stage) == [.read, .proof, .solve])
-        #expect(model.detail(board.today[0]) == "채색 단원" && model.detail(board.today[1]).isEmpty)
+        #expect(model.detail(board.today[0]) == "채색 단원" && model.detail(board.today[1]) == "Hall의 정리")
         #expect(model.badge(board.today[0])?.text == "노트 없음" && model.steps(board.today[0]).isEmpty)
         #expect(model.todayNote(board) == model.dayLabel(p.workspace.today) + ", 노트 1")
         #expect(board.next.map(\.day) == [p.workspace.today.adding(days: 2)])
@@ -151,14 +151,14 @@ struct PlanModelTests {
         #expect(moved.steps.map(\.stage) == [.proof, .solve] && moved.lateFrom == today)
         // 미뤄도 단계의 진행은 그대로다.
         #expect(moved.steps.map(\.progress) == left.steps.dropFirst().map(\.progress))
-        #expect(board.next[1].rows.map(\.title) == ["기말 02 증가 경로"])
+        #expect(board.next[1].rows.map(\.title) == ["02 정독 및 문제풀이"] && board.next[1].rows.map(\.topic) == ["증가 경로"])
 
         // 모레의 노트를 오늘로 앞당긴다.
         let paths = try #require(board.next[1].rows.first)
         #expect(paths.commands(today: today).contains(.advance))
         model.advance(paths)
         board = model.board
-        #expect(board.today.map(\.title).contains("기말 02 증가 경로") && board.next.map(\.day) == [today.adding(days: 1)])
+        #expect(board.today.map(\.topic).contains("증가 경로") && board.next.map(\.day) == [today.adding(days: 1)])
 
         // 날짜 고르기는 오늘부터 시험 전날까지에서 지금 있는 날을 뺀 날을 내놓는다.
         let again = try #require(board.next.first?.rows.first)

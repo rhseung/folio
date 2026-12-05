@@ -214,6 +214,9 @@ extension CourseStudy {
         return keys.compactMap { rows[$0] }.map { row in
             var row = row
             row.steps.sort { ($0.stage ?? .read) < ($1.stage ?? .read) }
+            if case .note = row.kind {
+                (row.title, row.topic) = PlanRow.task(note: row.title, stages: row.steps.compactMap(\.stage))
+            }
             return row
         }
         .enumerated().sorted { a, b in

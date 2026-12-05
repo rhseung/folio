@@ -16,8 +16,8 @@ struct PlanTermTests {
         let today = p.workspace.today
         let board = model.board
         #expect(model.showsCourse && model.showsNext && model.showsTimeline && model.fillsPage && !model.addsTasks)
-        #expect(board.today.map(\.title) == ["정리 노트 만들기", "기말 01 Hall의 정리"] && board.next.map(\.day) == [today.adding(days: 2)])
-        #expect(model.detail(board.today[1]) == "그래프 이론" && model.shows(board, model.periods))
+        #expect(board.today.map(\.title) == ["정리 노트 만들기", "01 정독, 증명 및 문제풀이"] && board.next.map(\.day) == [today.adding(days: 2)])
+        #expect(model.detail(board.today[1]) == "Hall의 정리, 그래프 이론" && model.shows(board, model.periods))
 
         // 판은 기간의 첫날부터 시험 날까지다. 기간은 나흘이고 그 뒤는 비웠다.
         let timeline = model.timeline

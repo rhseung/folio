@@ -130,7 +130,7 @@ final class PlanModel {
     func accent(_ row: PlanRow) -> CourseAccent { workspace.accent(row.courseId) }
 
     func detail(_ row: PlanRow) -> String {
-        var parts: [String] = []
+        var parts: [String] = row.topic.map { [$0] } ?? []
         if showsCourse, let course = workspace.course(row.courseId) { parts.append(course.title) }
         if let subject = row.subject { parts.append(String(localized: .planUnit(subject))) }
         // 어제 오답은 다시 맞힌 만큼을 적는다. 줄에 단계 칩이 없어 진행을 보일 자리가 여기뿐이다.
