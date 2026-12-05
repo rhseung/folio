@@ -211,5 +211,8 @@ struct ChatTests {
         #expect(months[1].requests == 2 && months[1].inputTokens == 26_000 && months[1].outputTokens == 1_000)
         // (1,000×4 + 500×20 + 2,000×4×1.25 + 10,000×0.2) / 1M = 요청당 0.026이다.
         #expect(abs(months[1].cost - 0.052) < 1e-12)
+        // 값을 모르는 모델은 작업별 비용에 0으로도 들어가지 않는다.
+        #expect(Array(months[1].tasks.keys) == [.chat] && abs((months[1].tasks[.chat] ?? 0) - 0.052) < 1e-12)
+        #expect(months[0].tasks.isEmpty)
     }
 }

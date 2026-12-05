@@ -10,6 +10,13 @@ struct ModelNameTests {
         #expect(ModelName.display("claude-sonnet-5") == "Sonnet 5")
         #expect(ModelName.display("gpt-x") == "gpt-x")
         #expect(ModelName.display("opus") == "opus")
+        #expect(ModelName.display("anthropic/claude-opus-5-5") == "Opus 5.5")
+    }
+
+    @Test func theFamilyPicksTheLogo() {
+        #expect(ModelName.family("claude-haiku-5-5") == "claude")
+        #expect(ModelName.family("anthropic/claude-opus-5-5") == "claude")
+        #expect(ModelName.family("openai/gpt-6") == "openai")
     }
 
     @Test func theMenuListsEachModelOnceInTaskOrder() {

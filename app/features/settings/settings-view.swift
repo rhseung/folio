@@ -441,12 +441,17 @@ private struct ModelSettings: View {
         Block(String(localized: .settingsConnection)) {
             ClaudeConnectionCard(model: model)
         }
-        Block(String(localized: .modelTasks)) {
-            Card {
-                ForEach(Array(ClaudeTask.allCases.enumerated()), id: \.element) { i, task in
-                    FormRow(label: task.label, last: i == ClaudeTask.allCases.count - 1) {
-                        Select(selection: chosen(task, \.model), options: model.modelOptions)
-                        Select(selection: chosen(task, \.effort), options: model.effortOptions)
+        ForEach(model.taskGroups, id: \.group) { group, tasks in
+            Block(group.label) {
+                Card {
+                    ForEach(Array(tasks.enumerated()), id: \.element) { i, task in
+                        FormRow(label: task.label, detail: detail(task), last: i == tasks.count - 1) {
+                            ModelMenu(
+                                selection: chosen(task, \.model), options: model.modelOptions, modelTitle: String(localized: .modelModel),
+                                level: chosen(task, \.effort),
+                                levels: model.effortLevels, levelTitle: String(localized: .modelEffort),
+                                reset: (String(localized: .modelResetDefault), model.defaultModel(task)))
+                        }
                     }
                 }
             }
@@ -461,6 +466,10 @@ private struct ModelSettings: View {
             }
         }
         .task { await model.loadUsage() }
+    }
+
+    func detail(_ task: ClaudeTask) -> String {
+        [task.detail, model.spent(task)].compactMap { $0 }.joined(separator: " · ")
     }
 
     func chosen<T>(_ task: ClaudeTask, _ part: WritableKeyPath<TaskModel, T>) -> Binding<T> {

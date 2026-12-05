@@ -96,3 +96,23 @@ extension Workspace {
         }.value
     }
 }
+
+extension Workspace {
+    // 로고 에셋(`logo-<계열>`)이 있는 모델 계열이다. OpenRouter로 다른 계열이 들어오면 에셋과 함께 더한다.
+    static let modelLogos: Set<String> = ["claude"]
+
+    func modelOptions(_ ids: [String]) -> [ModelOption] {
+        ids.map { id in
+            let family = ModelName.family(id)
+            let price = ModelPricing.table[id].map { p in
+                String(localized: .modelPrice(Self.dollars(p.input), Self.dollars(p.output)))
+            }
+            return ModelOption(
+                id: id, name: ModelName.display(id), logo: Self.modelLogos.contains(family) ? "logo-\(family)" : nil, detail: price)
+        }
+    }
+
+    static func dollars(_ amount: Double) -> String {
+        amount.formatted(.currency(code: "USD").precision(.fractionLength(0...2)))
+    }
+}
