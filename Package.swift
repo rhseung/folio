@@ -51,10 +51,10 @@ let package = Package(
         .binaryTarget(name: "FolioTectonic", path: "sources/tectonic/vendor/FolioTectonic.xcframework"),
         .target(name: "FolioStorage", dependencies: ["FolioDomain", "FolioTectonic", "FolioMarkdown"],
                 path: "sources/storage",
-                // What Tectonic links against beside itself: ICU and zlib from the SDK, CoreText for fonts, and the
-                // network stack its package downloads use.
+                // What Tectonic links against beside itself: zlib from the SDK, CoreText for fonts, and the network stack
+                // its package downloads use. ICU is inside the library, because iOS's libicucore is not public API.
                 linkerSettings: [
-                    .linkedLibrary("c++"), .linkedLibrary("z"), .linkedLibrary("icucore"),
+                    .linkedLibrary("c++"), .linkedLibrary("z"),
                     .linkedFramework("CoreFoundation"), .linkedFramework("CoreGraphics"), .linkedFramework("CoreText"),
                     .linkedFramework("Foundation"), .linkedFramework("Security"), .linkedFramework("SystemConfiguration"),
                     .linkedFramework("AppKit", .when(platforms: [.macOS])),
