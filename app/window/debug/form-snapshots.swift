@@ -196,6 +196,11 @@ enum FormSnapshots {
                 forms.append(("plan-join", AnyView(PlanJoinSheet(model: PlanJoinModel(workspace: workspace, row: row)))))
                 add("menu-plan-row", PlanRowMenuSource(model: plan, row: row))
             }
+            if let row = (plan.board.today + plan.board.next.flatMap(\.rows)).first(where: {
+                $0.commands(today: plan.today).contains(.rename)
+            }) {
+                forms.append(("plan-rename", AnyView(PlanRenameSheet(model: PlanRenameModel(workspace: workspace, row: row)))))
+            }
             let cards = workspace.study(of: id)?.allCards.map(\.card) ?? []
             if let card = cards.first(where: { $0.noteId != nil }) ?? cards.first {
                 add(

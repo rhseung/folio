@@ -707,7 +707,7 @@ struct MaterialNoteStudyTests {
         }
     }
 
-    @Test func examPlanJoinAndSplit() throws {
+    @Test func examPlanJoinSplitAndRename() throws {
         let unit = uuid("A0000000-0000-4000-8000-0000000000E1")
         let notes = ["기말 01 매칭", "기말 02 채색"].enumerated().map { (uuid("A0000000-0000-4000-8000-0000000000E\(2 + $0.offset)"), $0.element) }
         let items = notes.indices.map { uuid("A0000000-0000-4000-8000-0000000000E\(5 + $0)") }
@@ -735,6 +735,11 @@ struct MaterialNoteStudyTests {
         }
         try h.expectSame(["exam", "plan", "split", "EC4207/Midterm", "기말 02 채색 문제풀이"], prepare: joined) { _ in
             ExamPlanSplit(course: course, exam: Self.exam, item: items[1])
+        }
+        try h.expectSame(
+            ["exam", "plan", "rename", "EC4207/Midterm"] + notes.map { $0.1 + " 문제풀이" } + ["--title", "퀴즈 대비"], prepare: planned
+        ) { _ in
+            ExamPlanRename(course: course, exam: Self.exam, items: items, title: "퀴즈 대비")
         }
     }
 

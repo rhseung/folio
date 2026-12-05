@@ -47,7 +47,7 @@ struct PlanRowView: View {
                         Text(detail).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
                     }
                 }
-                .opens(model.destination(row, stage: nil) == nil ? nil : { open(nil) })
+                .opens(model.destination(row, step: nil) == nil ? nil : { open(nil) })
             } control: {
                 // 좁은 칸에서는 칩이 줄을 바꾼다. 넓은 칸에서는 칩이 제 폭을 먼저 받고 이름이 남은 폭에서 줄어든다.
                 FlowLayout(spacing: Theme.Space.s, centered: true) {
@@ -75,15 +75,15 @@ struct PlanRowView: View {
     }
 
     func press(_ step: PlanRow.Step) {
-        if model.destination(row, stage: step.stage) == nil {
+        if model.destination(row, step: step) == nil {
             model.toggle(step, in: row)
         } else {
-            open(step.stage)
+            open(step)
         }
     }
 
-    func open(_ stage: PlanStage?) {
-        switch model.destination(row, stage: stage) {
+    func open(_ step: PlanRow.Step?) {
+        switch model.destination(row, step: step) {
         case .link(let link, let beside):
             openLink(link, beside: beside, course: row.courseId)
         case .solve(let request): openLink.solve(request)

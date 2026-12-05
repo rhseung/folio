@@ -4,7 +4,7 @@ import SwiftUI
 struct PlanRowSheet: View {
     let model: PlanModel
     let row: PlanRow
-    let open: (PlanStage?) -> Void
+    let open: (PlanRow.Step?) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accent) private var accent
 
@@ -15,7 +15,7 @@ struct PlanRowSheet: View {
             } trailing: {
                 EmptyView()
             }
-            if model.destination(row, stage: nil) != nil {
+            if model.destination(row, step: nil) != nil {
                 Card {
                     CardRow(last: true) {
                         LineIcon(symbol: "doc.text").foregroundStyle(accent.ink).frame(width: Theme.Space.xl)
@@ -44,7 +44,7 @@ struct PlanRowSheet: View {
     }
 
     func line(_ step: PlanRow.Step, last: Bool) -> some View {
-        let opens = model.destination(row, stage: step.stage) != nil
+        let opens = model.destination(row, step: step) != nil
         return CardRow(last: last) {
             Checkbox(isOn: step.isDone) { model.toggle(step, in: row) }
                 .frame(width: Theme.Space.xl)
@@ -53,11 +53,11 @@ struct PlanRowSheet: View {
             Spacer(minLength: Theme.Space.s)
             if opens { RowChevron() }
         }
-        .opens { if opens { leave(step.stage) } else { model.toggle(step, in: row) } }
+        .opens { if opens { leave(step) } else { model.toggle(step, in: row) } }
     }
 
-    func leave(_ stage: PlanStage?) {
+    func leave(_ step: PlanRow.Step?) {
         dismiss()
-        open(stage)
+        open(step)
     }
 }

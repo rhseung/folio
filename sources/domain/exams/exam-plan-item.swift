@@ -13,6 +13,8 @@ public struct ExamPlanItem: Codable, Sendable, Equatable, Identifiable {
     public var removed: Bool?
     // 미루기 전에 있던 날이다. 미룬 항목은 옮겨 간 날에서도 밀림으로 보인다.
     public var postponedFrom: LocalDate?
+    // 사용자가 붙인 줄 이름이다. 같은 날 같은 이름을 붙인 노트 단계는 노트를 넘어 한 줄이 된다.
+    public var rowTitle: String?
 
     public init(
         id: UUID = NewID.make("exam-plan-item"), day: LocalDate, target: ExamPlanTarget, title: String = "", edited: Bool? = nil,

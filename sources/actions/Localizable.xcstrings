@@ -1992,6 +1992,17 @@
         }
       }
     },
+    "error.plan-rename-not-note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리 노트의 단계만 줄 이름을 붙일 수 있습니다"
+          }
+        }
+      }
+    },
     "error.plan-join-not-solve": {
       "extractionState": "manual",
       "localizations": {

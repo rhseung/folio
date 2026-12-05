@@ -24421,6 +24421,83 @@
         }
       }
     },
+    "plan.menu.rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름 바꾸기와 묶기…"
+          }
+        }
+      }
+    },
+    "plan.rename.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "줄 이름"
+          }
+        }
+      }
+    },
+    "plan.rename.clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름 지우기"
+          }
+        }
+      }
+    },
+    "plan.rename.field": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름"
+          }
+        }
+      }
+    },
+    "plan.rename.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고른 같은 날의 노트 줄은 이 이름의 한 줄로 묶입니다. 노트마다의 단계와 문제집은 그대로입니다. 이름을 비우면 노트마다의 줄로 돌아갑니다."
+          }
+        }
+      }
+    },
+    "plan.rename.with": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "함께 묶을 줄"
+          }
+        }
+      }
+    },
+    "plan.step-named": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "plan.menu.join": {
       "extractionState": "manual",
       "localizations": {
