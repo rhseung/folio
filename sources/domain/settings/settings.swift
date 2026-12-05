@@ -24,6 +24,8 @@ public struct Settings: Codable, Sendable, Equatable {
     public var schedule: ScheduleDefaults
     public var gradesUnlockMinutes: Int
     public var answerCapDollars: Int
+    // 작업 이름(`ClaudeTask`)마다의 모델과 effort다. 키를 글자로 두어 새 판의 앱이 더한 작업을 옛 판이 읽고 버리지 않는다.
+    public var models: [String: TaskModel]
     public var school: SchoolSettings
     // 기본 종류 밖의 콜아웃 종류다. nil이면 기본 종류만 쓴다.
     public var callouts: [NoteCallout]?
@@ -41,7 +43,7 @@ public struct Settings: Codable, Sendable, Equatable {
         lms: LMSSettings = .init(), idleMinutes: Int = SettingItem.idleMinutes.int, todayExamDays: Int = SettingItem.todayExamDays.int,
         urgency: UrgencySettings = .init(), schedule: ScheduleDefaults = .init(),
         gradesUnlockMinutes: Int = SettingItem.gradesUnlockMinutes.int, answerCapDollars: Int = SettingItem.answerCap.int,
-        school: SchoolSettings = .init(), callouts: [NoteCallout]? = nil,
+        models: [String: TaskModel] = TaskModel.defaultTable, school: SchoolSettings = .init(), callouts: [NoteCallout]? = nil,
         assignmentKinds: [AssignmentKind]? = nil
     ) {
         self.dayBoundaryMinutes = dayBoundaryMinutes
@@ -64,6 +66,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.schedule = schedule
         self.gradesUnlockMinutes = gradesUnlockMinutes
         self.answerCapDollars = answerCapDollars
+        self.models = models
         self.school = school
         self.callouts = callouts
         self.assignmentKinds = assignmentKinds
@@ -92,12 +95,24 @@ public struct Settings: Codable, Sendable, Equatable {
         schedule = try c.value(.schedule, or: d.schedule)
         gradesUnlockMinutes = try c.value(.gradesUnlockMinutes, or: d.gradesUnlockMinutes)
         answerCapDollars = try c.value(.answerCapDollars, or: d.answerCapDollars)
+        // 앱이 작업을 더하면 파일에는 그 작업이 없으므로 기본값을 채운다.
+        models = d.models.merging(try c.value(.models, or: [:])) { _, chosen in chosen }
         school = try c.value(.school, or: d.school)
         callouts = try c.decodeIfPresent([NoteCallout].self, forKey: .callouts)
         assignmentKinds = try c.decodeIfPresent([AssignmentKind].self, forKey: .assignmentKinds)
     }
 
     public var presets: [PanePreset] { PanePreset.builtIn + panePresets }
+
+    public func model(for task: ClaudeTask) -> TaskModel { models[task.rawValue] ?? .defaults(for: task) }
+
+    // 모델 메뉴의 항목이다. 앱에 모델 목록을 따로 두지 않고, 작업 표에 지금 있는 모델을 작업 순서대로 한 번씩 보인다. 기본 표의
+    // 모델도 함께 보인다. 그러지 않으면 모든 작업을 다른 모델로 바꾼 뒤에는 그 모델로 돌아갈 길이 없다.
+    public var modelChoices: [String] {
+        var seen = Set<String>()
+        let chosen = ClaudeTask.allCases.map { model(for: $0).model }
+        return (chosen + ClaudeTask.allCases.map { TaskModel.defaults(for: $0).model }).filter { seen.insert($0).inserted }
+    }
 
     public var classStartPreset: PanePreset {
         classStart.preset.flatMap { id in presets.first { $0.id == id } } ?? .inClass

@@ -36,11 +36,13 @@ extension Workspace {
                 ? CLIProvider.findFolio().flatMap { folio in gist.map { CLIProvider.FolioTools(executable: folio, gist: $0.url) } } : nil
             // 구독으로 처리하는 호출이므로 API 사용량과 비용 기록에 넣지 않는다.
             let folder = course?.store.url ?? gist?.url ?? FileManager.default.temporaryDirectory
-            return ClaudeClient(provider: CLIProvider(executable: executable, workingDirectory: folder, folio: tools))
+            return ClaudeClient(
+                provider: CLIProvider(executable: executable, workingDirectory: folder, folio: tools), overrides: TaskConfig.table(settings)
+            )
         }
         #endif
         let log = course?.store.log ?? gist?.log, device = device
-        return ClaudeClient(provider: APIProvider(apiKey: { APIKeyStore.read() })) { event in
+        return ClaudeClient(provider: APIProvider(apiKey: { APIKeyStore.read() }), overrides: TaskConfig.table(settings)) { event in
             try? log?.append(event, device: device, at: .now)
         }
     }

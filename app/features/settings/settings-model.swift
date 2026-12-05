@@ -82,6 +82,18 @@ final class SettingsModel {
 
     func detail(of item: SettingItem) -> String? { nil }
 
+    // MARK: Models
+
+    var modelOptions: [(String, String)] { settings.modelChoices.map { ($0, ModelName.display($0)) } }
+    var effortOptions: [(Effort, String)] { Effort.allCases.map { ($0, $0.label) } }
+
+    func taskModel(_ task: ClaudeTask) -> TaskModel { settings.model(for: task) }
+
+    func choose(_ chosen: TaskModel, for task: ClaudeTask) {
+        guard settings.model(for: task) != chosen else { return }
+        settings.models[task.rawValue] = chosen
+    }
+
     // MARK: Class start
 
     var classStartItems: Set<ClassStartSettings.Item> {

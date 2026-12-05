@@ -33,7 +33,7 @@ final class FirstRunModel {
     init(workspace: Workspace, step: FirstRunStep = .welcome) {
         self.workspace = workspace
         self.step = step
-        settings = SettingsModel(workspace: workspace, tab: .claude)
+        settings = SettingsModel(workspace: workspace, tab: .model)
         if let url = workspace.gist?.url {
             picked = Picked(url: url, kind: try? FolderKind(FolderProbe.outline(of: url)))
             start = picked?.kind?.start ?? .existing

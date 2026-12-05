@@ -384,7 +384,7 @@ struct CLIProviderTests {
         struct Answer: Decodable { var answer: Int }
         let client = ClaudeClient(
             provider: CLIProvider(executable: try #require(CLIProvider.find())),
-            overrides: [.classifyFile: TaskConfig(model: TaskConfig.small, effort: .low, maxTokens: 100)])
+            overrides: [.classifyFile: TaskConfig(model: "claude-haiku-5-5", effort: .low, maxTokens: 100)])
         let schema: JSONValue = .object([
             "type": .string("object"), "properties": .object(["answer": .object(["type": .string("integer")])]),
             "required": .array([.string("answer")]), "additionalProperties": .bool(false),

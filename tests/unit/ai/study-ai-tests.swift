@@ -20,7 +20,7 @@ struct StudyAITests {
         #expect(drafts.count == 2 && drafts.allSatisfy { $0.kind == .flip })
 
         let request = try #require(await fake.requests.first)
-        #expect(request.model == TaskConfig.large && request.output_config?.format?.schema == CardDrafts.schema)
+        #expect(request.model == "claude-opus-5-5" && request.output_config?.format?.schema == CardDrafts.schema)
         let user = request.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }
         #expect(user.first?.contains("König") == true && user.last?.contains("2장") == true && user.last?.contains("증가 경로") == true)
         #expect(user.last?.contains("렉처 쪽") == true && user.last?.contains("앞뒤 카드(flip)만") == true)
@@ -311,7 +311,7 @@ struct StudyAITests {
 
         let requests = await fake.requests
         let first = try #require(requests.first), second = try #require(requests.last)
-        #expect(first.model == TaskConfig.large && first.output_config?.format?.schema == ProblemArtDraft.schema)
+        #expect(first.model == "claude-opus-5-5" && first.output_config?.format?.schema == ProblemArtDraft.schema)
         let images = first.messages[0].content.filter { if case .image = $0 { true } else { false } }
         let ask = first.messages[0].content.compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
         #expect(images.count == 1 && ask.contains("<stem_figure>") && ask.contains("Write \"solution\""))
@@ -346,7 +346,7 @@ struct StudyAITests {
         // 읽지 못한 답은 한 번 더 묻는다.
         #expect(requests.count == 4)
         let first = try #require(requests.first)
-        #expect(first.model == TaskConfig.large && first.output_config?.effort == .low)
+        #expect(first.model == "claude-opus-5-5" && first.output_config?.effort == .low)
         #expect(first.output_config?.format?.schema == ProblemEnglishDraft.schema)
         let system = (first.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }
         #expect(system.contains(MathWriting.rule) && system.joined().contains("never add a hint or a proof"))
@@ -367,7 +367,7 @@ struct StudyAITests {
             try await client.translateNoteTitle(job, course: "그래프 이론")
                 == NoteEnglishTitleDraft(title: "Final 02 Tutte's and Petersen's Theorems"))
         let request = try #require(await fake.requests.first)
-        #expect(request.model == TaskConfig.large && request.output_config?.effort == .low)
+        #expect(request.model == "claude-opus-5-5" && request.output_config?.effort == .low)
         #expect(request.output_config?.format?.schema == NoteEnglishTitleDraft.schema)
         let system = (request.system ?? []).compactMap { if case .text(let t, _) = $0 { t } else { nil } }.joined()
         #expect(system.contains("never transliterated") && system.contains("no Korean"))

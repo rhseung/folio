@@ -13,7 +13,7 @@ extension AppLink.SettingsPage: Identifiable {
         case .notes: String(localized: .settingsTabNotes)
         case .study: String(localized: .settingsTabStudy)
         case .notifications: String(localized: .settingsTabNotifications)
-        case .claude: "Claude"
+        case .model: String(localized: .settingsTabModel)
         case .lms: "LMS"
         case .backup: String(localized: .settingsTabBackup)
         case .about: String(localized: .settingsTabAbout)
@@ -28,7 +28,7 @@ extension AppLink.SettingsPage: Identifiable {
         case .notes: "doc.text"
         case .study: "book.closed"
         case .notifications: "bell"
-        case .claude: "sparkle"
+        case .model: "sparkle"
         case .lms: "link"
         case .backup: "externaldrive"
         case .about: "info.circle"
@@ -41,14 +41,14 @@ extension AppLink.SettingsPage: Identifiable {
         switch self {
         case .general, .record: 0
         case .classes, .notes, .study: 1
-        case .notifications, .claude, .lms, .backup, .about: 2
+        case .notifications, .model, .lms, .backup, .about: 2
         }
     }
 
     // 예전에는 기억한 탭을 한국어 이름으로 저장했다. 주소의 옛 탭 이름은 `AppLink.SettingsPage(rawValue:)`가 읽는다.
     static let storedLabels: [String: AppLink.SettingsPage] = [  // strings: data, read back from settings
         "내 정보": .record, "평어": .record, "녹음": .classes, "일반": .general, "알림": .notifications, "백업": .backup,
-        "노트": .notes, "Claude": .claude, "앱 정보": .about,
+        "노트": .notes, "Claude": .model, "앱 정보": .about,
     ]
 
     static var remembered: AppLink.SettingsPage {

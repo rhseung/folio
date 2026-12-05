@@ -116,12 +116,12 @@ public struct AppLink: Hashable, Sendable {
     // 창의 기록은 앵커를 빼고 링크를 비교하므로, 탭을 앵커로 두면 두 탭을 한 걸음으로 본다. 그래서 탭은 과목의
     // 페이지처럼 경로로 둔다.
     public enum SettingsPage: String, CaseIterable, Sendable {
-        case general, record, classes = "class", notes, study, notifications, claude, lms, backup, about
+        case general, record, classes = "class", notes, study, notifications, model, lms, backup, about
 
         // 합치거나 이름을 바꾸기 전의 탭 이름이다. 패치 노트, 노트, 기억한 탭의 링크가 아직 이 이름을 쓰므로, 이어받은
         // 탭으로 읽고 새 이름으로 쓴다.
         static let formerNames: [String: SettingsPage] = [
-            "profile": .record, "letters": .record, "recording": .classes, "review": .study,
+            "profile": .record, "letters": .record, "recording": .classes, "review": .study, "claude": .model,
         ]
 
         public init?(rawValue: String) {

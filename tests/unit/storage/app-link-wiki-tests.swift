@@ -36,7 +36,7 @@ struct AppLinkWikiTests {
             + [
                 AppLink(.material, id, anchor: .page(2)), AppLink(.note, id, anchor: .block("c1")),
                 AppLink(.note, id, anchor: .heading("매칭 정리")),
-                AppLink(.recording, id, anchor: .time(750)), .course(id, page: .units), .settings(.claude),
+                AppLink(.recording, id, anchor: .time(750)), .course(id, page: .units), .settings(.model),
             ]
         for link in links {
             let html = HTMLRenderer.render(markdown: "[[\(link.string)]]")

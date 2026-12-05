@@ -14,7 +14,7 @@ public enum SettingGroup: String, CaseIterable, Sendable {
         case .study: .study
         case .assignmentAlerts, .examAlerts, .attendanceAlerts: .notifications
         case .autoBackup: .backup
-        case .answer, .noteRules: .claude
+        case .answer, .noteRules: .model
         case .lmsSync: .lms
         }
     }

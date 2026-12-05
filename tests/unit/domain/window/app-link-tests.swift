@@ -108,13 +108,13 @@ struct AppLinkTests {
     }
 
     @Test func settingsTabsArePathsLikeACoursesPages() {
-        #expect(AppLink.settings(.claude).string == "folio://settings/claude")
+        #expect(AppLink.settings(.model).string == "folio://settings/model")
         #expect(AppLink.settings(nil) == .place(.settings))
         #expect(AppLink(string: "folio://Settings/Review") == .settings(.study))
         #expect(AppLink(string: "folio://settings/class#x") == .settings(.classes))
 
-        #expect(AppLink.settings(.claude).withoutAnchor != AppLink.settings(.general).withoutAnchor)
-        #expect(AppLink.settings(.claude).with(.heading("x")) == .settings(.claude))
+        #expect(AppLink.settings(.model).withoutAnchor != AppLink.settings(.general).withoutAnchor)
+        #expect(AppLink.settings(.model).with(.heading("x")) == .settings(.model))
         #expect(AppLink(string: "folio://settings/nowhere") == nil)
 
         #expect(AppLink(string: "folio://settings/profile") == .settings(.record))
@@ -147,7 +147,7 @@ struct AppLinkTests {
             #expect((paged != nil) == kind.hasPages, "\(kind)")
         }
 
-        #expect(AppLink(string: "folio://settings/claude") != nil && AppLink.Kind.settings.hasPages)
+        #expect(AppLink(string: "folio://settings/claude") == .settings(.model) && AppLink.Kind.settings.hasPages)
     }
 
     @Test func theActionHostIsNoKind() throws {

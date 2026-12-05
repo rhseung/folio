@@ -59,7 +59,7 @@ struct NavigatorTests {
     @Test func eachSettingsTabIsAStep() {
         let navigator = Navigator()
         navigator.go(Navigator.Entry(link: .settings(.general)))
-        navigator.go(Navigator.Entry(link: .settings(.claude)))
+        navigator.go(Navigator.Entry(link: .settings(.model)))
         #expect(navigator.screen == .settings)
         navigator.back()
         #expect(navigator.current.link == .settings(.general))
@@ -108,7 +108,7 @@ struct WorkspaceLinkTests {
         let replay = Navigator.Entry(link: AppLink(.recording, recording.id, anchor: .time(90)), course: graphTheory)
         #expect(workspace.title(of: replay).hasSuffix(", " + String(localized: .recordingPageNamed(day))))
         #expect(workspace.entry(for: AppLink(.recording, recording.id))?.course == graphTheory)
-        #expect(workspace.title(of: Navigator.Entry(link: .settings(.claude))) == "\(String(localized: .rootNavSettings)), Claude")
+        #expect(workspace.title(of: Navigator.Entry(link: .settings(.model))) == "\(String(localized: .rootNavSettings)), 모델")
     }
 
     @Test func aLinkIsNamedWithItsPage() throws {
@@ -120,7 +120,7 @@ struct WorkspaceLinkTests {
         let page = AppLink(.material, material.id, anchor: .page(2))
         #expect(workspace.name(of: page) == file)
         #expect(workspace.label(of: page) == "\(file) › \(String(localized: .notesAssistLinkPage(2)))")
-        #expect(workspace.label(of: .settings(.claude)) == "\(String(localized: .rootNavSettings)), Claude")
+        #expect(workspace.label(of: .settings(.model)) == "\(String(localized: .rootNavSettings)), 모델")
         #expect(workspace.name(of: .course(graphTheory, page: .units))?.hasPrefix(course.title) == true)
         #expect(workspace.name(of: AppLink(.exam, UUID())) == nil)
 
@@ -145,7 +145,7 @@ struct WorkspaceLinkTests {
         #expect(
             pastedNoteLink(AppLink.course(id, page: .units).string, into: "", at: 0, name: { _ in "그래프 이론 · 단원" })
                 == "[[folio://course/\(id.uuidString)/units|그래프 이론 · 단원]]")
-        #expect(pastedNoteLink(AppLink.settings(.claude).string, into: "", at: 0, name: { _ in nil }) == "[[folio://settings/claude]]")
+        #expect(pastedNoteLink(AppLink.settings(.model).string, into: "", at: 0, name: { _ in nil }) == "[[folio://settings/model]]")
         let odd = AppLink(.note, id, anchor: .heading("A|B"))
         #expect(pastedNoteLink(odd.string, into: "", at: 0, name: { _ in nil }) == "[[\(odd.string)]]")
         #expect(pastedNoteLink(page.string, into: "[[]]", at: 2, name: named) == nil)
@@ -161,7 +161,7 @@ struct WorkspaceLinkTests {
         defer { UserDefaults.standard.set(saved, forKey: AppLink.SettingsPage.storageKey) }
         UserDefaults.standard.set(AppLink.SettingsPage.backup.rawValue, forKey: AppLink.SettingsPage.storageKey)
         #expect(workspace.entry(for: .place(.settings))?.link == .settings(.backup))
-        #expect(workspace.entry(for: .settings(.claude))?.link == .settings(.claude))
+        #expect(workspace.entry(for: .settings(.model))?.link == .settings(.model))
     }
 }
 

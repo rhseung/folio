@@ -9,7 +9,7 @@ struct MissingKeyNotice: View {
             title: String(localized: .studyMissingKeyTitle), detail: String(localized: .studyMissingKeyDetail),
             systemImage: "key.fill"
         ) {
-            Button(.studyMissingKeyOpenSettings) { showSettings(.claude) }.buttonStyle(.ghost)
+            Button(.studyMissingKeyOpenSettings) { showSettings(.model) }.buttonStyle(.ghost)
         }
     }
 }
