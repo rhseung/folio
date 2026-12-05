@@ -44,6 +44,7 @@ final class ClaudeModel {
     // 적용하는 중인 제안이다. 문제집을 만드는 제안은 승인한 뒤 화면 밖에서 그림을 그리고 빌드하느라 몇 초가 걸린다. 그동안 그
     // 제안과 그 뒤에서 차례를 기다리는 제안은 단추 대신 진행 중임을 보이고, 다시 적용하거나 거절할 수 없다.
     private(set) var applying: Set<ProposalRef> = []
+    @ObservationIgnored private(set) var applyTask: Task<Void, Never>?
     // 쓰던 글은 대화마다 따로 둔다. 새 대화의 글은 `nil` 아래에 있다.
     private var drafts: [UUID?: String] = [:]
 
@@ -673,11 +674,39 @@ final class ClaudeModel {
     // MARK: Proposals
 
     func page(_ chat: Chat) -> String {
+        // 차례를 기다리는 제안은 단추 대신 진행 중임만 보이므로 막힌 이유를 구하지 않는다. 구하면 제안 하나를 적용해 폴더가
+        // 바뀔 때마다 남은 제안을 모두 dry run으로 다시 돌려, 제안 n개를 적용하는 데 dry run이 n²번 돈다.
+        let queued = Set(
+            applying.compactMap { ref in
+                chat.messages.first { $0.id == ref.message }?.proposals.flatMap { $0.indices.contains(ref.index) ? $0[ref.index] : nil }
+            })
         // 적용하는 중에는 그 답을 고치거나 다시 받지 못하게 한다. 답을 바꾸면 적용하고 있는 제안이 대화에서 사라진다.
-        Self.html(
+        return Self.html(
             chat, partial: sending && answering == chatID ? partial : nil, busy: sending || !applying.isEmpty,
             shownContext: shownContext, openChanges: openChanges, superseded: superseded(chat), applying: applying,
-            callouts: CalloutTable(workspace.settings), describe: describe)
+            callouts: CalloutTable(workspace.settings), render: rendered,
+            describe: { queued.contains($0) ? self.queuedLine($0) : self.describe($0) })
+    }
+
+    // 말풍선의 글은 바뀌지 않는데 답을 쓰는 동안 페이지를 1초에 두 번, 제안을 적용할 때마다 한 번 다시 만든다. 그래서 그린
+    // HTML을 글마다 기억한다.
+    func rendered(_ text: String, _ callouts: CalloutTable) -> String {
+        if renderedCallouts != callouts {
+            renderedAnswers = [:]
+            renderedCallouts = callouts
+        }
+        if let html = renderedAnswers[text] { return html }
+        let html = HTMLRenderer.render(answer: text, callouts: callouts)
+        renderedAnswers[text] = html
+        return html
+    }
+
+    @ObservationIgnored private var renderedAnswers: [String: String] = [:]
+    @ObservationIgnored private var renderedCallouts: CalloutTable?
+
+    private func queuedLine(_ proposal: ActionProposal) -> ProposalLine {
+        if let text = lastText[proposal] { return ProposalLine(text: text) }
+        return ProposalLine(text: workspace.action(proposal).map { ProposalPhrase.pending(workspace.summary($0)) } ?? proposal.command)
     }
 
     func superseded(_ chat: Chat) -> Set<ProposalRef> { chat.supersededProposals(targets: Actions.targets) }
@@ -704,10 +733,12 @@ final class ClaudeModel {
             line = ProposalLine(text: proposal.command, refusal: String(localized: .claudeProposalUnknown))
         }
         lines[proposal] = line
+        lastText[proposal] = line.text
         return line
     }
 
     @ObservationIgnored private var lines: [ActionProposal: ProposalLine] = [:]
+    @ObservationIgnored private var lastText: [ActionProposal: String] = [:]
     @ObservationIgnored private var linesRevision = -1
     @ObservationIgnored private(set) var described = 0
 
@@ -796,8 +827,10 @@ final class ClaudeModel {
         }
 
         let done = workspace.summary(action)
-        run([Picked(ref: ref, proposal: proposal, action: action)][...], in: doc.model.id, course: course) { [self] applied in
-            if applied == 1 { status = String(localized: .claudeStatusApplied(done)) }
+        let picked = Picked(ref: ref, proposal: proposal, action: action)
+        applying.insert(ref)
+        applyTask = Task { [self] in
+            if await run([picked], in: doc.model.id, course: course) == 1 { status = String(localized: .claudeStatusApplied(done)) }
         }
     }
 
@@ -829,30 +862,28 @@ final class ClaudeModel {
             workspace.action(proposals[i]).map { Picked(ref: ProposalRef(message: message, index: i), proposal: proposals[i], action: $0) }
         }
         guard !picked.isEmpty else { return }
-
-        // 일반 dry run은 course.json을 다음 제안으로 넘기지만 파일은 쓰지 않는다. 그래서 답이 먼저 만드는 노트 위에
-        // 쌓인 제안은 그 노트가 있는 staged copy에서 다시 검사한다.
-        let (actions, seeds) = (picked.map(\.action), picked.map(\.proposal.id))
-        var refusal = workspace.refusal(actions, seeds: seeds)
-        if refusal != nil, picked.contains(where: { $0.proposal.after?.isEmpty == false }) {
-            refusal = workspace.stagedRefusal(actions, seeds: seeds)
-        }
-        if let refused = refusal {
-            workspace.error = String(localized: .claudeProposalBlocked(picked[refused.index].ref.index + 1, refused.reason))
-            return
-        }
-
-        var questions: [String] = []
-        for p in picked {
-            let action = p.action
-            if let question = workspace.confirmation(action) { questions.append(question) }
-        }
-        if !confirmed, !questions.isEmpty {
-            confirming = PendingProposal(message: message, index: nil, question: Self.question(questions))
-            return
-        }
-
-        run(picked[...], in: doc.model.id, course: course) { [self] applied in
+        // 검사하는 동안에도 고른 제안은 진행 중으로 보인다. 그사이 같은 제안을 다시 누르지 못한다.
+        applying.formUnion(picked.map(\.ref))
+        applyTask = Task { [self] in
+            // 일반 dry run은 course.json을 다음 제안으로 넘기지만 파일은 쓰지 않는다. 그래서 답이 먼저 만드는 노트 위에
+            // 쌓인 제안은 그 노트가 있는 staged copy에서 다시 검사한다.
+            let (actions, seeds) = (picked.map(\.action), picked.map(\.proposal.id))
+            var refusal = await workspace.refusalOutside(actions, seeds: seeds)
+            if refusal != nil, picked.contains(where: { $0.proposal.after?.isEmpty == false }) {
+                refusal = await workspace.stagedRefusalOutside(actions, seeds: seeds)
+            }
+            if let refused = refusal {
+                applying.subtract(picked.map(\.ref))
+                workspace.error = String(localized: .claudeProposalBlocked(picked[refused.index].ref.index + 1, refused.reason))
+                return
+            }
+            let questions = picked.compactMap { workspace.confirmation($0.action) }
+            if !confirmed, !questions.isEmpty {
+                applying.subtract(picked.map(\.ref))
+                confirming = PendingProposal(message: message, index: nil, question: Self.question(questions))
+                return
+            }
+            let applied = await run(picked, in: doc.model.id, course: course)
             if applied == picked.count { status = String(localized: .claudeStatusAppliedAll(applied)) }
         }
     }
@@ -870,77 +901,71 @@ final class ClaudeModel {
         var action: any Action
     }
 
-    // 고른 제안을 답의 차례대로 실행하고 실행한 수를 `finish`에 알린다. 하나가 실패하면 거기서 멈춘다. 문제집을 만드는 제안은
-    // 그 PDF를 화면 밖에서 그리고 빌드한 뒤에 실행해야 해서(`Workspace.prebuilt`), 그 제안부터는 빌드가 끝난 뒤 Task에서
-    // 잇는다. 빌드는 앞의 제안을 실행한 뒤에 시작한다. 앞의 제안이 쓴 문제와 그림이 문제집에 들어가야 하기 때문이다.
-    private func run(
-        _ queue: ArraySlice<Picked>, in chat: UUID, course: LoadedCourse?, applied: Int = 0, told: [String] = [],
-        then finish: @escaping @MainActor (Int) -> Void
-    ) {
-        var queue = queue, applied = applied
-        while let next = queue.first {
-            if let making = next.action as? any CollectionMaking, !making.isBuilt {
-                applying.formUnion(queue.map(\.ref))
-                let (rest, done) = (queue, applied)
-                Task {
-                    // 어차피 거절될 제안은 빌드하지 않는다.
-                    if let reason = workspace.refusal([making], seeds: [next.proposal.id]).map(\.reason) {
-                        end(rest, in: chat, course: course, applied: done, told: told, failure: reason, then: finish)
-                        return
-                    }
-                    do {
-                        let built = try await workspace.prebuilt(making)
-                        var rest = rest
-                        rest[rest.startIndex].action = built.action
-                        let told = told + [built.undrawn].compactMap { $0 }
-                        run(rest, in: chat, course: course, applied: done, told: told, then: finish)
-                    } catch {
-                        end(rest, in: chat, course: course, applied: done, told: told, failure: "\(error)", then: finish)
-                    }
-                }
-                return
-            }
-            let done = workspace.summary(next.action)
+    // 고른 제안을 답의 차례대로 main actor 밖에서 실행하고 실행한 수를 돌려준다(`Workspace.runOutside`). 하나가 실패하면
+    // 거기서 멈춘다. 그동안 앱은 다른 일을 받고, 패널은 적용한 제안을 하나씩 보인다. 문제집을 만드는 제안은 그 PDF를 화면
+    // 밖에서 그리고 빌드한 뒤에 실행한다(`Workspace.prebuilt`). 빌드는 앞의 제안을 실행한 뒤에 시작한다. 앞의 제안이 쓴 문제와
+    // 그림이 문제집에 들어가야 하기 때문이다. LaTeX 자료와 노트를 빌드하는 제안도 같은 까닭으로 컴파일을 먼저 한다
+    // (`Workspace.compiled`). 둘 다 쓰기 잠금 밖에서 해서, 그사이 화면의 쓰기가 기다리지 않는다.
+    private func run(_ picked: [Picked], in chat: UUID, course: LoadedCourse?) async -> Int {
+        applying.formUnion(picked.map(\.ref))
+        var rest = picked[...], applied = 0, told: [String] = [], failure: String?
+        queue: while var next = rest.first {
             do {
-                do { _ = try workspace.runThrowing(next.action, proposal: next.proposal) } catch let e as ActionError where e == .applied {}
+                if let building = next.action as? any TexBuilding, !building.isBuilt {
+                    if let refused = await workspace.refusalOutside([building], seeds: [next.proposal.id]) {
+                        failure = refused.reason
+                        break queue
+                    }
+                    next.action = try await workspace.compiled(building)
+                } else if let making = next.action as? any CollectionMaking, !making.isBuilt {
+                    // 어차피 거절될 제안은 빌드하지 않는다.
+                    if let refused = await workspace.refusalOutside([making], seeds: [next.proposal.id]) {
+                        failure = refused.reason
+                        break queue
+                    }
+                    let built = try await workspace.prebuilt(making)
+                    next.action = built.action
+                    told += [built.undrawn].compactMap { $0 }
+                }
+                let done = workspace.summary(next.action)
+                do { try await workspace.runOutside(next.action, proposal: next.proposal) } catch let e as ActionError where e == .applied {
+                }
+                mark(next.ref, in: chat, course: course, saving: false) {
+                    $0.applied = true
+                    $0.failure = nil
+                    $0.done = done
+                }
             } catch {
-                end(queue, in: chat, course: course, applied: applied, told: told, failure: "\(error)", then: finish)
-                return
-            }
-            mark(next.ref, in: chat, course: course) {
-                $0.applied = true
-                $0.failure = nil
-                $0.done = done
+                failure = "\(error)"
+                break queue
             }
             applying.remove(next.ref)
             applied += 1
-            queue = queue.dropFirst()
+            rest = rest.dropFirst()
         }
-        end(queue, in: chat, course: course, applied: applied, told: told, then: finish)
-    }
-
-    // 남은 제안을 그만두고 끝낸다. 실패했으면 멈춘 제안에 이유를 남긴다. `told`는 적용하면서 사용자에게 알릴 것이다(그리지
-    // 못한 그림). 실패한 이유와 함께 한 번에 보인다. 따로 보이면 뒤의 것이 앞의 것을 덮는다.
-    private func end(
-        _ rest: ArraySlice<Picked>, in chat: UUID, course: LoadedCourse?, applied: Int, told: [String], failure: String? = nil,
-        then finish: @MainActor (Int) -> Void
-    ) {
-        if let failure, let stopped = rest.first { mark(stopped.ref, in: chat, course: course) { $0.failure = failure } }
+        // 실패했으면 멈춘 제안에 이유를 남긴다. `told`는 적용하면서 사용자에게 알릴 것이다(그리지 못한 그림). 실패한 이유와 함께
+        // 한 번에 보인다. 따로 보이면 뒤의 것이 앞의 것을 덮는다.
+        if let failure, let stopped = rest.first { mark(stopped.ref, in: chat, course: course, saving: false) { $0.failure = failure } }
+        // 적용한 제안마다 대화 파일을 다시 쓰지 않고 끝에서 한 번 쓴다. 그사이 앱이 꺼져도 적용한 제안은 과목 문서의
+        // `appliedProposals`에 남아 적용한 것으로 보이고 다시 적용되지 않는다.
+        if applied > 0 || failure != nil, let doc = document(chat) { save(doc, course: course) }
         applying.subtract(rest.map(\.ref))
         let lines = told + [failure].compactMap { $0 }
         if !lines.isEmpty { workspace.error = lines.joined(separator: "\n") }
-        finish(applied)
+        return applied
     }
 
     // 대화의 그 제안을 고쳐 저장한다. 빌드하는 동안 패널이 다른 과목으로 넘어갔으면 그 대화가 메모리에 없어 적지 못한다.
     // 적용한 제안은 과목 문서에도 남으므로(`appliedProposals`) 대화를 다시 열면 적용한 것으로 보인다.
-    private func mark(_ ref: ProposalRef, in chat: UUID, course: LoadedCourse?, _ change: (inout ActionProposal) -> Void) {
+    private func mark(
+        _ ref: ProposalRef, in chat: UUID, course: LoadedCourse?, saving: Bool = true, _ change: (inout ActionProposal) -> Void
+    ) {
         guard var doc = document(chat), let m = doc.model.messages.firstIndex(where: { $0.id == ref.message }),
             var proposals = doc.model.messages[m].proposals, proposals.indices.contains(ref.index)
         else { return }
         change(&proposals[ref.index])
         doc.model.messages[m].proposals = proposals
-        save(doc, course: course)
+        if saving { save(doc, course: course) } else { replace(doc) }
     }
 
     private func save(_ doc: StoredDocument<Chat>, course: LoadedCourse?) {
@@ -1000,7 +1025,9 @@ final class ClaudeModel {
     static func html(
         _ chat: Chat, partial: String? = nil, busy: Bool = false, shownContext: Set<UUID> = [], openChanges: Bool = false,
         superseded: Set<ProposalRef> = [], applying: Set<ProposalRef> = [],
-        callouts: CalloutTable = .standard, describe: (ActionProposal) -> ProposalLine = { ProposalLine(text: $0.command) }
+        callouts: CalloutTable = .standard,
+        render: (String, CalloutTable) -> String = { HTMLRenderer.render(answer: $0, callouts: $1) },
+        describe: (ActionProposal) -> ProposalLine = { ProposalLine(text: $0.command) }
     ) -> String {
         let writing = partial.map {
             #"<div class="msg assistant" data-id="writing">\#(HTMLRenderer.render(answer: $0, callouts: callouts))</div>"#
@@ -1065,7 +1092,7 @@ final class ClaudeModel {
         let messages =
             (writing.map { [$0] } ?? []) + (carried.map { [$0] } ?? [])
             + chat.messages.enumerated().reversed().map { index, m in
-                let body = HTMLRenderer.render(answer: m.text, callouts: callouts)
+                let body = render(m.text, callouts)
                 switch m.role {
                 case .user:
                     // 질문 아래의 단추는 마지막 질문에만 둔다. 모든 말풍선에 두면 대화가 아이콘 줄로 끊긴다.

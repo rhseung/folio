@@ -16,7 +16,15 @@ final class FolderRefresher {
 
     private weak var workspace: Workspace?
     private var watcher: GISTWatcher?
-    private(set) var pending = OutsideChange()
+    // 받은 변경과 그 경로, 받은 시각이다. 반영할 때 이 앱의 쓰기를 한 번 더 거른다. 제안은 main actor 밖에서 쓰고 경로를 쓴
+    // 뒤에야 알리므로(`wrote`), file presenter의 변경이 그 알림보다 먼저 올 수 있기 때문이다.
+    private struct Arrival {
+        var path: String
+        var change: OutsideChange
+        var at: Date
+    }
+    private var arrived: [Arrival] = []
+    var pending: OutsideChange { arrived.reduce(into: []) { $0.formUnion($1.change) } }
     private var ownWrites: [String: Date] = [:]
     // 아직 iCloud에 있는 노트와 카드다. 열린 화면은 이 파일들을 main actor에서 읽으므로, 다 받은 뒤에 다시 읽게 한다.
     private(set) var awaited: [URL: OutsideChange] = [:]
@@ -40,7 +48,7 @@ final class FolderRefresher {
         batchTask?.cancel()
         retryTask?.cancel()
         retryTask = nil
-        pending = []
+        arrived = []
         ownWrites = [:]
         awaited = [:]
         folderWaits = false
@@ -76,7 +84,7 @@ final class FolderRefresher {
 
     func changed(_ path: String, _ change: OutsideChange, file: URL? = nil) {
         guard let workspace else { return }
-        if let at = ownWrites[path], Date.now.timeIntervalSince(at) < Self.ownWriteWindow { return }
+        if isOwn(path, at: .now) { return }
         // 이 기기의 기록 파일은 이 앱만 쓴다. `folio` CLI는 기기 ID가 따로 있다.
         if (path as NSString).lastPathComponent == "\(workspace.device.uuidString).\(StandardLayout.logExtension)" { return }
         // 문서는 `refresh`가 main actor 밖에서 읽으면서 같은 것을 확인한다.
@@ -85,17 +93,21 @@ final class FolderRefresher {
             retryIfWaiting()
             return
         }
-        collect(change)
+        collect(change, path: path)
     }
 
-    private func collect(_ change: OutsideChange) {
-        pending.formUnion(change)
+    private func isOwn(_ path: String, at time: Date) -> Bool {
+        ownWrites[path].map { abs(time.timeIntervalSince($0)) < Self.ownWriteWindow } ?? false
+    }
+
+    private func collect(_ change: OutsideChange, path: String) {
+        arrived.append(Arrival(path: path, change: change, at: .now))
         batchTask?.cancel()
         batchTask = Task { [weak self] in
             try? await Task.sleep(for: Self.batchDelay)
             guard !Task.isCancelled, let self else { return }
-            let changes = pending
-            pending = []
+            let changes = arrived.filter { !isOwn($0.path, at: $0.at) }.reduce(into: OutsideChange()) { $0.formUnion($1.change) }
+            arrived = []
             self.workspace?.reread(changes.intersection([.notes, .study]))
             if changes.contains(.folder) { refresh() }
         }
@@ -147,9 +159,9 @@ final class FolderRefresher {
     }
 
     func checkWaiting() {
-        let arrived = awaited.filter { !isAway($0.key) }
-        for file in arrived.keys { awaited[file] = nil }
-        if !arrived.isEmpty { collect(arrived.values.reduce(into: OutsideChange()) { $0.formUnion($1) }) }
+        let downloaded = awaited.filter { !isAway($0.key) }
+        for file in downloaded.keys { awaited[file] = nil }
+        for (file, change) in downloaded { collect(change, path: workspace?.gist?.relativePath(of: file) ?? file.path) }
         if folderWaits { refresh() } else { retryIfWaiting() }
     }
 

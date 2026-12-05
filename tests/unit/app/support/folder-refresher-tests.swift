@@ -142,6 +142,21 @@ struct FolderRefresherTests {
         #expect(workspace.refresher.pending == .folder)
     }
 
+    // 제안은 main actor 밖에서 쓰고 그 뒤에 경로를 알린다. 알림보다 먼저 온 변경도 이 앱의 쓰기로 걸러야 한다.
+    @Test func anOwnWriteAnnouncedAfterItsChangeIsNotReread() async throws {
+        let folder = try #require(gist.relativePath(of: courseFile.deletingLastPathComponent().deletingLastPathComponent()))
+        let notes = "\(folder)/\(CourseFolder.notes.rawValue)"
+        let revision = workspace.notesRevision
+        workspace.refresher.changed("\(notes)/a.md", .notes)
+        workspace.refresher.wrote(["\(notes)/a.md"])
+        try await Task.sleep(for: FolderRefresher.batchDelay + .milliseconds(500))
+        #expect(workspace.notesRevision == revision)
+
+        workspace.refresher.changed("\(notes)/b.md", .notes)
+        try await Task.sleep(for: FolderRefresher.batchDelay + .milliseconds(500))
+        #expect(workspace.notesRevision > revision)
+    }
+
     // 열린 화면은 노트를 main actor에서 읽는다. 아직 iCloud에 있는 노트를 읽게 하면 내려받을 때까지 화면이 멈춘다.
     @Test func aNoteStillInICloudIsRereadOnlyAfterItArrives() throws {
         let note = courseFile.deletingLastPathComponent().deletingLastPathComponent().appending(path: "\(CourseFolder.notes.rawValue)/a.md")
