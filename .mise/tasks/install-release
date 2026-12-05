@@ -2,6 +2,7 @@
 #MISE description="Install origin/main (or a given ref) as the app and the CLI, built in a clean temporary worktree, and check both report its tag's version"
 #USAGE arg "[ref]" help="The commit to install" default="origin/main"
 #USAGE flag "--devices" help="Also install it on the connected iPads and iPhones (needs FOLIO_TEAM)"
+#USAGE flag "--testflight" help="Also upload its iOS app to TestFlight (needs FOLIO_TEAM)"
 set -euo pipefail
 
 # 커밋한 FolioVersion은 자리표시값이므로, 그 커밋의 릴리스 태그 버전을 써넣은 뒤 빌드한다.
@@ -11,9 +12,11 @@ build_here() {
   mise run install-mac
   mise run install-cli
   if [ -n "${FOLIO_INSTALL_DEVICES:-}" ]; then mise run install-device; fi
+  if [ -n "${FOLIO_INSTALL_TESTFLIGHT:-}" ]; then mise run upload-testflight; fi
 }
 
 if [ "${usage_devices:-false}" = true ]; then export FOLIO_INSTALL_DEVICES=1; fi
+if [ "${usage_testflight:-false}" = true ]; then export FOLIO_INSTALL_TESTFLIGHT=1; fi
 
 # 임시 워크트리 안에서 이 작업을 다시 부를 때는 빌드만 한다.
 if [ -n "${FOLIO_INSTALL_HERE:-}" ]; then
