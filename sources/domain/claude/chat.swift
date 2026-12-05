@@ -9,6 +9,9 @@ public struct Chat: Entity {
 
     public var title: String
     public var messages: [ChatMessage]
+    // 이 대화만 쓰는 모델이다. 없으면 설정의 패널 대화 모델을 쓴다. 설정을 바꾸지 않고 덮어써야, 한 대화를 위해 비싼 모델로 바꾼
+    // 것이 다음 새 대화에 남지 않는다.
+    public var model: String?
 
     public init(id: UUID = UUID(), device: DeviceID, at date: Date, title: String = "새 대화", messages: [ChatMessage] = []) {
         self.id = id

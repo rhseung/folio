@@ -53,6 +53,8 @@ final class ClaudeModel {
     @ObservationIgnored private(set) var applyTask: Task<Void, Never>?
     // 쓰던 글은 대화마다 따로 둔다. 새 대화의 글은 `nil` 아래에 있다.
     private var drafts: [UUID?: String] = [:]
+    // 아직 보내지 않은 새 대화에 고른 모델이다. 첫 질문을 보낼 때 대화 파일에 남는다.
+    private var newChatModel: String?
 
     var draft: String {
         get { drafts[chatID, default: ""] }
@@ -380,6 +382,27 @@ final class ClaudeModel {
         }
     }
 
+    // MARK: Model
+
+    var modelOptions: [ModelOption] { workspace.modelOptions(workspace.settings.modelChoices) }
+    var defaultModel: String { workspace.settings.model(for: .chat).model }
+    var chatModel: String { (chatID == nil ? newChatModel : chat?.model) ?? defaultModel }
+    var chatModelName: String { ModelName.display(chatModel) }
+    var overridesModel: Bool { chatModel != defaultModel }
+
+    // 대화의 모델만 바꾸고 설정의 기본값은 그대로 둔다. 기본값과 같은 모델을 고르면 덮어쓰기를 지운다.
+    func chooseModel(_ id: String, course: LoadedCourse?) {
+        let chosen = id == defaultModel ? nil : id
+        guard !sending else { return }
+        guard var doc = chats.first(where: { $0.model.id == chatID }) else {
+            newChatModel = chosen
+            return
+        }
+        guard doc.model.model != chosen else { return }
+        doc.model.model = chosen
+        save(doc, course: course)
+    }
+
     // 받아쓴 글을 입력 칸에 채운다. 전송은 사용자가 한다.
     func heard() {
         guard let before = spokenAfter else { return }
@@ -495,6 +518,10 @@ final class ClaudeModel {
         loadOpenNote(openNote, course: course)
         let context = built(course)
         var doc = base ?? StoredDocument(new: Chat(device: workspace.device, at: .now, title: String(question.prefix(40))))
+        if base == nil {
+            doc.model.model = newChatModel
+            newChatModel = nil
+        }
         // 고르지 않고 대화를 이어 가면 그 제안은 거절한 것으로 본다. 그러지 않으면 묵은 제안이 대화 위쪽에 쌓여 잊힌다.
         // 거절은 되돌릴 수 있고, 되돌린 제안은 대화 끝에 다시 보인다.
         doc.model = doc.model.dismissingWaiting(targets: Actions.targets)
@@ -518,7 +545,7 @@ final class ClaudeModel {
         spent = metered ? 0 : nil
         cap = step
         let budget = metered ? AnswerBudget(cap: step) { [weak self] spent in await self?.extend(at: spent) ?? false } : nil
-        let client = client?(course) ?? workspace.claude(for: course, folioTools: true)
+        let client = (client?(course) ?? workspace.claude(for: course, folioTools: true)).choosing(doc.model.model, for: .chat)
         let asked = doc.model
         let stream = AnswerStream()
         answer = Task {
@@ -622,6 +649,7 @@ final class ClaudeModel {
         renaming = nil
         compact = false
         applying = []
+        newChatModel = nil
         if capAnswer == nil {
             overCap = nil
             if !sending { spent = nil }
@@ -640,6 +668,7 @@ final class ClaudeModel {
             case .changes: openChanges = true
             case .renaming: startRenaming()
             case .compact: compact = true
+            case .otherModel: newChatModel = workspace.settings.modelChoices.first { $0 != defaultModel }
             case .overCap:
                 cap = step
                 spent = step

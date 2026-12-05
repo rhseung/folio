@@ -47,6 +47,9 @@ struct ModelMenu<Level: Hashable>: View {
             label.font(Theme.Typeface.caption)
                 .foregroundStyle(tinted ? AnyShapeStyle(.tint) : AnyShapeStyle(Theme.Palette.textSecondary))
                 .contentShape(.rect)
+                // 줄의 가운데는 글자 상자의 가운데라 아래 내림 자리만큼 글자가 위로 떠 보인다. 옆의 아이콘과 맞추려고 대문자 높이
+                // (12pt 글자에서 약 8.5pt)의 가운데, 즉 baseline에서 4pt 위를 가운데로 삼는다.
+                .alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] - Theme.Space.xs }
         } else {
             label.font(Theme.Typeface.body).foregroundStyle(Theme.Palette.text).chip()
         }

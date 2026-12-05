@@ -26939,6 +26939,39 @@
           }
         }
       }
+    },
+    "claude.model-reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값(%@)으로 되돌리기"
+          }
+        }
+      }
+    },
+    "claude.model-menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 대화의 모델: %@"
+          }
+        }
+      }
+    },
+    "claude.model-help": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 대화에 쓸 모델입니다. 설정의 기본값은 바뀌지 않습니다."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -4,7 +4,7 @@ import Foundation
 
 public struct ClaudeClient: Sendable {
     let provider: any ClaudeProvider
-    let configs: [ClaudeTask: TaskConfig]
+    var configs: [ClaudeTask: TaskConfig]
     let onUsage: @Sendable (APIUsageEvent) -> Void
 
     public init(
@@ -14,6 +14,14 @@ public struct ClaudeClient: Sendable {
         self.provider = provider
         self.configs = overrides
         self.onUsage = onUsage
+    }
+
+    // 한 작업의 모델만 바꾼 사본이다. effort와 출력 길이는 그 작업의 값을 그대로 쓴다.
+    public func choosing(_ model: String?, for task: ClaudeTask) -> ClaudeClient {
+        guard let model else { return self }
+        var client = self
+        client.configs[task] = TaskConfig(model: model, effort: config(task).effort, maxTokens: config(task).maxTokens)
+        return client
     }
 
     func config(_ task: ClaudeTask) -> TaskConfig {

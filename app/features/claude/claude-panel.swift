@@ -47,7 +47,7 @@ struct ClaudePanel: View {
                 Theme.Palette.lineSoft.frame(height: 1)
                 conversation
             }
-            if !compact, model.sending || model.status != nil || model.spent != nil { statusLine }
+            if !compact, model.sending || model.status != nil { statusLine }
             if let over = model.overCap { capNotice(over) }
             ChatComposer(model: model, course: course, close: close)
         }
@@ -325,7 +325,6 @@ struct ClaudePanel: View {
                 Text(status)
             }
             Spacer(minLength: 0)
-            if let spent = model.spent { cost(spent) }
             if let failed = model.failed, !model.sending {
                 Button(.claudeResend) { model.send(failed, course: course) }.buttonStyle(.ghost)
             }
@@ -334,28 +333,6 @@ struct ClaudePanel: View {
         .foregroundStyle(model.statusIsError ? Theme.Palette.danger : Theme.Palette.textSecondary)
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.s)
-    }
-
-    // 고리는 상한까지 얼마나 썼는지다. 상한에 닿으면 경고 색이 된다.
-    func cost(_ spent: Double) -> some View {
-        let (used, cap) = (ClaudeModel.dollars(spent), ClaudeModel.dollars(model.cap))
-        return HStack(spacing: Theme.Space.xs) {
-            // macOS의 작은 원형 ProgressView는 tint를 따르지 않고 회색 원으로 그려져서 상한의 경고 색을 보일 수 없다.
-            ZStack {
-                Circle().stroke(Theme.Palette.fill, lineWidth: Theme.Size.line)
-                Circle().trim(from: 0, to: model.cap > 0 ? min(1, spent / model.cap) : 1)
-                    .stroke(
-                        spent >= model.cap ? Theme.Palette.warning : accent.color,
-                        style: StrokeStyle(lineWidth: Theme.Size.line, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-            }
-            .padding(Theme.Size.line)
-            .frame(width: Theme.Size.smallIcon, height: Theme.Size.smallIcon)
-            Text(.claudeCost(used, cap)).monospacedDigit()
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(.claudeCostHelp(used, cap)))
     }
 
     func capNotice(_ spent: Double) -> some View {
