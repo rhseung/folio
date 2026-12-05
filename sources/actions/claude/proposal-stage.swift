@@ -1,39 +1,45 @@
-import FolioActions
 import FolioCore
 import FolioDomain
 import FolioStorage
 import Foundation
 
-// 패널은 질문마다 `folio mcp --propose`를 띄우므로, 사본은 답 하나 동안만 있고 다음 질문은 승인하지 않은 제안 없이 지금
-// 폴더에서 시작한다. 대부분의 답은 읽기만 하고 폴더 자체를 읽으므로, 사본은 답의 첫 쓰기 때 만든다.
-final class ProposalStage: @unchecked Sendable {
-    struct Made {
-        var items: [String: Change.Kind]
-        var paths: Set<String>
+// 사본은 답 하나 동안만 있고, 다음 질문은 승인하지 않은 제안 없이 지금 폴더에서 시작한다. 대부분의 답은 읽기만 하고 폴더
+// 자체를 읽으므로, 사본은 답의 첫 쓰기 때 만든다.
+public final class ProposalStage: @unchecked Sendable {
+    public init() {}
+
+    public struct Made: Sendable {
+        public var items: [String: Change.Kind]
+        public var paths: Set<String>
+
+        public init(items: [String: Change.Kind], paths: Set<String>) {
+            self.items = items
+            self.paths = paths
+        }
     }
 
-    private(set) var folder: StagedFolder?
+    public private(set) var folder: StagedFolder?
     private(set) var made: [Made] = []
     private var unavailable = false
 
-    func copy(of gist: URL) -> StagedFolder? {
+    public func copy(of gist: URL) -> StagedFolder? {
         if let folder { return folder }
         guard !unavailable else { return nil }
         do { folder = try StagedFolder(copying: gist) } catch { unavailable = true }
         return folder
     }
 
-    var staged: Int { made.filter { !$0.items.isEmpty || !$0.paths.isEmpty }.count }
+    public var staged: Int { made.filter { !$0.items.isEmpty || !$0.paths.isEmpty }.count }
 
-    func record(_ made: Made) { self.made.append(made) }
+    public func record(_ made: Made) { self.made.append(made) }
 
-    var pending: [String: Change.Kind] {
+    public var pending: [String: Change.Kind] {
         made.reduce(into: [:]) { all, m in
             for (id, kind) in m.items where all[id] == nil || kind == .added { all[id] = kind }
         }
     }
 
-    func earlier(_ input: JSONValue) -> [Int] {
+    public func earlier(_ input: JSONValue) -> [Int] {
         var words: Set<String> = []
         func walk(_ v: JSONValue) {
             switch v {
@@ -51,7 +57,7 @@ final class ProposalStage: @unchecked Sendable {
         return named.isEmpty ? made.indices.filter { !made[$0].items.isEmpty || !made[$0].paths.isEmpty } : named
     }
 
-    static func made(from output: String) -> Made {
+    public static func made(from output: String) -> Made {
         guard let value = try? JSONDecoder().decode(JSONValue.self, from: Data(output.utf8)) else { return Made(items: [:], paths: []) }
         var items: [String: Change.Kind] = [:]
         var paths: Set<String> = []
@@ -72,7 +78,7 @@ final class ProposalStage: @unchecked Sendable {
         return Made(items: items, paths: paths)
     }
 
-    func marked(_ value: JSONValue) -> JSONValue {
+    public func marked(_ value: JSONValue) -> JSONValue {
         let pending = pending
         guard !pending.isEmpty else { return value }
         func mark(_ v: JSONValue) -> JSONValue {

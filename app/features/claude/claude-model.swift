@@ -506,6 +506,7 @@ final class ClaudeModel {
         partial = nil
         tool = nil
 
+        let tools = client == nil ? workspace.panelTools() : nil
         let client = client?(course) ?? workspace.claude(for: course, folioTools: true)
         let asked = doc.model
         let stream = AnswerStream()
@@ -524,7 +525,7 @@ final class ClaudeModel {
             defer { ticker.cancel(); partial = nil; tool = nil; toolInput = "" }
 
             do {
-                let reply = try await client.reply(to: asked, context: context, targets: Actions.targets) { stream.take($0) }
+                let reply = try await client.reply(to: asked, context: context, targets: Actions.targets, tools: tools) { stream.take($0) }
                 let reads = Self.reads(stream.used)
                 doc.model.messages.append(
                     ChatMessage(
@@ -994,9 +995,8 @@ final class ClaudeModel {
             guard let match = input.firstMatch(of: /"action"\s*:\s*"([^"\\]+)"/) else { return .choosing }
             tool = String(match.1).replacing(/^folio\s+/, with: "")
         }
-        // MCP 서버의 이름 규칙을 따른다(folio-cli의 `MCPServer.name`). 앱은 folio-cli를 링크하지 않는다.
-        let named = tool.replacing(" --", with: "_").replacing(" ", with: "_")
-        if let write = Actions.all.first(where: { $0.command.replacing(" --", with: "_").replacing(" ", with: "_") == named }) {
+        let named = ToolCatalog.name(tool)
+        if let write = Actions.all.first(where: { ToolCatalog.name($0.command) == named }) {
             return .proposing(write.command)
         }
         return .reading(tool.replacing("_", with: " "))

@@ -3818,83 +3818,6 @@
         }
       }
     },
-    "resolve.ambiguous": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ '%@'이(가) 여러 개에 맞습니다"
-          }
-        }
-      }
-    },
-    "resolve.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@이(가) 없습니다"
-          }
-        }
-      }
-    },
-    "resolve.kind-no-name": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 종류는 이름으로 가리킬 수 없습니다: %@"
-          }
-        }
-      }
-    },
-    "resolve.kind-no-path": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 종류는 경로로 가리킬 수 없습니다: %@"
-          }
-        }
-      }
-    },
-    "resolve.need": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@을(를) 주세요"
-          }
-        }
-      }
-    },
-    "resolve.need-course": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "과목을 함께 적어 주세요: <과목>/%@"
-          }
-        }
-      }
-    },
-    "resolve.need-course-hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "예: EC4207/%@"
-          }
-        }
-      }
-    },
     "resolve.need-many": {
       "extractionState": "manual",
       "localizations": {
@@ -3902,61 +3825,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@을(를) 하나 이상 주세요"
-          }
-        }
-      }
-    },
-    "resolve.no-semester": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "학기가 없습니다"
-          }
-        }
-      }
-    },
-    "resolve.no-semester-hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "folio semester add 2026 가을"
-          }
-        }
-      }
-    },
-    "resolve.not-found": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@을(를) 찾지 못했습니다: %@"
-          }
-        }
-      }
-    },
-    "resolve.note-no-id": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "노트에 아직 ID가 없습니다: %@"
-          }
-        }
-      }
-    },
-    "resolve.pick-hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터미널에서 fzf가 있으면 빼고 실행해 고를 수 있다"
           }
         }
       }
@@ -5490,17 +5358,6 @@
         }
       }
     },
-    "resolve.not-batch": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "묶음 ID가 아닙니다: %@"
-          }
-        }
-      }
-    },
     "perform.undo-hint": {
       "extractionState": "manual",
       "localizations": {
@@ -5541,17 +5398,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "  반복  %@"
-          }
-        }
-      }
-    },
-    "resolve.not-widget": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "위젯 ID가 아닙니다: %@. 위젯은 노트의 cb-widget 블록에 적힌 ID로 가리킵니다"
           }
         }
       }

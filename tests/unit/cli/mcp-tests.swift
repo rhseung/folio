@@ -39,7 +39,7 @@ struct MCPTests {
         for t in tools {
             guard let schema = t["inputSchema"] else { continue }
             let defs: [String: JSONValue] = if case .object(let d)? = schema["$defs"] { d } else { [:] }
-            for ref in MCPServer.referenced(schema, defs) { #expect(defs[ref] != nil, "\(t["name"]!) misses \(ref)") }
+            for ref in ToolCatalog.referenced(schema, defs) { #expect(defs[ref] != nil, "\(t["name"]!) misses \(ref)") }
         }
     }
 

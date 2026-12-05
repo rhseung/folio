@@ -1,4 +1,5 @@
 import ArgumentParser
+import FolioActions
 import FolioDomain
 import Foundation
 
@@ -22,8 +23,8 @@ extension RequirementCommand {
             let ref: CourseRef
             do {
                 ref = try r.course(course)
-            } catch let e as CLIError where e.exit == .notFound && e.candidates.isEmpty {
-                return try code(course, catalog: catalog, notFound: e)
+            } catch let e as ResolveError where e.kind == .notFound && e.candidates.isEmpty {
+                return try code(course, catalog: catalog, notFound: CLIError(e))
             }
             try one(ref, r, catalog: catalog)
         }

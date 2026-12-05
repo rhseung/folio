@@ -44,6 +44,19 @@ extension Workspace {
         }
     }
 
+    // 패널이 API 키로 부를 때 넘기는 도구다. Claude Code 경로는 `folio mcp --propose`를 스스로 띄우므로 넘기지 않는다.
+    // 성적 잠금은 질문을 보낸 때의 상태로 정한다. 답하는 도중에 잠그거나 풀어도 그 답에는 바뀌지 않는다.
+    func panelTools() -> PanelTools? {
+        #if os(macOS)
+        if usesSubscription, CLIProvider.find() != nil { return nil }
+        #endif
+        guard let gist else { return nil }
+        let unlocked = gradesUnlocked
+        return PanelTools(
+            gist: gist.url, device: device, calendar: calendar, gradesUnlocked: { unlocked },
+            configure: { $0.drawsFigure = Self.drawsBeforeRunning })
+    }
+
     func action(_ proposal: ActionProposal) -> (any Action)? {
         guard let type = Actions.all.first(where: { $0.command == proposal.command }) else { return nil }
         return try? Self.decode(type, proposal.input)

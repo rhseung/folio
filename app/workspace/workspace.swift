@@ -251,7 +251,7 @@ final class Workspace {
     // 넘기기 때문이다(`prebuilt`). 이것이 없으면 그림이 든 문제집의 검사가 그릴 수 없다는 이유로 막힌다. dry run은 그리지
     // 않으므로 불리지 않고, 실제 실행의 컨텍스트(`runThrowing`)에는 넣지 않는다. 빌드하지 않은 액션을 그대로 돌리면 액션이
     // 그릴 수 없다고 거절한다.
-    nonisolated private static func drawsBeforeRunning(_ svg: String) -> Data? { nil }
+    nonisolated static func drawsBeforeRunning(_ svg: String) -> Data? { nil }
 
     func refusal(_ action: some Action) -> String? {
         guard let ctx = checkContext() else { return String(localized: .workspaceNoGist) }

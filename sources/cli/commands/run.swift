@@ -18,11 +18,3 @@ func decodeInput<T: Decodable>(_ type: T.Type, _ json: Data) throws -> T {
             hints: [String(localized: .runBadInputHint)])
     }
 }
-
-extension JSONValue {
-    func overlaid(with patch: JSONValue) -> JSONValue {
-        guard case .object(var base) = self, case .object(let p) = patch else { return patch }
-        for (k, v) in p { base[k] = base[k].map { $0.overlaid(with: v) } ?? v }
-        return .object(base)
-    }
-}

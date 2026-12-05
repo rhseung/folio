@@ -64,7 +64,7 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
         ], path: "sources/macros"),
-        .target(name: "FolioActions", dependencies: ["FolioStorage", "FolioMarkdown", "FolioMacros"], path: "sources/actions", resources: [
+        .target(name: "FolioActions", dependencies: ["FolioAI", "FolioStorage", "FolioMarkdown", "FolioMacros"], path: "sources/actions", resources: [
             .process("Localizable.xcstrings"), .copy("notes/figure/figure.js"), .copy("notes/widget/widget-kit.js"),
         ]),
         .target(name: "FolioIndex", dependencies: ["FolioStorage", "FolioMarkdown", .product(name: "GRDB", package: "GRDB.swift")], path: "sources/index"),

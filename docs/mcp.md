@@ -10,13 +10,15 @@
 
 ## 제안 단계
 
-- 앱의 Claude 패널은 `folio mcp --propose`로 붙여 쓰기를 제안으로만 받는다(`docs/axes.md` "제안").
-- `--propose` 서버는 한 답(질문마다 새 프로세스)의 제안을 GIST 폴더의 임시 사본(`StagedFolder`, APFS 복제)에 차례로 실제로 실행해 쌓는다(`ProposalStage`). 다음 쓰기의 미리 실행과 읽기가 그 사본에서 돌아서, `unit add` 뒤의 `unit pages add`, `note add` 뒤의 `note edit`이 제안 단계에서 통과하고, 읽은 결과의 그 항목에는 `proposed`가 붙는다. 사본에 없는 이 기기의 색인을 읽는 `search`는 `HandRead.staged`로 뺀다.
+- 앱의 Claude 패널은 쓰기를 제안으로만 받는다(`docs/axes.md` "제안"). Claude Code 경로는 `folio mcp --propose`를 붙이고, API 키 경로는 앱이 도구를 직접 돌린다(`PanelTools`, #477). iPad와 iPhone은 하위 프로세스를 띄울 수 없기 때문이다.
+- 두 경로는 같은 선언에서 같은 도구를 만든다. 도구 목록과 입력 스키마(`ToolCatalog`), 이름으로 항목 찾기(`Resolver`), 제안 사본(`ProposalStage`)은 `FolioActions`에 있고, `folio mcp`는 그 위에 MCP 형식과 명령줄 실행만 얹는다.
+- `PanelTools`에는 아직 손 읽기 명령(`material read`, `note images` 등)과 `action_search`, `action_run`이 없다. #477에서 읽기 선언으로 옮긴 뒤 연다.
+- 제안 단계는 한 답(`--propose`는 질문마다 새 프로세스, `PanelTools`는 답마다 새 값)의 제안을 GIST 폴더의 임시 사본(`StagedFolder`, APFS 복제)에 차례로 실제로 실행해 쌓는다(`ProposalStage`). 다음 쓰기의 미리 실행과 읽기가 그 사본에서 돌아서, `unit add` 뒤의 `unit pages add`, `note add` 뒤의 `note edit`이 제안 단계에서 통과하고, 읽은 결과의 그 항목에는 `proposed`가 붙는다. 사본에 없는 이 기기의 색인을 읽는 `search`는 `HandRead.staged`로 뺀다.
 - 사본 안에서는 `CoordinatedFile`이 사본 밖으로 가는 쓰기를 막는다.
 - 폴더만으로는 실패하는 제안은 기대는 앞 제안의 번호(`ActionProposal.after`)를 지닌다. 패널은 그 제안이 적용되기 전에는 따로 적용하지 않고(`ChatMessage.waiting`), 모두 적용은 같은 사본 검사(`Workspace.stagedRefusal`)로 차례대로 확인한다.
 - 패널의 제안 카드는 그림을 노트에서처럼 지금 모양(라이트나 다크)으로 보인다.
 - 문제집을 만드는 제안(`booklet make`, `problem collect`)은 승인해도 패널이 액션을 그대로 돌리지 않는다. 앱은 액션 안에서 그림을 그리지 못하므로(`docs/axes.md`의 그림 스타일), 승인한 뒤 화면 밖에서 그림을 그리고 빌드해(`Workspace.prebuilt`) 그 PDF를 받은 액션을 제안의 ID와 함께 실행한다. 몇 초가 걸리는 동안 그 제안과 그 뒤에서 차례를 기다리는 제안은 단추 대신 "적용하는 중"을 보이고(`ClaudeModel.applying`), 다시 적용하거나 거절할 수 없다. 그리지 못한 그림은 빼고 만들고 어느 문제인지 알린다.
-    - 제안 단계의 CLI는 그리는 함수(`drawsFigure`)를 가지므로 사본에서 그려 만들어 본다.
+    - 제안 단계의 CLI는 그리는 함수(`drawsFigure`)를 가지므로 사본에서 그려 만들어 본다. `PanelTools`는 앱의 main actor 밖에서 돌아 그리지 못하므로 미리 실행만 한다.
     - 모두 적용의 사본 검사(`Workspace.stagedRefusal`)는 문제집을 만드는 제안을 dry run으로만 본다. 사본에서 실제로 만들면 컴파일이 main actor를 막는다. 그래서 만든 문제집에 기대는 뒤의 제안은 모두 적용으로 한 번에 적용하지 못하고, 문제집을 적용한 뒤에 적용한다.
 
 ## 자료 읽기(#85)

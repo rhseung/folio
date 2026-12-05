@@ -4,7 +4,7 @@ import FolioStorage
 import Foundation
 
 // 에이전트가 기다리는 프롬프트가 아니라 종료 코드 3을 받도록, fzf는 사람이 터미널에 있을 때만 쓴다.
-enum Picker {
+enum Picker: Picking {
     nonisolated(unsafe) static var allowed = false
     nonisolated(unsafe) static var gist: String?
 
