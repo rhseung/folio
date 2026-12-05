@@ -30,10 +30,42 @@ public struct ClaudeClient: Sendable {
     }
 
     public func text(
-        _ task: ClaudeTask, system: [ContentBlock], messages: [Message],
+        _ task: ClaudeTask, system: [ContentBlock], messages: [Message], tools: (any ToolBox)? = nil,
         onEvent: (@Sendable (StreamEvent) -> Void)? = nil
     ) async throws -> MessagesResponse {
-        try await send(task, request(task, system: system, messages: messages), onEvent: onEvent)
+        var req = request(task, system: system, messages: messages)
+        guard let tools, !tools.tools.isEmpty else { return try await send(task, req, onEvent: onEvent) }
+        var definitions = tools.tools
+        // 도구 정의는 요청마다 같은 앞부분이므로 끝에 캐시 지점을 찍는다. 도구를 돌 때마다 이 앞부분을 다시 보내기 때문이다.
+        definitions[definitions.count - 1].cacheControl = CacheControl()
+        req.tools = definitions
+        var usage = Usage(input_tokens: 0, output_tokens: 0)
+        while true {
+            var response = try await send(task, req, onEvent: onEvent)
+            usage += response.usage
+            let uses = response.content.compactMap(\.toolUse)
+            guard response.stop_reason == "tool_use", !uses.isEmpty else {
+                response.usage = usage
+                let proposals = await tools.proposals()
+                response.proposals = proposals.isEmpty ? nil : proposals
+                return response
+            }
+            req.messages.append(Message(role: .assistant, content: response.content))
+            var results: [ContentBlock] = []
+            for use in uses {
+                try Task.checkCancellation()
+                if let onEvent {
+                    onEvent(.tool(use.name))
+                    if let data = try? JSONEncoder().encode(use.input), let input = String(bytes: data, encoding: .utf8) {
+                        onEvent(.toolInput(input))
+                    }
+                }
+                let output = await tools.call(use.name, input: use.input)
+                results.append(.toolResult(id: use.id, content: output.content, isError: output.isError))
+            }
+            req.messages.append(Message(role: .user, content: results))
+            onEvent?(.turn)
+        }
     }
 
     public func structured<T: Decodable & Sendable>(

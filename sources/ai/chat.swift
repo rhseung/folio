@@ -199,7 +199,7 @@ extension ClaudeClient {
     }
 
     public func reply(
-        to chat: Chat, context: BuiltContext, targets: [String: ProposalTarget] = [:],
+        to chat: Chat, context: BuiltContext, targets: [String: ProposalTarget] = [:], tools: (any ToolBox)? = nil,
         onEvent: (@Sendable (StreamEvent) -> Void)? = nil
     ) async throws -> MessagesResponse {
         guard let last = chat.messages.last, last.role == .user else { throw ClaudeError.invalidOutput("no question to answer") }
@@ -209,7 +209,8 @@ extension ClaudeClient {
             return Message(role: m.role == .user ? .user : .assistant, content: [.text(Self.history(m, superseded: replaced))])
         }
         messages.append(Message(role: .user, content: context.userBlocks + [.text(last.text)]))
-        return try await text(.chat, system: [.text(Self.chatInstructions)] + context.system, messages: messages, onEvent: onEvent)
+        return try await text(
+            .chat, system: [.text(Self.chatInstructions)] + context.system, messages: messages, tools: tools, onEvent: onEvent)
     }
 }
 

@@ -1,0 +1,72 @@
+import FolioCore
+import FolioDomain
+import Foundation
+import Synchronization
+import Testing
+
+@testable import FolioAI
+
+struct ToolLoopTests {
+    let device = UUID(), now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    final class Box: ToolBox, @unchecked Sendable {
+        let tools = [ToolDefinition(name: "exam_list", description: "시험 목록", inputSchema: ["type": "object"])]
+        let calls = Mutex<[String]>([])
+        func call(_ name: String, input: JSONValue) -> ToolOutput {
+            calls.withLock { $0.append(name) }
+            return name == "exam_list" ? ToolOutput([.text("[{\"title\":\"중간고사\"}]")]) : .failure("없는 도구")
+        }
+        func proposals() -> [ActionProposal] { [ActionProposal(command: "exam add", input: ["title": "퀴즈"])] }
+    }
+
+    static func use(_ id: String, _ name: String, _ input: JSONValue = [:]) -> ContentBlock {
+        .other(["type": "tool_use", "id": .string(id), "name": .string(name), "input": input])
+    }
+
+    @Test func toolCallsRunUntilTheAnswerEnds() async throws {
+        let first = MessagesResponse(
+            id: "1", model: "claude-opus-5-5", content: [.text("찾아볼게요"), Self.use("t1", "exam_list", ["course": "EC4207"])],
+            stop_reason: "tool_use", usage: Usage(input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 50))
+        let second = MessagesResponse(
+            id: "2", model: "claude-opus-5-5", content: [Self.use("t2", "nope")], stop_reason: "tool_use",
+            usage: Usage(input_tokens: 120, output_tokens: 5))
+        let fake = FakeProvider(responses: [first, second, FakeProvider.reply("중간고사가 있습니다")])
+        let box = Box()
+        let logged = Mutex<[APIUsageEvent]>([])
+        let events = Mutex<[StreamEvent]>([])
+        let client = ClaudeClient(provider: fake) { e in logged.withLock { $0.append(e) } }
+        let chat = Chat(device: device, at: now, messages: [ChatMessage(role: .user, text: "시험 뭐 있어?", at: now)])
+
+        let reply = try await client.reply(to: chat, context: ContextBuilder.build([], budgetTokens: 10), tools: box) { e in
+            events.withLock { $0.append(e) }
+        }
+        #expect(reply.text == "중간고사가 있습니다")
+        #expect(reply.proposals?.map(\.command) == ["exam add"])
+        #expect(reply.usage.input_tokens == 230 && reply.usage.output_tokens == 20 && reply.usage.cache_read_input_tokens == 50)
+        #expect(logged.withLock { $0.count } == 3)
+        #expect(box.calls.withLock { $0 } == ["exam_list", "nope"])
+        #expect(events.withLock { $0 }.filter { if case .tool = $0 { true } else { false } } == [.tool("exam_list"), .tool("nope")])
+
+        let requests = await fake.requests
+        #expect(requests.count == 3)
+        #expect(requests[0].tools?.last?.cacheControl != nil)
+        let last = requests[2].messages
+        #expect(last.map(\.role) == [.user, .assistant, .user, .assistant, .user])
+        #expect(last[2].content == [.toolResult(id: "t1", content: [.text("[{\"title\":\"중간고사\"}]")], isError: false)])
+        #expect(last[4].content == [.toolResult(id: "t2", content: [.text("없는 도구")], isError: true)])
+
+        let encoded = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(requests[0]))
+        guard case .array(let sent)? = encoded["tools"] else { Issue.record("no tools"); return }
+        #expect(sent.first?["input_schema"] != nil)
+        let result = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(last[4].content[0]))
+        #expect(result == ["type": "tool_result", "tool_use_id": "t2", "content": [["type": "text", "text": "없는 도구"]], "is_error": true])
+    }
+
+    @Test func withoutToolsTheRequestHasNone() async throws {
+        let fake = FakeProvider(responses: [FakeProvider.reply("답")])
+        let chat = Chat(device: device, at: now, messages: [ChatMessage(role: .user, text: "안녕", at: now)])
+        let reply = try await ClaudeClient(provider: fake).reply(to: chat, context: ContextBuilder.build([], budgetTokens: 10))
+        #expect(reply.proposals == nil)
+        #expect(await fake.requests.first?.tools == nil)
+    }
+}
