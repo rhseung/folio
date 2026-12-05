@@ -1,0 +1,130 @@
+import CoreFoundation
+import Darwin
+import FolioCore
+import Foundation
+import Synchronization
+import Testing
+
+// 테스트의 main thread는 run loop를 돌지 않으므로, run loop를 도는 스레드를 따로 띄워 감시한다.
+@Suite(.serialized)
+struct HangWatchTests {
+    @Test func aBlockedRunLoopIsAHangWithItsStack() async throws {
+        let loop = LoopThread()
+        let found = Found()
+        let watch = HangWatch(runLoop: loop.runLoop, sampler: loop.sampler, breadcrumbs: Breadcrumbs(), found: found.add)
+        watch.start()
+        loop.perform { usleep(600_000) }
+        try await Task.sleep(for: .milliseconds(1100))
+        watch.stop()
+        let hang = try #require(found.hangs.first)
+        #expect(found.hangs.count == 1)
+        #expect(hang.duration >= .milliseconds(550) && hang.duration < .milliseconds(900))
+        #expect(hang.samples.count >= 3)
+        #expect(hang.samples.contains { $0.contains { $0.symbol?.contains("sleep") == true } })
+    }
+
+    @Test func shortWorkAndIdleTimeAreNotHangs() async throws {
+        let loop = LoopThread()
+        let found = Found()
+        let watch = HangWatch(runLoop: loop.runLoop, sampler: loop.sampler, breadcrumbs: Breadcrumbs(), found: found.add)
+        watch.start()
+        for _ in 0..<4 {
+            loop.perform { usleep(120_000) }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        watch.stop()
+        #expect(found.hangs.isEmpty)
+    }
+
+    @Test func theHangCarriesTheWorkInProgressAndRecentMarks() async throws {
+        let loop = LoopThread()
+        let found = Found()
+        let crumbs = Breadcrumbs()
+        let watch = HangWatch(runLoop: loop.runLoop, sampler: loop.sampler, breadcrumbs: crumbs, found: found.add)
+        watch.start()
+        loop.perform {
+            crumbs.mark("screen course")
+            crumbs.during("action NoteAdd") { usleep(400_000) }
+        }
+        try await Task.sleep(for: .milliseconds(800))
+        watch.stop()
+        let hang = try #require(found.hangs.first)
+        #expect(hang.crumbs.map(\.what) == ["screen course", "action NoteAdd"])
+        #expect(hang.active == ["action NoteAdd"])
+    }
+
+    @Test func breadcrumbsKeepOnlyTheLatestMarks() {
+        let crumbs = Breadcrumbs()
+        for i in 0..<40 { crumbs.mark("mark \(i)") }
+        let snapshot = crumbs.snapshot()
+        #expect(snapshot.crumbs.count == 32)
+        #expect(snapshot.crumbs.last?.what == "mark 39")
+        let active = crumbs.during("reload") { crumbs.snapshot().active }
+        #expect(active == ["reload"])
+        #expect(crumbs.snapshot().active.isEmpty)
+    }
+
+    // 감시 비용의 대부분은 멈춘 동안의 샘플이다. 한 번에 1ms를 넘으면 50ms마다 읽는 동안 감시가 멈춤을 늘린다.
+    @Test func aSampleIsCheap() {
+        let loop = LoopThread()
+        let buffer = UnsafeMutableBufferPointer<UInt>.allocate(capacity: 256)
+        defer { buffer.deallocate() }
+        let clock = ContinuousClock()
+        var depth = 0
+        let elapsed = clock.measure {
+            for _ in 0..<200 { depth = loop.sampler.sample(into: buffer) }
+        }
+        #expect(depth > 2)
+        #expect(elapsed / 200 < .milliseconds(1))
+    }
+
+    @Test func aThreadDoesNotSampleItself() {
+        let buffer = UnsafeMutableBufferPointer<UInt>.allocate(capacity: 16)
+        defer { buffer.deallocate() }
+        #expect(StackSampler.current().sample(into: buffer) == 0)
+    }
+
+    @Test func framesNameTheirBinary() throws {
+        let usleep = try #require(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "usleep"))
+        let frame = StackFrame.frame(at: UInt(bitPattern: usleep))
+        #expect(frame.binary?.hasPrefix("libsystem") == true)
+        #expect(frame.offset != nil)
+        #expect(frame.symbol == "usleep")
+    }
+}
+
+private final class Found: Sendable {
+    private let state = Mutex<[HangWatch.Hang]>([])
+    var hangs: [HangWatch.Hang] { state.withLock { $0 } }
+    func add(_ hang: HangWatch.Hang) { state.withLock { $0.append(hang) } }
+}
+
+private final class LoopThread: Sendable {
+    nonisolated(unsafe) let runLoop: CFRunLoop
+    let sampler: StackSampler
+
+    init() {
+        let ready = DispatchSemaphore(value: 0)
+        let box = Box()
+        let thread = Thread {
+            box.value.withLock { $0 = (CFRunLoopGetCurrent(), StackSampler.current()) }
+            // 소스가 없는 run loop는 곧바로 끝난다.
+            RunLoop.current.add(NSMachPort(), forMode: .common)
+            ready.signal()
+            RunLoop.current.run()
+        }
+        thread.start()
+        ready.wait()
+        guard let made = box.value.withLock({ $0 }) else { preconditionFailure("the run loop thread did not start") }
+        (runLoop, sampler) = made
+    }
+
+    func perform(_ body: @escaping () -> Void) {
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue, body)
+        CFRunLoopWakeUp(runLoop)
+    }
+}
+
+private final class Box: Sendable {
+    let value = Mutex<(CFRunLoop, StackSampler)?>(nil)
+}

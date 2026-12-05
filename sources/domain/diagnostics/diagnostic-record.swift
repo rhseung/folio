@@ -7,6 +7,8 @@ public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
     public enum Source: String, Codable, Sendable {
         case diagnostic
         case metric
+        // 앱이 스스로 잡은 멈춤이다(`HangReport`).
+        case watchdog
     }
 
     // v2부터 호출 스택을 줄여 둔다. v1 파일은 그대로 읽히고, 기기에 남은 v1 보고는 `trimmed()`로 다시 쓴다.
@@ -64,8 +66,12 @@ public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
         switch source {
         case .diagnostic: diagnosticEvents
         case .metric: metricEvents
+        case .watchdog: watchdogEvents
         }
     }
+
+    // 앱이 스스로 잡은 멈춤은 250ms부터 남아 자주 생긴다. 그래서 오늘 화면에 알리지 않고 설정의 목록에만 둔다.
+    public var notifies: Bool { source != .watchdog }
 
     // MetricKit은 하루 치를 묶어 보낼 수 있다. 그래도 화면에서는 보고를 받은 구간의 끝이 일어난 때에 가장 가깝다.
     var date: Date { span.end }
@@ -97,6 +103,14 @@ public struct DiagnosticRecord: Codable, Hashable, Sendable, Identifiable {
             DiagnosticEvent(
                 kind: .memory, date: date, appVersion: version, detail: payload["memoryMetrics"]?["peakMemoryUsage"]?.text, count: count)
         ]
+    }
+
+    var watchdogEvents: [DiagnosticEvent] {
+        guard let hang = payload[HangReport.key] else { return [] }
+        let duration = hang["hangDuration"]?.text
+        let web = hang["thread"]?.text == HangReport.Origin.web.rawValue
+        let detail = web ? duration.map { "\($0), WebContent" } : duration  // strings: data, process name
+        return [DiagnosticEvent(kind: .hang, date: date, appVersion: hang["appVersion"]?.text, detail: detail)]
     }
 
     static func detail(_ kind: DiagnosticEvent.Kind, meta: JSONValue?) -> String? {

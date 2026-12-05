@@ -1,4 +1,5 @@
 import FolioAI
+import FolioCore
 import FolioDomain
 import FolioStorage
 import SwiftUI
@@ -51,6 +52,8 @@ struct ClaudePanel: View {
         }
         .font(Theme.Typeface.body)
         .foregroundStyle(Theme.Palette.text)
+        .onAppear { Breadcrumbs.shared.mark("claude panel open") }  // strings: data, breadcrumb
+        .onDisappear { Breadcrumbs.shared.mark("claude panel closed") }  // strings: data, breadcrumb
         .task(id: course?.id) {
             await model.load(course)
             if requests.contains(.latestChat), model.chatID == nil { model.select(model.chats.first?.model.id) }

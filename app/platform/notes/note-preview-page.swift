@@ -1,3 +1,4 @@
+import FolioCore
 import FolioDomain
 import FolioMarkdown
 import SwiftUI
@@ -60,6 +61,9 @@ import WebKit
 
     private static var idle: [NotePreviewPage] = []
     private static let spare = 1
+
+    // 페이지가 잰 긴 작업(ms)과 그때 하던 일(스크롤, 그리기)을 받는다. 진단 기록이 정한다(`DiagnosticLog.start`).
+    static var longTask: (@MainActor (_ milliseconds: Int, _ during: [String]) -> Void)?
 
     static func take() -> NotePreviewPage {
         let page = idle.popLast() ?? NotePreviewPage()
@@ -191,6 +195,10 @@ import WebKit
 
     private func render() {
         guard ready, !rendering, let wanted, wanted != shown else { return }
+        Breadcrumbs.shared.during("preview render") { render(wanted) }  // strings: data, breadcrumb
+    }
+
+    private func render(_ wanted: Shown) {
         let note = ParsedNote(wanted.text)
         lines = wanted.text.split(separator: "\n", omittingEmptySubsequences: false)
         offset = max(0, lines.count - note.body.split(separator: "\n", omittingEmptySubsequences: false).count)
@@ -323,6 +331,9 @@ import WebKit
             }
             if body["type"] as? String == "figureClosed" { page?.figureOnly?() }
             if body["type"] as? String == "top", let line = body["line"] as? Int { page?.views?.previewScrolled(line) }
+            if body["type"] as? String == "longTask", let milliseconds = body["ms"] as? Int {
+                NotePreviewPage.longTask?(milliseconds, body["during"] as? [String] ?? [])
+            }
         }
     }
 

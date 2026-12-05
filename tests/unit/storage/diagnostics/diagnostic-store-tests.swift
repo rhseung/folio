@@ -66,4 +66,19 @@ struct DiagnosticStoreTests {
         #expect(store.all().first?.events.first?.detail == "2 sec")
         #expect(await !DeepStack.run { store.trimOld() })
     }
+
+    @Test func savedHangsReadBackAndOnlyTheLatestAreKept() throws {
+        let hang = HangWatch.Hang(began: 0, duration: .milliseconds(300), samples: [])
+        let end = Date(timeIntervalSince1970: 1_794_800_000)
+        let records = (0..<5).map { i in
+            HangReport.record(hang, ended: end.addingTimeInterval(Double(i)), appVersion: "0.7.25", osVersion: "macOS")
+        }
+        for record in records { try store.add([record]) }
+        try store.add([record(at: 1_794_000_000)])
+        #expect(Set(store.all().filter { $0.source == .watchdog }.map(\.id)) == Set(records.map(\.id)))
+        store.prune(keepingHangs: 2)
+        #expect(Set(store.all().filter { $0.source == .watchdog }.map(\.id)) == Set(records.suffix(2).map(\.id)))
+        // MetricKit 보고는 지우지 않는다.
+        #expect(store.all().count == 3)
+    }
 }
