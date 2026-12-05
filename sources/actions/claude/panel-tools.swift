@@ -97,17 +97,19 @@ public final class PanelTools: ToolBox, @unchecked Sendable {
         // 문제집을 만드는 액션은 사본에서 실제로 돌리지 않는다. Tectonic 빌드가 몇 초 걸리고, 그림은 앱의 main actor에서만
         // 그릴 수 있다. 그래서 만든 문제집에 기대는 뒤의 제안은 문제집을 먼저 적용해야 통과한다(`Workspace.stagedRefusal`).
         let stages = folder != nil && ActionProposal.stages(A.command) && !(action is any CollectionMaking)
-        try inside(folder) { try action.run(preview) }
+        // 승인한 앱도 제안 ID를 씨앗으로 돌리므로(`NewID`) 액션이 안에서 만드는 항목의 ID가 미리 실행과 같다.
+        let id = UUID()
+        try NewID.seeded(by: id) { try inside(folder) { try action.run(preview) } }
         var ran = preview
         if stages {
             ran = context(root, dryRun: false)
-            try inside(folder) { try action.run(ran) }
+            try NewID.seeded(by: id) { try inside(folder) { try action.run(ran) } }
         }
 
         let encoded = try JSONValue(action)
         let after = stage.staged > 0 && !runs(action, on: gist) ? stage.earlier(encoded) : []
         stage.record(stages ? Self.made(ran) : ProposalStage.Made(items: [:], paths: []))
-        let proposal = ActionProposal(id: UUID(), command: A.command, input: encoded, after: after.isEmpty ? nil : after)
+        let proposal = ActionProposal(id: id, command: A.command, input: encoded, after: after.isEmpty ? nil : after)
         collected.append(proposal)
 
         let result: JSONValue = [

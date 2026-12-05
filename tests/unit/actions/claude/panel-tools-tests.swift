@@ -106,6 +106,26 @@ struct PanelToolsTests {
         #expect(fresh.isError)
     }
 
+    // 액션이 안에서 만드는 자료의 ID는 미리 실행과 적용에서 같아야 한다. 뒤의 제안이 미리 실행에서 본 그 ID로 자료를 가리킨다.
+    @Test func aMaterialMadeInsideAProposalKeepsItsIDWhenApplied() throws {
+        let (a, b) = (try Fixture.standard.copyToTemp(), try Fixture.standard.copyToTemp())
+        let box = tools(a)
+        let made = box.call("material_new", input: ["course": "EC4207", "folder": "Study", "name": "summary.tex"])
+        #expect(!made.isError, "\(text(made))")
+        func course(_ gist: URL) throws -> CourseStore {
+            try #require(try GISTStore(url: gist).courseStores().first { $0.url.lastPathComponent.hasPrefix("EC4207") })
+        }
+        let staged = try course(try #require(box.stage.folder?.url))
+        let id = try #require(try staged.load().model.materials.first { $0.path == "Study/summary.tex" }?.id)
+        let write = box.call("material_write", input: ["course": "EC4207", "material": .string(id.uuidString), "text": "요약"])
+        #expect(!write.isError, "\(text(write))")
+
+        for p in box.proposals() { try NewID.seeded(by: p.id) { try apply(p, to: b) } }
+        let applied = try course(b)
+        #expect(try applied.load().model.materials.first { $0.path == "Study/summary.tex" }?.id == id)
+        #expect(try String(contentsOf: applied.fileURL("Study/summary.tex"), encoding: .utf8) == "요약")
+    }
+
     @Test func aRefusedProposalLeavesNothingToBuildOn() throws {
         let a = try Fixture.standard.copyToTemp()
         let box = tools(a)
