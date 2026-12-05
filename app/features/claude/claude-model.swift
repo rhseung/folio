@@ -826,10 +826,10 @@ final class ClaudeModel {
 
         // 일반 dry run은 course.json을 다음 제안으로 넘기지만 파일은 쓰지 않는다. 그래서 답이 먼저 만드는 노트 위에
         // 쌓인 제안은 그 노트가 있는 staged copy에서 다시 검사한다.
-        let actions = picked.map(\.action)
-        var refusal = workspace.refusal(actions)
+        let (actions, seeds) = (picked.map(\.action), picked.map(\.proposal.id))
+        var refusal = workspace.refusal(actions, seeds: seeds)
         if refusal != nil, picked.contains(where: { $0.proposal.after?.isEmpty == false }) {
-            refusal = workspace.stagedRefusal(actions)
+            refusal = workspace.stagedRefusal(actions, seeds: seeds)
         }
         if let refused = refusal {
             workspace.error = String(localized: .claudeProposalBlocked(picked[refused.index].ref.index + 1, refused.reason))
@@ -878,7 +878,7 @@ final class ClaudeModel {
                 let (rest, done) = (queue, applied)
                 Task {
                     // 어차피 거절될 제안은 빌드하지 않는다.
-                    if let reason = workspace.refusal(making) {
+                    if let reason = workspace.refusal([making], seeds: [next.proposal.id]).map(\.reason) {
                         end(rest, in: chat, course: course, applied: done, told: told, failure: reason, then: finish)
                         return
                     }

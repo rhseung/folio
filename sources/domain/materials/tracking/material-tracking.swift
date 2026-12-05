@@ -65,7 +65,7 @@ public enum MaterialTracking {
             let role = role(for: entry.path, overrides: folderRoles)
             result.append(
                 Material(
-                    device: device, at: now,
+                    id: NewID.make("material:\(entry.path)"), device: device, at: now,
                     path: entry.path, isFolder: entry.isFolder, bookmark: io.makeBookmark(entry.path),
                     hash: entry.isFolder ? nil : try hashes[entry.path] ?? io.hash(entry.path), size: entry.size,
                     role: role, status: role == nil ? .unclassified : .classified

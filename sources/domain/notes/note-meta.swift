@@ -1,3 +1,4 @@
+import FolioCore
 import Foundation
 
 public struct NoteMeta: Equatable, Sendable {
@@ -10,7 +11,8 @@ public struct NoteMeta: Equatable, Sendable {
     public var math: MathSyntax
 
     public init(
-        id: UUID? = UUID(), kind: NoteKind = .free, sessionId: UUID? = nil, unitIds: [UUID] = [], examId: UUID? = nil, tags: [String] = [],
+        id: UUID? = NewID.make("note-meta"), kind: NoteKind = .free, sessionId: UUID? = nil, unitIds: [UUID] = [], examId: UUID? = nil,
+        tags: [String] = [],
         math: MathSyntax = .latex
     ) {
         self.id = id

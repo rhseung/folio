@@ -19,7 +19,7 @@ public struct Category: Entity {
     public var maxSharedCredits: Double?
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, name: String, group: String = "", isMajor: Bool = false,
+        id: UUID = NewID.make("category"), device: DeviceID, at date: Date, name: String, group: String = "", isMajor: Bool = false,
         parentId: UUID? = nil, minCredits: Double? = nil, maxCredits: Double? = nil, minCount: Int? = nil, rule: String? = nil
     ) {
         self.id = id

@@ -15,7 +15,8 @@ public struct ExamPlanItem: Codable, Sendable, Equatable, Identifiable {
     public var postponedFrom: LocalDate?
 
     public init(
-        id: UUID = UUID(), day: LocalDate, target: ExamPlanTarget, title: String = "", edited: Bool? = nil, postponedFrom: LocalDate? = nil
+        id: UUID = NewID.make("exam-plan-item"), day: LocalDate, target: ExamPlanTarget, title: String = "", edited: Bool? = nil,
+        postponedFrom: LocalDate? = nil
     ) {
         self.id = id
         self.day = day

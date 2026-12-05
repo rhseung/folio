@@ -24,7 +24,10 @@ public struct Assignment: Entity {
     public var lmsId: Int?
     public var memo: String
 
-    public init(id: UUID = UUID(), device: DeviceID, at date: Date, title: String, due: Date? = nil, source: AssignmentSource = .manual) {
+    public init(
+        id: UUID = NewID.make("assignment"), device: DeviceID, at date: Date, title: String, due: Date? = nil,
+        source: AssignmentSource = .manual
+    ) {
         self.id = id
         self.createdAt = date
         self.updatedAt = date

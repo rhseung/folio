@@ -264,15 +264,16 @@ final class Workspace {
 
     // 같은 dry run을 함께 쓰므로 각 액션은 앞의 액션이 남긴 course.json으로 검사된다. 노트의 글은 이어지지 않는다. dry run은
     // 파일을 쓰지 않으므로, 같은 노트를 다시 쓴 뒤의 편집은 디스크의 글로 검사된다.
-    func refusal(_ actions: [any Action]) -> (index: Int, reason: String)? {
+    // `seeds`는 액션마다의 제안 ID다. 적용할 때와 같은 씨앗으로 돌려야 뒤의 제안이 앞의 제안이 만든 항목을 찾는다.
+    func refusal(_ actions: [any Action], seeds: [UUID?] = []) -> (index: Int, reason: String)? {
         guard let ctx = checkContext() else { return actions.isEmpty ? nil : (0, String(localized: .workspaceNoGist)) }
         for (i, action) in actions.enumerated() {
-            do { try action.run(ctx) } catch { return (i, "\(error)") }
+            do { try NewID.seeded(by: seeds.indices.contains(i) ? seeds[i] : nil) { try action.run(ctx) } } catch { return (i, "\(error)") }
         }
         return nil
     }
 
-    func stagedRefusal(_ actions: [any Action]) -> (index: Int, reason: String)? {
+    func stagedRefusal(_ actions: [any Action], seeds: [UUID?] = []) -> (index: Int, reason: String)? {
         guard let gist else { return actions.isEmpty ? nil : (0, String(localized: .workspaceNoGist)) }
         let copy: StagedFolder
         do { copy = try StagedFolder(copying: gist.url) } catch { return (0, "\(error)") }
@@ -288,12 +289,14 @@ final class Workspace {
                 // 통과하지 못하고, 문제집을 먼저 적용한 뒤에 하나씩 적용해야 한다.
                 let staged = ActionProposal.stages(type(of: action).command) && !(action is any CollectionMaking)
                 do {
-                    if staged {
-                        try action.run(ctx)
-                    } else {
-                        let dry = ActionContext(gist: gist, device: device, now: now, calendar: calendar, dryRun: true)
-                        dry.drawsFigure = Self.drawsBeforeRunning
-                        try action.run(dry)
+                    try NewID.seeded(by: seeds.indices.contains(i) ? seeds[i] : nil) {
+                        if staged {
+                            try action.run(ctx)
+                        } else {
+                            let dry = ActionContext(gist: gist, device: device, now: now, calendar: calendar, dryRun: true)
+                            dry.drawsFigure = Self.drawsBeforeRunning
+                            try action.run(dry)
+                        }
                     }
                 } catch { return (i, "\(error)") }
             }
@@ -348,7 +351,7 @@ final class Workspace {
         ctx.unread = unread
         try ctx.refuseAppliedProposal()
         defer { show(ctx) }
-        try action.run(ctx)
+        try NewID.seeded(by: proposal?.id) { try action.run(ctx) }
         return ctx
     }
 

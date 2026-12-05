@@ -18,7 +18,7 @@ public struct LectureSplit: Equatable, Sendable {
         public var match: Match?
 
         public init(
-            id: UUID = UUID(), title: String, firstPage: Int, lastPage: Int, unit: UUID? = nil, isNew: Bool = false,
+            id: UUID = NewID.make("lecture-split"), title: String, firstPage: Int, lastPage: Int, unit: UUID? = nil, isNew: Bool = false,
             parent: UUID? = nil, match: Match? = nil
         ) {
             self.id = id
@@ -142,7 +142,7 @@ public struct LectureSplit: Equatable, Sendable {
             if sections[j].firstPage <= hi {
                 var rest = sections[j]
                 rest.firstPage = hi + 1
-                if sections[j].firstPage <= lo { rest.id = UUID() }
+                if sections[j].firstPage <= lo { rest.id = NewID.make("lecture-split") }
                 sections[j].lastPage = hi
                 sections.insert(rest, at: j + 1)
             }
@@ -165,7 +165,7 @@ public struct LectureSplit: Equatable, Sendable {
     // 이미 단원을 만드는 구획은 ID를 지키므로, 나중에 제목을 고쳐도 단원이 둘 생기지 않는다.
     public mutating func makeNew(_ i: Int, parent: UUID? = nil) {
         guard sections.indices.contains(i) else { return }
-        if !sections[i].isNew { sections[i].unit = UUID() }
+        if !sections[i].isNew { sections[i].unit = NewID.make("unit") }
         sections[i].isNew = true
         sections[i].parent = parent
         sections[i].match = nil

@@ -18,7 +18,7 @@ public struct Recording: Entity {
     public var hasAudio: Bool { audioTrashedAt == nil }
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at now: Date, sessionId: UUID?, file: String, duration: TimeInterval = 0,
+        id: UUID = NewID.make("recording"), device: DeviceID, at now: Date, sessionId: UUID?, file: String, duration: TimeInterval = 0,
         bookmarks: [TimeInterval] = [],
         pages: [PageVisit] = []
     ) {

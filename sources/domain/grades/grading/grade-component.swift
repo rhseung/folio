@@ -15,7 +15,8 @@ public struct GradeComponent: Entity {
     public var group: String?
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date, name: String, weight: Double, order: Int = 0, aggregation: Aggregation = .sum,
+        id: UUID = NewID.make("grade-component"), device: DeviceID, at date: Date, name: String, weight: Double, order: Int = 0,
+        aggregation: Aggregation = .sum,
         expectedCount: Int? = nil
     ) {
         self.id = id

@@ -117,7 +117,9 @@ extension CourseFile {
             }, uniquingKeysWith: { a, _ in a })
     }
 
-    public mutating func linkLab(_ number: Int, session: UUID, experiment: String, id: UUID = UUID(), device: DeviceID, at now: Date) {
+    public mutating func linkLab(
+        _ number: Int, session: UUID, experiment: String, id: UUID = NewID.make("sessions"), device: DeviceID, at now: Date
+    ) {
         let unit =
             units.first { $0.labNumber == number }?.id
             ?? {

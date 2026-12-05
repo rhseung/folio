@@ -1,5 +1,6 @@
 import ArgumentParser
 import FolioActions
+import FolioCore
 import FolioDomain
 import Foundation
 
@@ -31,7 +32,7 @@ extension MaterialCommand {
                 if let unit = c.file.units.first(where: { $0.title == title }) {
                     return LectureCut(unit: unit.id, firstPage: first, lastPage: last)
                 }
-                let id = made[title] ?? UUID()
+                let id = made[title] ?? NewID.make("unit")
                 made[title] = id
                 return LectureCut(unit: id, title: title, firstPage: first, lastPage: last)
             }

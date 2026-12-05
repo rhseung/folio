@@ -88,7 +88,7 @@ public struct Session: Entity {
         set { reviewNoteDraft = newValue ? true : nil }
     }
 
-    public init(id: UUID = UUID(), device: DeviceID, at now: Date, week: Int, date: Date) {
+    public init(id: UUID = NewID.make("session"), device: DeviceID, at now: Date, week: Int, date: Date) {
         self.id = id
         self.createdAt = now
         self.updatedAt = now

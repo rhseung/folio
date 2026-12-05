@@ -23,7 +23,7 @@ public struct Material: Entity {
     public var status: MaterialStatus
 
     public init(
-        id: UUID = UUID(), device: DeviceID, at date: Date,
+        id: UUID = NewID.make("material"), device: DeviceID, at date: Date,
         path: String, isFolder: Bool = false, bookmark: Data? = nil, hash: String? = nil, size: Int64? = nil,
         role: MaterialRole? = nil, kind: MaterialKind? = nil, status: MaterialStatus
     ) {

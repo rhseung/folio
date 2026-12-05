@@ -31,7 +31,7 @@ public struct Problem: Codable, Sendable, Equatable, Identifiable {
     public var english: ProblemEnglish?
 
     public init(
-        id: UUID = UUID(), number: String, parent: String? = nil, points: Double? = nil, page: Int? = nil, text: String = "",
+        id: UUID = NewID.make("problem"), number: String, parent: String? = nil, points: Double? = nil, page: Int? = nil, text: String = "",
         format: ProblemFormat = .written, options: [String] = [], answer: String? = nil, unitIds: [UUID] = [],
         solution: String? = nil, solutionPage: Int? = nil, lecturePages: [ProblemPage] = [], region: ProblemRegion? = nil,
         figures: [ProblemRegion] = [], size: ProblemSize? = nil, kind: ProblemKind? = nil, english: ProblemEnglish? = nil
