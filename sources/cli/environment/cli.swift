@@ -2,6 +2,7 @@ import ArgumentParser
 import FolioActions
 import FolioCore
 import FolioDomain
+import FolioIndex
 import FolioStorage
 import Foundation
 
@@ -58,6 +59,17 @@ enum CLI {
         #if os(macOS)
         ctx.drawsFigure = PageRender.figurePDF
         #endif
+        let gist = ctx.gist
+        let progress = isatty(STDERR_FILENO) == 1 && !options.json
+        ctx.searches = { request in
+            let index = try overrides == nil ? SearchStore.local(for: gist) : SearchStore(url: nil)
+            try index.refresh(gist) { done, total in
+                guard progress else { return }
+                FileHandle.standardError.write(
+                    Data((done < total ? "\r" + String(localized: .searchIndexing(done, total)) : "\r\u{1B}[2K").utf8))
+            }
+            return try index.search(request.words, kinds: request.kinds, courses: request.courses, limit: request.limit)
+        }
         return ctx
     }
 }

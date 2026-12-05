@@ -1,3 +1,4 @@
+import FolioActions
 import FolioStorage
 import Foundation
 
@@ -12,6 +13,21 @@ final class Pictures: @unchecked Sendable {
     private(set) var items: [Picture] = []
 
     @TaskLocal static var current: Pictures?
+
+    // 그림을 함께 돌려준 읽기의 결과에 그림을 놓은 곳을 적는다. MCP 안이면 이미지로 모으고, 아니면 --out 폴더에 쓴다.
+    static func placed<R>(_ result: R, _ read: [ReadPicture], out: String?, gist: URL) throws -> R {
+        guard let reading = result as? any PictureReading else { return result }
+        return try (place(reading, read, out: out, gist: gist) as? R) ?? result
+    }
+
+    private static func place<P: PictureReading>(_ reading: P, _ read: [ReadPicture], out: String?, gist: URL) throws -> P {
+        var reading = reading
+        let pictures = read.map { Picture(label: $0.label, file: $0.file, data: $0.data, mimeType: $0.mimeType) }
+        let placed = try hand(pictures, out: out, gist: gist)
+        reading.place(
+            Dictionary(zip(pictures.map(\.label), placed).compactMap { k, v in v.map { (k, $0) } }, uniquingKeysWith: { a, _ in a }))
+        return reading
+    }
 
     static func hand(_ pictures: [Picture], out: String?, gist: URL) throws -> [String?] {
         guard !pictures.isEmpty else { return [] }

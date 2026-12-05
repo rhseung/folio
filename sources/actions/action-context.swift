@@ -22,6 +22,8 @@ public final class ActionContext {
     // 그리지 못한 그림은 nil이다. 액션이 직접 그리게 한 것은 부르는 쪽이 미리 그려 넘기던 때에 `folio run`과 MCP 도구가
     // 그 일을 빠뜨려 문제집이 그림 없이 만들어졌기 때문이다.
     public var drawsFigure: ((String) -> Data?)?
+    // 검색 색인(FolioIndex)은 기기마다 둔 캐시라 이 모듈이 읽지 않는다. 색인을 가진 쪽(명령줄, 앱)이 넣는다.
+    public var searches: ((SearchRequest) throws -> [SearchHit])?
 
     // 앱이 읽지 못한 공유 문서의 파일 이름이다. 화면은 그 문서의 실제 값을 보이지 못했으므로, 화면에서 온 값으로 쓰면 보지 못한
     // 값을 덮어쓴다. 설정 화면은 설정 전체를 보내므로 읽지 못한 동안의 저장은 실제 파일을 기본값으로 바꾼다. 명령줄은 실행할

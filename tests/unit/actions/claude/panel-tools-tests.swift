@@ -1,10 +1,13 @@
+import CoreGraphics
 import FolioAI
 import FolioCore
 import FolioDomain
 import FolioFixtures
 import FolioStorage
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 @testable import FolioActions
 
@@ -44,7 +47,8 @@ struct PanelToolsTests {
         for name in ["exam_add", "note_edit", "unit_show", "today", "assignment_list"] { #expect(names.contains(name), "\(name)") }
         let panel = Set(
             (Actions.all.filter { $0.spec.panel }.map { ToolCatalog.name($0.command) })
-                + Queries.all.filter { $0.spec.panel }.map { ToolCatalog.name($0.spec.command) })
+                + Queries.all.filter { $0.spec.panel }.map { ToolCatalog.name($0.spec.command) }
+                + [ToolCatalog.searchTool, ToolCatalog.runTool])
         #expect(names == panel)
     }
 
@@ -133,5 +137,94 @@ struct PanelToolsTests {
         let listed = box.call("note_list", input: ["course": "EC4207"])
         #expect(!listed.isError && !text(listed).contains("proposed"), "\(text(listed))")
         #expect(box.proposals().isEmpty)
+    }
+
+    // MARK: Any action and reads made for the panel
+
+    func graphTheory(_ gist: URL) throws -> CourseStore {
+        try #require(try GISTStore(url: gist).courseStores().first { $0.url.lastPathComponent.hasPrefix("EC4207") })
+    }
+
+    @Test func actionSearchListsWhatTheFinderRanksAndActionRunCallsIt() throws {
+        let gist = try Fixture.standard.copyToTemp()
+        let box = PanelTools(
+            gist: gist, device: device, gradesUnlocked: { true },
+            finds: { _, specs, _ in
+                ["no such", "exam add", "exam list"].filter { c in specs.contains { $0.command == c } }
+            })
+        let found = box.call(ToolCatalog.searchTool, input: ["query": "시험", "limit": .number(1e300)])
+        #expect(!found.isError, "\(text(found))")
+        let listed = try JSONDecoder().decode(JSONValue.self, from: Data(text(found).utf8))
+        guard case .array(let hits) = listed else { Issue.record("not a list"); return }
+        #expect(hits.map { $0["command"] } == [.string("exam add"), .string("exam list")])
+        #expect(hits.allSatisfy { $0["inputSchema"] != nil })
+        #expect(box.call(ToolCatalog.searchTool, input: ["query": " "]).isError)
+
+        let read = box.call(ToolCatalog.runTool, input: ["action": "folio exam list", "input": ["course": "EC4207"]])
+        #expect(!read.isError, "\(text(read))")
+        let wrote = box.call(ToolCatalog.runTool, input: ["action": "exam_add", "input": ["course": "EC4207", "title": "Quiz 9"]])
+        #expect(!wrote.isError, "\(text(wrote))")
+        #expect(box.proposals().map(\.command) == ["exam add"])
+        #expect(box.call(ToolCatalog.runTool, input: ["action": "no such"]).isError)
+        #expect(box.call(ToolCatalog.runTool, input: ["action": "exam list", "input": "EC4207"]).isError)
+    }
+
+    @Test func theNoteFormatGuideComesAsPlainText() throws {
+        let out = tools(try Fixture.standard.copyToTemp()).call("note_format", input: [:])
+        #expect(!out.isError)
+        #expect(!text(out).hasPrefix("\"") && text(out).contains("\n"))
+    }
+
+    @Test func searchReadsTheIndexTheAppGivesAndNotTheStagedCopy() throws {
+        final class Asked: @unchecked Sendable {
+            var requests: [(SearchRequest, URL)] = []
+        }
+        let asked = Asked()
+        let gist = try Fixture.standard.copyToTemp()
+        let box = PanelTools(
+            gist: gist, device: device, gradesUnlocked: { true },
+            configure: { ctx in
+                let root = ctx.gist.url
+                ctx.searches = { request in
+                    asked.requests.append((request, root))
+                    return []
+                }
+            })
+        #expect(!box.call("exam_add", input: ["course": "EC4207", "title": "Quiz 9"]).isError)
+        let out = box.call("search", input: ["words": "매칭", "course": ["EC4207"], "kind": ["note"]])
+        #expect(!out.isError, "\(text(out))")
+        let (request, root) = try #require(asked.requests.first)
+        #expect(request.words == "매칭" && request.kinds == [.note] && request.courses?.count == 1 && request.limit == 60)
+        #expect(root.standardizedFileURL == gist.standardizedFileURL)
+
+        let nowhere = tools(gist).call("search", input: ["words": "매칭"])
+        #expect(nowhere.isError)
+    }
+
+    @Test func aNotesPicturesComeAsImagesAfterTheirLabels() throws {
+        let gist = try Fixture.standard.copyToTemp()
+        let store = try graphTheory(gist)
+        let ctx = try #require(
+            CGContext(
+                data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let png = NSMutableData()
+        let dest = try #require(CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, try #require(ctx.makeImage()), nil)
+        #expect(CGImageDestinationFinalize(dest))
+        let path = try store.addNoteAsset(named: "board.png", data: png as Data)
+        let note = try #require(try store.notes().first)
+        try (try store.read(note) + "\n![칠판](\(path))\n").write(to: note.url, atomically: true, encoding: .utf8)
+
+        let out = tools(gist).call(
+            "note_images", input: ["course": "EC4207", "note": .string(try #require(store.coursePath(of: note.url)))])
+        #expect(!out.isError, "\(text(out))")
+        guard let at = out.content.firstIndex(where: { if case .image = $0 { true } else { false } }), at > 0,
+            case .text(let label, _) = out.content[at - 1], case .image(_, let type, _) = out.content[at]
+        else {
+            Issue.record("no image"); return
+        }
+        #expect(label == "Notes/assets/board.png" && type == "image/jpeg")
+        #expect(text(out).contains("\"image\":\"Notes/assets/board.png\""))
     }
 }

@@ -2,6 +2,7 @@ import FolioAI
 import FolioActions
 import FolioCore
 import FolioDomain
+import FolioIndex
 import FolioStorage
 import Foundation
 
@@ -52,9 +53,26 @@ extension Workspace {
         #endif
         guard let gist else { return nil }
         let unlocked = gradesUnlocked
+        // 검색은 답이 쌓은 제안의 사본이 아니라 이 기기의 색인으로 읽으므로, 사본의 맥락에도 실제 폴더를 넘긴다.
         return PanelTools(
             gist: gist.url, device: device, calendar: calendar, gradesUnlocked: { unlocked },
-            configure: { $0.drawsFigure = Self.drawsBeforeRunning })
+            configure: { ctx in
+                ctx.drawsFigure = Self.drawsBeforeRunning
+                ctx.searches = { request in
+                    let index = try SearchStore.local(for: gist)
+                    try index.refresh(gist)
+                    return try index.search(request.words, kinds: request.kinds, courses: request.courses, limit: request.limit)
+                }
+            },
+            finds: { request, specs, limit in
+                let entries = specs.map {
+                    CommandFinder.Entry(
+                        path: $0.command, abstract: $0.summary, phrases: $0.phrases.joined(separator: " · "),
+                        body: $0.examples.joined(separator: "\n"))
+                }
+                let asked = CommandFinder.request(request, synonyms: ToolCatalog.synonyms)
+                return CommandFinder.rank(asked, in: entries, limit: limit).map { entries[$0.index].path }
+            })
     }
 
     func action(_ proposal: ActionProposal) -> (any Action)? {

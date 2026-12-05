@@ -5,15 +5,15 @@
 ## 도구
 
 - `folio mcp`는 모든 쓰기 액션과 읽기 명령을 표준 입출력 MCP 도구로 연다. 도구 결과의 JSON은 한 줄로 줄이고 null, 빈 배열, 빈 객체를 뺀다.
-- 도구 정의는 질문마다 함께 가므로 `--propose`에는 과목 대화에 쓰는 도구만 연다(액션과 읽기 선언은 `panel: true`, 손 읽기 명령은 `HandRead.panel`). 나머지에는 범용 도구 두 개로 닿는다. `action_search`는 `folio help <하고 싶은 일>`의 검색으로 명령과 입력 형식(JSON Schema)을 찾고, `action_run`은 명령 이름과 JSON 입력으로 그 명령의 도구를 그대로 부른다. 그래서 `--propose`의 쓰기는 제안이 되고, 성적 잠금은 명령 자신이 지킨다. 터미널의 `folio mcp`에도 같은 두 도구가 있다.
+- 도구 정의는 질문마다 함께 가므로 `--propose`에는 과목 대화에 쓰는 도구만 연다(액션과 읽기 선언은 `panel: true`, 손 읽기 명령은 `HandRead.panel`). 나머지에는 범용 도구 두 개(`ToolCatalog.general`)로 닿는다. `action_search`는 `folio help <하고 싶은 일>`과 같은 순위(`CommandFinder`, FolioIndex)로 명령과 입력 형식(JSON Schema)을 찾고, `action_run`은 명령 이름과 JSON 입력으로 그 명령의 도구를 그대로 부른다. 그래서 `--propose`의 쓰기는 제안이 되고, 성적 잠금은 명령 자신이 지킨다. 터미널의 `folio mcp`에도 같은 두 도구가 있다.
 - 손 명령 `add`(빠른 추가 한 줄)는 MCP에서 쓰기 도구로 연다(`MCPServer.builds`).
 
 ## 제안 단계
 
 - 앱의 Claude 패널은 쓰기를 제안으로만 받는다(`docs/axes.md` "제안"). Claude Code 경로는 `folio mcp --propose`를 붙이고, API 키 경로는 앱이 도구를 직접 돌린다(`PanelTools`, #477). iPad와 iPhone은 하위 프로세스를 띄울 수 없기 때문이다.
 - 두 경로는 같은 선언에서 같은 도구를 만든다. 도구 목록과 입력 스키마(`ToolCatalog`), 이름으로 항목 찾기(`Resolver`), 제안 사본(`ProposalStage`)은 `FolioActions`에 있고, `folio mcp`는 그 위에 MCP 형식과 명령줄 실행만 얹는다.
-- `PanelTools`에는 아직 손 읽기 명령(`material read`, `note images` 등)과 `action_search`, `action_run`이 없다. #477에서 읽기 선언으로 옮긴 뒤 연다.
-- 제안 단계는 한 답(`--propose`는 질문마다 새 프로세스, `PanelTools`는 답마다 새 값)의 제안을 GIST 폴더의 임시 사본(`StagedFolder`, APFS 복제)에 차례로 실제로 실행해 쌓는다(`ProposalStage`). 다음 쓰기의 미리 실행과 읽기가 그 사본에서 돌아서, `unit add` 뒤의 `unit pages add`, `note add` 뒤의 `note edit`이 제안 단계에서 통과하고, 읽은 결과의 그 항목에는 `proposed`가 붙는다. 사본에 없는 이 기기의 색인을 읽는 `search`는 `HandRead.staged`로 뺀다.
+- `PanelTools`는 읽기 선언과 액션만 돌리므로 패널에 여는 손 읽기 명령은 읽기 선언으로 둔다(`material read`, `note images`, `note format`, `search`). FolioActions가 직접 못 쓰는 것은 부르는 쪽이 넣는다. 검색 색인은 `ActionContext.searches`, `action_search`의 순위는 `PanelTools`의 `finds`다. 그림은 결과의 `PictureReading`으로 넘기고, 패널은 이미지 블록, 명령줄은 `--out` 폴더의 파일, MCP는 image content로 준다. 그려 보기(`note figure render`, `note widget render`)는 아직 명령줄에만 있다(#477).
+- 제안 단계는 한 답(`--propose`는 질문마다 새 프로세스, `PanelTools`는 답마다 새 값)의 제안을 GIST 폴더의 임시 사본(`StagedFolder`, APFS 복제)에 차례로 실제로 실행해 쌓는다(`ProposalStage`). 다음 쓰기의 미리 실행과 읽기가 그 사본에서 돌아서, `unit add` 뒤의 `unit pages add`, `note add` 뒤의 `note edit`이 제안 단계에서 통과하고, 읽은 결과의 그 항목에는 `proposed`가 붙는다. 사본에 없는 이 기기의 색인을 읽는 `search`는 `LocalIndexRead`로 뺀다.
 - 사본 안에서는 `CoordinatedFile`이 사본 밖으로 가는 쓰기를 막는다.
 - 폴더만으로는 실패하는 제안은 기대는 앞 제안의 번호(`ActionProposal.after`)를 지닌다. 패널은 그 제안이 적용되기 전에는 따로 적용하지 않고(`ChatMessage.waiting`), 모두 적용은 같은 사본 검사(`Workspace.stagedRefusal`)로 차례대로 확인한다.
 - 패널의 제안 카드는 그림을 노트에서처럼 지금 모양(라이트나 다크)으로 보인다.
@@ -23,6 +23,6 @@
 
 ## 자료 읽기(#85)
 
-- `material read`(PDF의 쪽 글과 쪽 그림), `recording transcript`(받아쓰기), `note images`(노트의 그림)는 패널과 터미널의 `folio mcp`가 함께 쓰고, 그림은 MCP image content로 준다. 터미널에서는 `--out <폴더>`(GIST 폴더 밖)에 쓴다. 읽기라 액션이 아니고 아무것도 쓰지 않는다.
+- `material read`(PDF의 쪽 글과 쪽 그림), `recording transcript`(받아쓰기), `note images`(노트의 그림)는 패널과 터미널의 `folio mcp`가 함께 쓰고, 그림은 MCP image content로 준다. 터미널에서는 `--out <폴더>`(GIST 폴더 밖)에 쓴다. 읽기 선언이고 아무것도 쓰지 않는다.
 - 한 번에 주는 양은 `ReadingLimit`이 정하고, 넘으면 잘라서 다음 범위를 알려 준다.
 - 쪽 글의 규칙(그림 자리 문자 U+FFFC 빼기, 첫 네 줄 중 가장 큰 글자를 제목으로)은 `PageText` 하나이고, PDFKit 읽기와 그림 줄이기는 `FolioStorage`의 `PDFPages`다.
