@@ -78,6 +78,8 @@ targets:
         INFOPLIST_FILE: app/resources/info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: Folio
+        # HTTPS 말고는 암호화를 쓰지 않으므로 수출 규정 면제다. 이 키가 없으면 TestFlight가 빌드마다 묻고 그동안 배포하지 않는다.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_NSFaceIDUsageDescription: 성적을 보기 전에 본인인지 확인합니다.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: 강의를 녹음하고 받아쓰기 위해 마이크를 씁니다.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: 녹음한 강의를 기기 안에서 글로 받아씁니다.
