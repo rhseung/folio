@@ -1,3 +1,4 @@
+import FolioCore
 import FolioDomain
 import SwiftUI
 
@@ -27,5 +28,8 @@ struct ScreenView: View {
             }
         }
         .environment(\.place, entry)
+        .onChange(of: entry.link.kind, initial: true) { _, kind in
+            Breadcrumbs.shared.mark("screen \(kind.rawValue)")  // strings: data, breadcrumb
+        }
     }
 }

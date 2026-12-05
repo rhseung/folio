@@ -1,3 +1,4 @@
+import FolioCore
 import FolioDomain
 import FolioStorage
 import Foundation
@@ -128,7 +129,7 @@ final class FolderRefresher {
             reading = false
             guard let workspace = self.workspace else { return }
             if workspace.gist?.url == gist.url, workspace.shown == before {
-                if workspace.show(read) {
+                if Breadcrumbs.shared.during("refresh", { workspace.show(read) }) {  // strings: data, breadcrumb
                     workspace.reread([.folder, .notes, .study])
                     workspace.recoverRecordings()
                 }

@@ -104,7 +104,7 @@ FolioGen  ->  FolioActions   (액션 목록과 CLI 명령, 명령 트리를 쓴�
 
 | 모듈 | 맡는 일 | 하지 않는 일 |
 | --- | --- | --- |
-| `FolioCore` | 학업 낱말이 없는 바탕 타입: `Entity`와 `DeviceID`, `LocalDate`, `ClockText`, `WeekdayLetters`, `JSONValue`, `LogEvent`, `StatusTone`, `Korean`, `ContentHash`, `TextDiff`, `FileNameParts`. 쓰는 파일마다 `import FolioCore`를 적는다 | 과목이나 성적표 같은 엔티티를 아는 타입, 파일 입출력, UI. 모델 규칙 엔진은 규칙마다 `World`를 받으므로 Domain에 둔다 |
+| `FolioCore` | 학업 낱말이 없는 바탕 타입: `Entity`와 `DeviceID`, `LocalDate`, `ClockText`, `WeekdayLetters`, `JSONValue`, `LogEvent`, `StatusTone`, `Korean`, `ContentHash`, `TextDiff`, `FileNameParts`, 멈춤 감시(`HangWatch`, `Breadcrumbs`). 쓰는 파일마다 `import FolioCore`를 적는다 | 과목이나 성적표 같은 엔티티를 아는 타입, 파일 입출력, UI. 모델 규칙 엔진은 규칙마다 `World`를 받으므로 Domain에 둔다 |
 | `FolioDomain` | 모델 규칙 엔진(`Model`, `Document`, `World`), 엔티티, 값 타입, 표준 구조 규칙, 성적·GPA·복습 계산, 모든 데이터 규칙. 디스크에서 읽은 내용은 `FolderTree` 같은 값으로 받는다 | 파일 입출력, UI, 네트워크 |
 | `FolioStorage` | GIST 폴더 읽기와 쓰기, JSON 스키마 버전과 마이그레이션, 원자적 쓰기, 기기별 로그, 파일 추적 | 규칙 판단. 판단은 Domain에 맡긴다 |
 | `FolioMarkdown` | 마크다운 파서와 확장 문법, frontmatter, HTML 렌더러, 제목 판단(`NoteOutline`), 편집 보기의 입력 규칙(`editing/`, Mac과 iPad가 함께 쓰는 순수 함수). 세부는 `docs/notes.md` | 다른 Folio 모듈에 의존 |

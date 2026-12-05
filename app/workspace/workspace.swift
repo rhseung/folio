@@ -116,7 +116,7 @@ final class Workspace {
     // 다음 줄에서 읽은 값을 쓰므로 main actor에서 읽는다. 앱 밖의 변경은 `FolderRefresher`가 main actor 밖에서 읽는다.
     func reload() {
         guard let gist else { return }
-        let reading = gist.read()
+        let reading = Breadcrumbs.shared.during("reload") { gist.read() }  // strings: data, breadcrumb
         show(reading)
         reread([.folder, .notes, .study])
         recoverRecordings()
@@ -374,7 +374,9 @@ final class Workspace {
         ctx.unread = unread
         try ctx.refuseAppliedProposal()
         defer { show(ctx) }
-        try writes.run { try NewID.seeded(by: proposal?.id) { try action.run(ctx) } }
+        try Breadcrumbs.shared.during("action \(type(of: action))") {  // strings: data, breadcrumb
+            try writes.run { try NewID.seeded(by: proposal?.id) { try action.run(ctx) } }
+        }
         return ctx
     }
 

@@ -8,6 +8,9 @@ public struct DiagnosticStore: Sendable {
     public init(url: URL) { self.url = url }
 
     static let prefix = "report-"  // strings: data, file name
+    // 앱이 잡은 멈춤은 자주 생기므로 따로 이름을 붙여 오래된 것부터 지운다(`prune`).
+    static let hangPrefix = "report-hang-"  // strings: data, file name
+    public static let hangLimit = 100
     var seenURL: URL { url.appending(path: "seen.json") }
 
     struct Seen: Codable {
@@ -19,8 +22,17 @@ public struct DiagnosticStore: Sendable {
         guard !records.isEmpty else { return }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         for record in records {
-            try Self.encoder.encode(record).write(to: url.appending(path: "\(Self.prefix)\(record.id).json"), options: .atomic)
+            let prefix = record.source == .watchdog ? Self.hangPrefix : Self.prefix
+            try Self.encoder.encode(record).write(to: url.appending(path: "\(prefix)\(record.id).json"), options: .atomic)
         }
+    }
+
+    // 앱이 잡은 멈춤은 최근 `hangLimit`개만 둔다. 이름에 시각이 없으므로 만든 시각으로 고른다.
+    public func prune(keepingHangs limit: Int = DiagnosticStore.hangLimit) {
+        let hangs = files().filter { $0.lastPathComponent.hasPrefix(Self.hangPrefix) }
+        guard hangs.count > limit else { return }
+        let made = { (file: URL) in (try? file.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast }
+        for file in hangs.sorted(by: { made($0) > made($1) }).dropFirst(limit) { try? FileManager.default.removeItem(at: file) }
     }
 
     // 호출 스택은 프레임마다 한 단씩 깊어지므로, 들여 쓰면 깊은 줄마다 수백 칸의 공백이 붙어 줄인 보고도 5MB가 됐다. 그래서

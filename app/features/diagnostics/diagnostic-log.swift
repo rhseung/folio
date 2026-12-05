@@ -12,6 +12,7 @@ final class DiagnosticLog {
     private(set) var seenThrough: Date?
     @ObservationIgnored private let store: DiagnosticStore?
     @ObservationIgnored private var collector: Collector?
+    @ObservationIgnored private var hangWatch: HangWatch?
 
     // 테스트, 미리보기, 렌더는 저장소를 넘기지 않는 한 이 Mac의 보고를 읽지 않는다(`LocalFolders`). 픽스처로 돌린 앱(창
     // 스냅숏 포함)이 앱 정보 탭을 열면 사용자의 보고를 본 것으로 표시하므로, 그 실행은 자기 임시 폴더를 쓴다.
@@ -34,6 +35,45 @@ final class DiagnosticLog {
         let collector = Collector { [weak self] records in Task { @MainActor in self?.receive(records) } }
         MXMetricManager.shared.add(collector)
         self.collector = collector
+        let (appVersion, osVersion) = (Self.appVersion, Self.osVersion)
+        let watch = HangWatch.mainThread { [weak self] hang in
+            let ended = Date()
+            Task {
+                let record = await DeepStack.run {
+                    HangReport.record(hang, ended: ended, appVersion: appVersion, osVersion: osVersion)
+                }
+                await self?.add(record)
+            }
+        }
+        watch.start()
+        hangWatch = watch
+        NotePreviewPage.longTask = { [weak self] milliseconds, during in self?.webHang(milliseconds: milliseconds, during: during) }
+    }
+
+    nonisolated static var appVersion: String { ReleaseNotes.appVersion.description }
+    nonisolated static var osVersion: String { ProcessInfo.processInfo.operatingSystemVersionString }
+
+    // 노트 미리보기의 페이지가 알린 긴 작업이다. 그 프로세스는 앱의 감시가 보지 못한다.
+    func webHang(milliseconds: Int, during: [String]) {
+        guard hangWatch != nil, milliseconds >= Int(HangWatch.nanoseconds(HangWatch.threshold) / 1_000_000) else { return }
+        let (crumbs, active) = Breadcrumbs.shared.snapshot()
+        let context = HangReport.Context(crumbs: crumbs, active: active, appVersion: Self.appVersion, osVersion: Self.osVersion)
+        add(
+            HangReport.web(
+                duration: .milliseconds(milliseconds), during: during, reported: HangWatch.uptime(), ended: Date(), context: context))
+    }
+
+    // 멈춤은 자주 생기므로 모든 보고를 다시 읽지 않고 받은 것만 더한다. 파일은 main actor 밖에서 쓴다.
+    func add(_ record: DiagnosticRecord) {
+        guard let store, !record.events.isEmpty else { return }
+        records.insert(
+            record, at: records.firstIndex { ($0.span.end, $0.received) < (record.span.end, record.received) } ?? records.endIndex)
+        let hangs = records.indices.filter { records[$0].source == .watchdog }
+        for index in hangs.dropFirst(DiagnosticStore.hangLimit).reversed() { records.remove(at: index) }
+        Task.detached(priority: .utility) {
+            try? store.add([record])
+            store.prune()
+        }
     }
 
     func receive(_ new: [DiagnosticRecord]) {
@@ -50,7 +90,7 @@ final class DiagnosticLog {
 
     func isNew(_ record: DiagnosticRecord) -> Bool { seenThrough.map { record.received > $0 } ?? true }
 
-    var unseen: [DiagnosticRecord] { records.filter(isNew) }
+    var unseen: [DiagnosticRecord] { records.filter { $0.notifies && isNew($0) } }
 
     func markSeen() {
         guard let store, let latest = records.map(\.received).max(), latest != seenThrough else { return }

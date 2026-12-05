@@ -29,6 +29,18 @@ struct DiagnosticsModelTests {
         #expect(try fixtureWorkspace().diagnostics.records.isEmpty)
     }
 
+    // 앱이 잡은 멈춤은 자주 생기므로 목록에만 오르고 오늘 화면에 알리지 않는다. 저장은 main actor 밖에서 하므로 기다린다.
+    @Test func caughtHangsListWithoutTheNotice() async throws {
+        let (model, store) = try model()
+        let caught = HangWatch.Hang(began: 0, duration: .milliseconds(420), samples: [])
+        model.log.add(HangReport.record(caught, ended: Self.now, appVersion: "0.7.25", osVersion: "macOS"))
+        #expect(model.newCount == 0)
+        #expect(model.rows.map(\.title) == [DiagnosticEvent.Kind.hang.label])
+        #expect(model.rows.first?.detail == "0.42 sec, " + String(localized: .diagnosticsVersion("0.7.25")))
+        for _ in 0..<50 where store.all().isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(store.all().map(\.source) == [.watchdog])
+    }
+
     @Test func newReportsRaiseTheNoticeUntilSeen() throws {
         let (model, _) = try model()
         #expect(model.newCount == 0)

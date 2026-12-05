@@ -193,6 +193,7 @@ export function preview({ typeset, redraw, layoutNow }) {
     });
   };
   addEventListener("scroll", report, { passive: true });
+  const longTasks = watchLongTasks();
 
   return {
     // 편집기에서 입력할 때 페이지의 나머지 부분과 실행 중인 위젯 페이지를 건드리지 않도록, HTML이 바뀐 블록만 다시 만든다.
@@ -249,6 +250,7 @@ export function preview({ typeset, redraw, layoutNow }) {
         }
       });
       report();
+      longTasks.rendered();
     },
 
     jump(line) {
@@ -295,4 +297,29 @@ export function preview({ typeset, redraw, layoutNow }) {
       }
     },
   };
+}
+
+// 노트 미리보기는 WebContent 프로세스에서 그리므로 앱의 멈춤 감시(main thread)가 보지 못한다. 그래서 페이지가 자기 main
+// thread가 막힌 시간을 재서 앱에 알린다. WebKit은 Long Tasks API(`longtask`)를 지원하지 않아서, 50ms마다 도는 타이머가 늦게
+// 돈 만큼을 막힌 시간으로 본다. 앱의 감시와 같은 250ms부터 알린다.
+function watchLongTasks() {
+  const tick = 50, threshold = 250;
+  let last = performance.now(), scrolled = -Infinity, rendered = -Infinity;
+  addEventListener("scroll", () => { scrolled = performance.now(); }, { passive: true });
+  // 보이지 않는 페이지의 타이머는 WebKit이 늦춰 돌리므로 그 사이는 막힌 것이 아니다.
+  document.addEventListener("visibilitychange", () => { last = performance.now(); });
+  setInterval(() => {
+    const now = performance.now();
+    const blocked = now - last - tick;
+    last = now;
+    // 1분이 넘는 틈은 기기가 잠들었던 시간이다.
+    if (document.visibilityState !== "visible" || blocked < threshold || blocked > 60000) return;
+    // 막힌 동안에는 이벤트가 돌지 않으므로, 막히기 바로 전(0.5초 안)에 하던 일을 그때 하던 일로 본다.
+    const recent = (at) => now - blocked - at < 500;
+    const during = [];
+    if (recent(scrolled)) during.push("scroll");
+    if (recent(rendered)) during.push("render");
+    post({ type: "longTask", ms: Math.round(blocked), during });
+  }, tick);
+  return { rendered: () => { rendered = performance.now(); } };
 }
