@@ -936,6 +936,17 @@
         }
       }
     },
+    "claude.context.dropped-count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 뺌"
+          }
+        }
+      }
+    },
     "claude.context.images": {
       "extractionState": "manual",
       "localizations": {

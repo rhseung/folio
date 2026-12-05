@@ -132,6 +132,10 @@ final class ClaudeModel {
         String(localized: .claudeContextTokens(built.included.map(ContextBuilder.estimate).reduce(0, +).formatted()))
     }
 
+    func droppedCount(_ built: BuiltContext) -> String? {
+        built.dropped.isEmpty ? nil : String(localized: .claudeContextDroppedCount(built.dropped.count))
+    }
+
     var chatOptions: [SelectOption<UUID?>] {
         let waiting = Dictionary(waitingChats.map { ($0.id, $0.count) }, uniquingKeysWith: { a, _ in a })
         return [SelectOption(id: UUID?.none, label: String(localized: .claudeNewChat))]
