@@ -26,7 +26,7 @@ struct PlanDayCard: View {
                         }
                     }
                     .layoutPriority(1)
-                    .opens(model.destination(row, stage: nil) == nil ? nil : { open(row) })
+                    .opens(model.destination(row, step: nil) == nil ? nil : { open(row) })
                     if row.isLate { Badge(String(localized: .planLate), tone: .warning) }
                     Spacer(minLength: Theme.Space.s)
                     PlanDots(row: row)
@@ -39,7 +39,7 @@ struct PlanDayCard: View {
     }
 
     func open(_ row: PlanRow) {
-        switch model.destination(row, stage: nil) {
+        switch model.destination(row, step: nil) {
         case .link(let link, let beside):
             openLink(link, beside: beside, course: row.courseId)
         case .solve(let request): openLink.solve(request)

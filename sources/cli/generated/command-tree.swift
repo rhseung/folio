@@ -106,6 +106,7 @@ extension ExamCommand.Plan {
         GeneratedCommands.ExamPlanMove.self,
         GeneratedCommands.ExamPlanPostpone.self,
         GeneratedCommands.ExamPlanRemove.self,
+        GeneratedCommands.ExamPlanRename.self,
         GeneratedCommands.ExamPlanSplit.self,
     ])
 }

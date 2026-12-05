@@ -24,6 +24,7 @@ struct PlanBlock: View {
             }
             .confirming($model.pending)
             .sheet(item: $model.joining) { PlanJoinSheet(model: $0) }
+            .sheet(item: $model.renaming) { PlanRenameSheet(model: $0) }
         }
     }
 

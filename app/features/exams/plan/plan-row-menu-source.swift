@@ -41,6 +41,8 @@ struct PlanRowMenuSource: ItemMenuSource {
             } else {
                 MenuRow(command, .menuDone, "checkmark.circle", .check(on) { model.setDone(row.steps.map(\.item), $0, in: row) })
             }
+        case .rename:
+            MenuRow(command, .planMenuRename, "pencil", .action { model.rename(row) })
         case .join:
             MenuRow(
                 command, row.kind.isJoined ? .planMenuJoinEdit : .planMenuJoin, "square.stack", disabled: !model.canJoin(row),

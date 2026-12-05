@@ -79,6 +79,15 @@ extension Exam {
         }
     }
 
+    // 이름을 붙인 항목은 다시 놓을 때 새 항목으로 바뀌어 이름을 잃지 않도록 옮긴 항목으로 남긴다. 빈 이름은 이름을 지운다.
+    public mutating func renamePlan(_ items: [UUID], to title: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        for i in plan.indices where items.contains(plan[i].id) {
+            plan[i].rowTitle = title.isEmpty ? nil : title
+            plan[i].edited = true
+        }
+    }
+
     // 뺀 항목을 계획에 되돌린다. 날을 주지 않으면 뺄 때의 날에 둔다. 날을 고르면 옮긴 항목처럼 다시 놓아도 그 날에 남는다.
     public mutating func restorePlan(_ items: [UUID], to day: LocalDate?) {
         for i in plan.indices where items.contains(plan[i].id) { plan[i].removed = nil }
@@ -169,21 +178,28 @@ extension CourseStudy {
     // 시험 하나의 줄이다. 같은 노트의 같은 날 단계가 한 줄이고, 못 하고 지난 단계는 오늘 줄에 얹힌다.
     public func planRows(of exam: Exam) -> [PlanRow] {
         struct Key: Hashable {
-            var target: UUID
+            var target: String
             var day: LocalDate
         }
         let order = Dictionary(file.examNotes(of: exam).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         var rows: [Key: PlanRow] = [:]
         var keys: [Key] = []
+        var names: [Key: String] = [:]
         for item in exam.plan where !item.isRemoved {
             let progress = progress(of: item)
             let done = progress.isDone
             let day = item.shownDay(today: today, done: done)
             // 노트의 단계는 노트로 묶고, 그 밖의 항목은 항목마다 한 줄이다.
             // 묶은 문제풀이는 노트를 넘어 한 줄이고, 정독은 노트마다의 줄에 남는다.
+            // 이름을 붙인 노트 단계는 같은 날 같은 이름끼리 노트를 넘어 한 줄이다.
             let joined = joinedBooklet(of: item)
-            let key = Key(target: joined?.id ?? (item.target.kind == .note ? item.target.id ?? item.id : item.id), day: day)
-            let step = PlanRow.Step(item: item.id, stage: item.target.stage, progress: progress)
+            let named = item.target.kind == .note && joined == nil ? item.rowTitle : nil
+            let target =
+                named.map { "title:\($0)" }
+                ?? (joined?.id ?? (item.target.kind == .note ? item.target.id ?? item.id : item.id)).uuidString
+            let key = Key(target: target, day: day)
+            let note = item.target.kind == .note ? item.target.id : nil
+            let step = PlanRow.Step(item: item.id, stage: item.target.stage, progress: progress, note: note)
             let late = item.lateFrom(today: today, done: done)
             if var row = rows[key] {
                 row.steps.append(step)
@@ -201,8 +217,9 @@ extension CourseStudy {
             let unit = item.target.kind == .makeNote ? item.target.id.flatMap { id in file.units.first { $0.id == id } } : nil
             rows[key] = PlanRow(
                 id: "\(exam.id)-\(key.target)-\(day)", courseId: file.course.id, examId: exam.id, kind: kind,
-                title: joined.map { file.bookletTitle(note: $0.noteId, kind: $0.kind) } ?? rowTitle(of: item),
+                title: joined.map { file.bookletTitle(note: $0.noteId, kind: $0.kind) } ?? defaultTitle(of: item),
                 subject: unit?.title, day: day, lateFrom: late, steps: [step])
+            if let named { names[key] = named }
             keys.append(key)
         }
         func position(_ row: PlanRow) -> Int {
@@ -211,12 +228,30 @@ extension CourseStudy {
             case .wrong, .makeNote, .mock, .custom: 0
             }
         }
-        return keys.compactMap { rows[$0] }.map { row in
+        func noteTitle(_ id: UUID?) -> String { id.flatMap { id in file.notes.first { $0.id == id } }?.title ?? "" }
+        return keys.compactMap { key in rows[key].map { (key, $0) } }.map { key, row in
             var row = row
-            row.steps.sort { ($0.stage ?? .read) < ($1.stage ?? .read) }
-            if case .note = row.kind {
-                (row.title, row.topic) = PlanRow.task(note: row.title, stages: row.steps.compactMap(\.stage))
+            row.steps.sort { a, b in
+                (a.note.flatMap { order[$0] } ?? Int.max, a.stage ?? .read) < (b.note.flatMap { order[$0] } ?? Int.max, b.stage ?? .read)
             }
+            guard case .note = row.kind else { return row }
+            let task = PlanRow.task(note: row.title, stages: row.steps.compactMap(\.stage))
+            guard let name = names[key] else {
+                (row.title, row.topic) = task
+                return row
+            }
+            row.title = name
+            guard row.spansNotes else {
+                row.topic = task.topic
+                return row
+            }
+            // 묶은 줄은 노트를 번호로 부른다. 번호가 없는 노트는 이름 그대로다.
+            for i in row.steps.indices {
+                let title = noteTitle(row.steps[i].note)
+                row.steps[i].name = PlanRow.numbered(title)?.number ?? title
+            }
+            var seen: Set<String> = []
+            row.topic = row.steps.compactMap(\.name).filter { seen.insert($0).inserted }.joined(separator: ", ")
             return row
         }
         .enumerated().sorted { a, b in
@@ -247,7 +282,7 @@ extension CourseStudy {
         }
     }
 
-    private func rowTitle(of item: ExamPlanItem) -> String {
+    private func defaultTitle(of item: ExamPlanItem) -> String {
         switch item.target.kind {
         case .note: item.target.id.flatMap { id in file.notes.first { $0.id == id } }?.title ?? String(localized: .examPlanTitleNote)
         case .makeNote: String(localized: .examPlanTitleMakeNote)

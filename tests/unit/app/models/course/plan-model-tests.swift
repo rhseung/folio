@@ -64,10 +64,10 @@ struct PlanModelTests {
         let p = try planned()
         let model = PlanModel(workspace: p.workspace, scope: .course(graphTheory))
         let rows = model.board.today
-        guard case .link(let unit, let besideUnit)? = model.destination(rows[0], stage: nil),
-            case .link(let name, let besideName)? = model.destination(rows[1], stage: nil),
-            case .link(let note, let cards)? = model.destination(rows[1], stage: .read),
-            case .link(let problems, let besideProblems)? = model.destination(rows[1], stage: .proof)
+        guard case .link(let unit, let besideUnit)? = model.destination(rows[0], step: nil),
+            case .link(let name, let besideName)? = model.destination(rows[1], step: nil),
+            case .link(let note, let cards)? = model.destination(rows[1], step: rows[1].steps.first { $0.stage == .read }),
+            case .link(let problems, let besideProblems)? = model.destination(rows[1], step: rows[1].steps.first { $0.stage == .proof })
         else {
             Issue.record("no link")
             return
@@ -230,6 +230,6 @@ struct PlanModelTests {
         model.showsAll = true
         #expect(model.days(board).shown.count == 5)
         let custom = try #require(board.next.last?.rows.first)
-        #expect(model.label(custom.steps[0], in: custom) == "완료" && model.destination(custom, stage: nil) == nil)
+        #expect(model.label(custom.steps[0], in: custom) == "완료" && model.destination(custom, step: nil) == nil)
     }
 }

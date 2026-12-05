@@ -42,6 +42,7 @@ final class PlanModel {
     let scope: Scope
     var pending: PendingAction?
     var joining: PlanJoinModel?
+    var renaming: PlanRenameModel?
     var showsAll = false
     var editsPeriods = false
     var newTitle = ""
@@ -170,6 +171,8 @@ final class PlanModel {
 
     // 단계가 없는 줄(모의고사, 직접 쓴 할 일, 끝낸 노트 만들기)의 칩에 쓰는 이름이다.
     func label(_ step: PlanRow.Step, in row: PlanRow) -> String {
+        // 여러 노트를 묶은 줄의 단계는 어느 노트의 것인지 앞에 적는다("08 문제풀이").
+        if let stage = step.stage, let name = step.name { return String(localized: .planStepNamed(name, stage.label)) }
         if let stage = step.stage { return stage.label }
         return switch row.kind {
         case .mock: String(localized: .planStepMock)
@@ -206,8 +209,9 @@ final class PlanModel {
         case solve(SolveRequest)
     }
 
-    func destination(_ row: PlanRow, stage: PlanStage?) -> Destination? {
-        if let link = row.link(for: stage) { return .link(link, beside: row.companion(for: stage)) }
+    func destination(_ row: PlanRow, step: PlanRow.Step?) -> Destination? {
+        let link = step.map(row.link(for:)) ?? row.link(for: nil)
+        if let link { return .link(link, beside: step.map(row.companion(for:)) ?? row.companion(for: nil)) }
         guard let solve = study(row)?.solve(row, seed: seed) else { return nil }
         return .solve(SolveRequest(plan: solve, course: row.courseId, item: row.open.first))
     }
@@ -261,6 +265,8 @@ final class PlanModel {
     func canJoin(_ row: PlanRow) -> Bool { (exam(of: row).flatMap { study(row)?.joinable(row, in: $0) } ?? []).count > 1 }
 
     func join(_ row: PlanRow) { joining = PlanJoinModel(workspace: workspace, row: row) }
+
+    func rename(_ row: PlanRow) { renaming = PlanRenameModel(workspace: workspace, row: row) }
 
     func split(_ row: PlanRow) {
         guard let exam = row.examId, let item = row.steps.first?.item else { return }

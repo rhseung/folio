@@ -38,13 +38,19 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
         public var item: UUID
         public var stage: PlanStage?
         public var progress: PlanProgress
+        // 단계의 노트다. 이름을 붙여 묶은 줄은 노트가 여럿이라 단계마다 제 노트를 연다.
+        public var note: UUID?
+        // 여러 노트를 묶은 줄에서 단계를 노트로 가르는 이름이다("08"). 노트가 하나인 줄은 nil이다.
+        public var name: String?
         public var id: UUID { item }
         public var isDone: Bool { progress.isDone }
 
-        public init(item: UUID, stage: PlanStage?, progress: PlanProgress) {
+        public init(item: UUID, stage: PlanStage?, progress: PlanProgress, note: UUID? = nil, name: String? = nil) {
             self.item = item
             self.stage = stage
             self.progress = progress
+            self.note = note
+            self.name = name
         }
     }
 
@@ -96,10 +102,17 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
     }
 
     // 단계를 누르면 여는 곳이다. 모의고사와 어제 오답은 풀기를 열므로 여기서 정하지 않는다.
-    public func link(for stage: PlanStage?) -> AppLink? {
+    public func link(for stage: PlanStage?) -> AppLink? { link(note: nil, stage: stage) }
+
+    public func link(for step: Step) -> AppLink? { link(note: step.note, stage: step.stage) }
+
+    private func link(note stepNote: UUID?, stage: PlanStage?) -> AppLink? {
+        // 여러 노트를 묶은 줄의 이름은 어느 노트도 가리키지 않는다.
+        if stepNote == nil, stage == nil, spansNotes { return nil }
         let stage = stage ?? onlyStage
         switch kind {
-        case .note(let note):
+        case .note(let first):
+            let note = stepNote ?? first
             // 증명과 문제풀이는 그 노트의 문제집으로 푼다. 문제집이 없으면 그 주소가 만들기를 연다. 줄의 이름을 누르면 노트를 연다.
             if let kind = stage.flatMap(ProblemKind.init(stage:)) { return .booklet(note, kind) }
             return AppLink(.note, note)
@@ -110,9 +123,20 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
     }
 
     // 정독은 노트를 읽으며 그 노트의 카드를 넘기는 일이다. 정독 단계를 누르면 노트 옆 칸에 이 카드 칸을 함께 연다.
-    public func companion(for stage: PlanStage?) -> AppLink? {
-        if case .note(let note) = kind, (stage ?? onlyStage) == .read { return AppLink(.noteCards, note) }
+    public func companion(for stage: PlanStage?) -> AppLink? { companion(note: nil, stage: stage) }
+
+    public func companion(for step: Step) -> AppLink? { companion(note: step.note, stage: step.stage) }
+
+    private func companion(note stepNote: UUID?, stage: PlanStage?) -> AppLink? {
+        if stepNote == nil, stage == nil, spansNotes { return nil }
+        if case .note(let first) = kind, (stage ?? onlyStage) == .read { return AppLink(.noteCards, stepNote ?? first) }
         return nil
+    }
+
+    // 이름을 붙여 여러 노트를 한 줄로 묶었다. 문제집 하나로 묶은 줄(`joined`)은 그 문제집 하나를 연다.
+    public var spansNotes: Bool {
+        guard case .note = kind else { return false }
+        return Set(steps.compactMap(\.note)).count > 1
     }
 
     // 단계가 하나인 줄은 이름이 그 단계를 말하므로("08 문제풀이"), 이름을 누르면 노트가 아니라 그 단계가 열린다.
@@ -146,6 +170,7 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
             commands += [.postpone, .pickDay]
         }
         // 끝낸 묶음을 풀면 노트마다의 진행으로 돌아가 끝낸 단계가 다시 남으므로, 남은 것이 있을 때만 고친다.
+        if case .note = kind { commands.append(.rename) }
         if steps.contains(where: { $0.stage == .solve && !$0.isDone }) { commands += kind.isJoined ? [.join, .split] : [.join] }
         commands += [.done(isDone), .remove]
         return commands.inMenuOrder()
