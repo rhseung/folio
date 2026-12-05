@@ -3906,6 +3906,39 @@
         }
       }
     },
+    "plan-row.numbered": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "plan-row.stages-many": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 및 %2$@"
+          }
+        }
+      }
+    },
+    "plan-row.stages-two": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 및 %2$@"
+          }
+        }
+      }
+    },
     "plan-stage.read": {
       "extractionState": "manual",
       "localizations": {

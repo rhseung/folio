@@ -1,7 +1,7 @@
 import FolioDomain
 import SwiftUI
 
-// 계획의 다음 날 하나다. 날짜마다 작은 카드로 접고, 줄에는 이름과 단계 수만큼의 점만 둔다.
+// 계획의 다음 날 하나다. 날짜마다 작은 카드로 접고, 줄에는 할 일 이름과 그 아래의 노트 주제, 단계 수만큼의 점을 둔다.
 struct PlanDayCard: View {
     let model: PlanModel
     let day: PlanBoard.Day
@@ -19,8 +19,14 @@ struct PlanDayCard: View {
             ForEach(Array(day.rows.enumerated()), id: \.element.id) { i, row in
                 CardRow(last: i == day.rows.count - 1) {
                     if model.showsCourse { CourseMark(model.workspace, row.courseId) }
-                    Text(row.title).lineLimit(1).layoutPriority(1)
-                        .opens(model.destination(row, stage: nil) == nil ? nil : { open(row) })
+                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                        Text(row.title).font(Theme.Typeface.body).lineLimit(1)
+                        if let topic = row.topic {
+                            Text(topic).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
+                        }
+                    }
+                    .layoutPriority(1)
+                    .opens(model.destination(row, stage: nil) == nil ? nil : { open(row) })
                     if row.isLate { Badge(String(localized: .planLate), tone: .warning) }
                     Spacer(minLength: Theme.Space.s)
                     PlanDots(row: row)

@@ -329,7 +329,8 @@ struct ExamPlanTests {
         let study = course.study(now: PlanCourse.at(12, 8, 20), log: course.checks([read.id], at: PlanCourse.at(12, 8, 19)))
         let board = study.planBoard([course.exam])
 
-        #expect(board.today.map(\.title) == ["정리 노트 만들기", "기말 02 Hall의 정리"])
+        #expect(board.today.map(\.title) == ["정리 노트 만들기", "02 정독, 증명 및 문제풀이"])
+        #expect(board.today[1].topic == "Hall의 정리")
         #expect(board.today[0].kind == .makeNote(unit: course.coloring.id) && board.today[0].subject == "채색")
         #expect(board.today[1].steps.map(\.stage) == [.read, .proof, .solve])
         #expect(board.today[1].steps.map(\.isDone) == [true, false, false])
@@ -337,7 +338,31 @@ struct ExamPlanTests {
         #expect(board.today.allSatisfy { !$0.isLate })
         #expect(board.next.map(\.day) == [PlanCourse.day(12, 11)])
         #expect(board.next[0].rows.map(\.kind) == [.note(paths)] && board.next[0].rows[0].steps.count == 2)
+        #expect(board.next[0].rows[0].title == "10 정독 및 문제풀이" && board.next[0].rows[0].topic == "증가 경로")
         #expect((board.notes, board.wrong, board.late, board.left, board.nextNotes, board.nextMocks) == (1, 0, 0, 2, 1, 0))
+    }
+
+    // 줄의 이름은 그날 할 일이고 노트 이름의 나머지는 주제다. 번호가 없는 노트는 단계가 이름이다.
+    @Test func aNoteRowIsNamedAfterItsWork() {
+        #expect(PlanRow.task(note: "기말 06 Menger 정리", stages: [.read, .proof]) == ("06 정독 및 증명", "Menger 정리"))
+        #expect(PlanRow.task(note: "기말 08 Coloring의 정의와 하한", stages: [.solve]) == ("08 문제풀이", "Coloring의 정의와 하한"))
+        #expect(PlanRow.task(note: "기말 02 Hall", stages: [.read, .proof, .solve]) == ("02 정독, 증명 및 문제풀이", "Hall"))
+        #expect(PlanRow.task(note: "Reliable data transfer", stages: [.read, .solve]) == ("정독 및 문제풀이", "Reliable data transfer"))
+        #expect(PlanRow.numbered("9주차-1 복습 노트") == nil && PlanRow.numbered("기말 총정리") == nil)
+    }
+
+    // 단계가 하나인 줄은 이름이 그 단계를 말하므로 이름을 누르면 그 단계가 열린다.
+    @Test func aRowWithOneStageOpensThatStage() {
+        let note = UUID(), item = UUID()
+        func row(_ stages: [PlanStage]) -> PlanRow {
+            PlanRow(
+                id: "r", courseId: UUID(), examId: nil, kind: .note(note), title: "", subject: nil, day: PlanCourse.day(12, 9),
+                lateFrom: nil,
+                steps: stages.map { PlanRow.Step(item: item, stage: $0, progress: PlanProgress(done: 0, total: 1)) })
+        }
+        #expect(row([.solve]).link(for: nil) == .booklet(note, .solve))
+        #expect(row([.read]).link(for: nil) == AppLink(.note, note) && row([.read]).companion(for: nil) == AppLink(.noteCards, note))
+        #expect(row([.read, .proof]).link(for: nil) == AppLink(.note, note) && row([.read, .proof]).companion(for: nil) == nil)
     }
 
     @Test func unfinishedItemsOfPastDaysSitOnTodayAsLateWithoutChangingTheFile() throws {
@@ -359,7 +384,7 @@ struct ExamPlanTests {
 
         // 이틀 뒤에는 그날의 노트와 한 블록에 있다. 밀린 줄도 노트 이름 순서를 따른다.
         let later = course.study(now: PlanCourse.at(12, 11, 9), log: log).planBoard([course.exam])
-        #expect(later.today.map(\.title) == ["정리 노트 만들기", "기말 02 Hall의 정리", "기말 10 증가 경로"])
+        #expect(later.today.map(\.topic) == [nil, "Hall의 정리", "증가 경로"])
         #expect(later.today.map(\.isLate) == [true, true, false] && later.next.isEmpty)
     }
 
