@@ -1,6 +1,6 @@
 {
   "tectonic": "0.17.0",
-  "inputs": "ad28146d812a",
-  "url": "https://github.com/rhseung/folio/releases/download/tectonic-0.17.0-ad28146d812a/FolioTectonic.xcframework.zip",
-  "sha256": "30880318d2a7d278b6088b2cf888b0b85fcbe9d835e7ad34b4df5675f0648358"
+  "inputs": "d24c5cd60812",
+  "url": "https://github.com/rhseung/folio/releases/download/tectonic-0.17.0-d24c5cd60812/FolioTectonic.xcframework.zip",
+  "sha256": "91a2effc42deb37b87a27f1dc97fd7dc4953060f6639e5dc0da39a37d1dd82f2"
 }

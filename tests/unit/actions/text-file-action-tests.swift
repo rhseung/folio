@@ -157,6 +157,27 @@ struct TextFileActionTests {
         #expect(pdf.starts(with: Data("%PDF".utf8)))
     }
 
+    // 줄 나누기와 오른쪽에서 왼쪽으로 쓰는 글은 라이브러리 안에 넣은 ICU(ubrk, ubidi)를 거친다. 그 ICU의 데이터는 줄인 것이다.
+    @Test
+    func koreanLineBreaksAndRightToLeftTextBuild() throws {
+        let line = String(repeating: "한국어 문장을 길게 써서 여러 줄로 나뉘게 한다. ", count: 12)
+        try store.writeText(
+            "Assignments/HW03/hw.tex",
+            text: """
+                \\documentclass{article}
+                \\font\\ko="Apple SD Gothic Neo" at 10pt
+                \\XeTeXlinebreaklocale "ko"
+                \\begin{document}
+                \\ko \(line) שלום עולם
+                \\end{document}
+
+                """)
+        try run(MaterialTrack(course: Self.course))
+        try run(MaterialBuild(course: Self.course, material: try material("Assignments/HW03/hw.tex").id))
+        let pdf = try Data(contentsOf: store.fileURL("Assignments/HW03/hw.pdf"))
+        #expect(pdf.starts(with: Data("%PDF".utf8)))
+    }
+
     @Test
     func aBrokenDocumentNamesItsLine() throws {
         try store.writeText("Assignments/HW03/hw.tex", text: "\\documentclass{article}\n\\begin{document}\n\\foo\n\\end{document}\n")
