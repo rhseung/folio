@@ -53,13 +53,51 @@ struct ToolLoopTests {
         let last = requests[2].messages
         #expect(last.map(\.role) == [.user, .assistant, .user, .assistant, .user])
         #expect(last[2].content == [.toolResult(id: "t1", content: [.text("[{\"title\":\"중간고사\"}]")], isError: false)])
-        #expect(last[4].content == [.toolResult(id: "t2", content: [.text("없는 도구")], isError: true)])
+        // 캐시 지점은 이번 요청의 끝에만 있다. 앞 요청의 끝(`last[2]`)에 찍은 지점은 남지 않는다.
+        #expect(last[4].content == [.toolResult(id: "t2", content: [.text("없는 도구")], isError: true, cache: true)])
+        #expect(requests.allSatisfy { $0.messages.last?.content.last?.isCached == true })
+        #expect(requests.allSatisfy { $0.cachePoints <= MessagesRequest.cacheLimit })
 
         let encoded = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(requests[0]))
         guard case .array(let sent)? = encoded["tools"] else { Issue.record("no tools"); return }
         #expect(sent.first?["input_schema"] != nil)
         let result = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(last[4].content[0]))
-        #expect(result == ["type": "tool_result", "tool_use_id": "t2", "content": [["type": "text", "text": "없는 도구"]], "is_error": true])
+        #expect(
+            result == [
+                "type": "tool_result", "tool_use_id": "t2", "content": [["type": "text", "text": "없는 도구"]], "is_error": true,
+                "cache_control": ["type": "ephemeral"],
+            ])
+    }
+
+    // 지난 대화는 질문마다 같으므로 그 끝에 지점을 둔다. 과목 맥락과 도구 정의의 지점까지 네 개를 넘지 않는다.
+    @Test func aLongChatCachesItsHistoryWithinTheLimit() async throws {
+        let fake = FakeProvider(responses: [
+            MessagesResponse(
+                id: "1", model: "claude-opus-5-5", content: [Self.use("t1", "exam_list")], stop_reason: "tool_use",
+                usage: Usage(input_tokens: 1, output_tokens: 1)),
+            FakeProvider.reply("답"),
+        ])
+        let chat = Chat(
+            device: device, at: now,
+            messages: [
+                ChatMessage(role: .user, text: "첫 질문", at: now), ChatMessage(role: .assistant, text: "첫 답", at: now),
+                ChatMessage(role: .user, text: "둘째 질문", at: now),
+            ])
+        let rules = ContextItem(id: "rules", title: "규칙", tier: .userRules, text: "노트 규칙")
+        _ = try await ClaudeClient(provider: fake).reply(
+            to: chat, context: ContextBuilder.build([rules], budgetTokens: 1_000), tools: Box())
+        let requests = await fake.requests
+        for request in requests {
+            #expect(request.messages[1].content.last?.isCached == true)
+            #expect(request.cachePoints == MessagesRequest.cacheLimit)
+        }
+    }
+
+    @Test func aRequestAlreadyAtTheLimitGetsNoMorePoints() {
+        let blocks: [ContentBlock] = (0..<4).map { .text("\($0)", cache: true) }
+        let request = MessagesRequest(
+            model: "m", max_tokens: 1, system: blocks, messages: [Message(role: .user, content: [.text("q")])])
+        #expect(request.cachePoints == MessagesRequest.cacheLimit)
     }
 
     @Test func withoutToolsTheRequestHasNone() async throws {
