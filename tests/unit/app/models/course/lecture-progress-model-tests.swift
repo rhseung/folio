@@ -134,7 +134,7 @@ struct LectureProgressModelTests {
 
     // MARK: Replay
 
-    @Test func aLineShowsThePageWhereItTurns() throws {
+    @Test func aLineShowsThePageWhereItTurns() async throws {
         let store = workspace.course(graphTheory)!.store
         let recording = Recording(
             device: workspace.device, at: .now, sessionId: session, file: "Recordings/a.m4a", duration: 300,
@@ -154,6 +154,7 @@ struct LectureProgressModelTests {
         workspace.reload()
 
         let model = RecordingPlayerModel(workspace: workspace, courseId: graphTheory, store: store, recording: recording)
+        await model.readTranscript()
         #expect((0..<3).map { model.page(at: $0)?.page } == [4, nil, 6])
         #expect(model.pageLabel(try #require(model.page(at: 2))) == "p.6")
         #expect(model.pageLink(try #require(model.page(at: 2))) == AppLink(.material, slides.id, anchor: .page(6)))

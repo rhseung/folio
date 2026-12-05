@@ -170,7 +170,10 @@ final class ClaudeModel {
     func load(_ course: LoadedCourse?) async {
         notes = course.map(Self.notes) ?? []
         if course == nil { await loadElsewhere() }
-        guard let folder = folder(course) else { return }
+        guard let folder = folder(course) else {
+            chatsRead = true
+            return
+        }
         while !Task.isCancelled {
             let before = edits
             let read = await Task.detached(priority: .userInitiated) { folder.available() }.value
@@ -178,6 +181,7 @@ final class ClaudeModel {
             // 읽는 동안 이 패널이 대화를 고쳐 썼으면 읽은 것이 옛것일 수 있다.
             guard before == edits else { continue }
             merge(read.chats)
+            chatsRead = true
             away = read.away
             guard read.away > 0 else { return }
             var left = read.away
@@ -198,6 +202,8 @@ final class ClaudeModel {
 
     // 아직 iCloud에서 내려받는 중인 대화의 수다.
     private(set) var away = 0
+    // 대화 목록을 한 번이라도 읽었는지다. 읽기 전에는 최근 대화와 기다리는 제안이 없는 것이 아니라 아직 모르는 것이다.
+    private(set) var chatsRead = false
     @ObservationIgnored private var edits = 0
 
     struct WaitingChat: Identifiable, Equatable {

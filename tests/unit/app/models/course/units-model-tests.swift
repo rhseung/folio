@@ -71,7 +71,7 @@ struct UnitsModelTests {
         #expect(model.subtitle(try file(workspace)).hasPrefix("단원 1개, 다 함 1"))
     }
 
-    @Test func aClassNoteLeavesTheUnitWithItsClass() throws {
+    @Test func aClassNoteLeavesTheUnitWithItsClass() async throws {
         let workspace = try fixtureWorkspace()
         let model = UnitsModel(workspace: workspace, courseId: graphTheory)
         let unitId = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
@@ -79,11 +79,11 @@ struct UnitsModelTests {
             workspace.run(SessionAdd(course: graphTheory, date: Calendar.current.date(byAdding: .day, value: -1, to: .now)!))?.made)
         workspace.run(UnitLink(course: graphTheory, unit: unitId, sessions: [session]))
         let note = try #require(workspace.run(SessionNote(course: graphTheory, session: session, kind: .review))?.made)
-        model.loadNotes(try #require(try file(workspace).units.first))
+        await model.loadNotes(try #require(try file(workspace).units.first))
         #expect(model.notes.map(\.meta.id) == [note])
 
         workspace.run(UnitLink(course: graphTheory, unit: unitId, sessions: [session], linked: false))
-        model.loadNotes(try #require(try file(workspace).units.first))
+        await model.loadNotes(try #require(try file(workspace).units.first))
         #expect(model.notes.isEmpty)
     }
 

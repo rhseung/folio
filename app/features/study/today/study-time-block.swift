@@ -13,7 +13,9 @@ struct StudyTimeBlock: View {
     var body: some View {
         let chart = model.chart
         Block(String(localized: .todayStudyTitle), note: String(localized: .todayStudyNote)) {
-            if model.bars.isEmpty {
+            if !model.loaded {
+                SkeletonRows(count: 4, leading: false)
+            } else if model.bars.isEmpty {
                 EmptyCard(systemImage: "clock", title: String(localized: .todayStudyEmpty))
             } else {
                 Card(padding: Theme.Space.xl) {

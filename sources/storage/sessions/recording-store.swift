@@ -48,6 +48,11 @@ extension CourseStore {
         try CoordinatedFile.write(try JSONFormat.encoder.encode(transcript), to: fileURL(recording.transcriptFile))
     }
 
+    // 받아쓰기를 읽지 않고 있는지만 본다. 화면은 이것으로 줄 자리를 먼저 잡고 줄은 나중에 읽는다.
+    public func hasTranscript(of recording: Recording) -> Bool {
+        FileManager.default.fileExists(atPath: fileURL(recording.transcriptFile).path)
+    }
+
     public func transcript(of recording: Recording) -> LectureTranscript? {
         (try? CoordinatedFile.read(fileURL(recording.transcriptFile))).flatMap {
             try? JSONFormat.decoder.decode(LectureTranscript.self, from: $0)

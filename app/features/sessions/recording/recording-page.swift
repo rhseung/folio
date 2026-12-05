@@ -75,6 +75,8 @@ struct RecordingPage: View {
                             proxy.scrollTo(line, anchor: .center)
                         }
                     }
+                } else if model.readingTranscript {
+                    SkeletonText(paragraphs: 3, title: false).padding(Theme.Space.l)
                 } else if model.phase == nil {
                     CardRow(last: true) {
                         EmptyLine(String(localized: .recordingEmpty))
@@ -85,7 +87,7 @@ struct RecordingPage: View {
                     }
                 }
             }
-            .frame(maxHeight: model.hasLines ? .infinity : nil, alignment: .top)
+            .frame(maxHeight: model.showsLines ? .infinity : nil, alignment: .top)
             if model.ranging {
                 PickingLine(text: String(localized: .recordingPickingRange)) { model.endRange() }
             }
@@ -94,7 +96,7 @@ struct RecordingPage: View {
                 actions
                 actions.labelStyle(.iconOnly)
             }
-            if !model.hasLines { Spacer(minLength: 0) }
+            if !model.showsLines { Spacer(minLength: 0) }
         }
         .frame(maxWidth: Theme.Size.pageMaxWidth, alignment: .leading)
         .padding(.horizontal, Theme.Space.xxl)
@@ -118,14 +120,18 @@ struct RecordingPage: View {
         } message: {
             Text(.recordingRemoveMessage)
         }
-        .task { await model.loadContext() }
+        // 받아쓰기에 적힌 맥락이 있으면 지금 맥락을 다시 읽지 않으므로 받아쓰기를 먼저 읽는다.
+        .task {
+            await model.readTranscript()
+            await model.loadContext()
+        }
         .onChange(of: place, initial: true) { _, link in model.follow(link) }
         .onChange(of: model.viewedLink) { _, link in moved(link) }
         .onChange(of: player.playing, initial: true) { _, playing in tabPlaying(playing ? { [player] in player.pause() } : nil) }
         .onDisappear {
             player.stop(); tabPlaying(nil)
         }
-        .onChange(of: model.phase == nil) { _, done in if done { model.reloadTranscript() } }
+        .onChange(of: model.phase == nil) { _, done in if done { Task { await model.reloadTranscript() } } }
     }
 
     // Mac에서 버튼은 초점을 받지 않으므로, 컨트롤을 클릭해도 스페이스 바가 플레이어에 남게 한다.

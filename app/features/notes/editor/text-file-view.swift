@@ -52,7 +52,7 @@ struct TextFileView: View {
         }
         .background(Theme.Palette.card)
         .crumb(model.name, level: 2, symbol: model.isTex ? "doc.text" : "chevron.left.forwardslash.chevron.right", isFile: true)
-        .onAppear(perform: model.load)
+        .task { await model.open() }
         .rememberingPanes($panes, id: model.isTex ? model.paneId : nil)
         .onChange(of: controller?.page) { _, page in if let page { shownPage = page } }
         .onChange(of: requests.viewMode) { _, mode in if let mode { panes.choose(mode) } }
@@ -105,6 +105,8 @@ struct TextFileView: View {
                     description: Text(.textFileUnreadable)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.opening {
+                SkeletonText(title: false).padding(Theme.Space.xl).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 SourceFileEditor(text: $model.text, language: model.format.highlightLanguage, reveal: $model.reveal)
             }

@@ -7,7 +7,9 @@ import Observation
 @MainActor @Observable
 final class StudyTimeModel {
     let workspace: Workspace
-    var bars: [Bar] = []
+    var bars: [Bar] = [] { didSet { loaded = true } }
+    // 로그를 다 읽기 전에는 기록이 없는 것이 아니라 아직 모르는 것이다.
+    private(set) var loaded = false
     static let days = 14
 
     init(workspace: Workspace) { self.workspace = workspace }

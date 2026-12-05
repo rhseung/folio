@@ -121,20 +121,10 @@ struct UnitDetail: View {
             }
 
             Block(String(localized: .unitsNotes), note: String(localized: .unitsNotesNote)) {
-                Card {
-                    if otherNotes.isEmpty {
-                        CardRow(last: true) { EmptyLine(String(localized: .unitsNotesEmpty)) }
-                    }
-                    ForEach(Array(otherNotes.enumerated()), id: \.element.url) { i, note in
-                        CardRow(last: i == otherNotes.count - 1) {
-                            Image(systemName: "doc.text").foregroundStyle(Theme.Palette.textTertiary)
-                            Text(note.title).lineLimit(1)
-                            Spacer(minLength: Theme.Space.m)
-                            Badge(note.meta.kind.label, tone: note.meta.kind == .unit ? .accent : .plain)
-                        }
-                        .opens(note.meta.id.map { id in { openNote(id) } })
-                        .contextMenu { if let id = note.meta.id { Button(.commonOpen) { openNote(id) } } }
-                    }
+                if !model.notesLoaded {
+                    SkeletonRows(count: 2)
+                } else {
+                    notesCard(otherNotes)
                 }
             }
 
@@ -184,9 +174,9 @@ struct UnitDetail: View {
 
             editBlock(file)
         }
-        .task(id: unit.id) { model.open(unit) }
-        .onChange(of: file.sessions(of: unit.id).map(\.id)) { model.loadNotes(unit) }
-        .onChange(of: model.workspace.notesRevision) { model.loadNotes(unit) }
+        .task(id: unit.id) { await model.open(unit) }
+        .onChange(of: file.sessions(of: unit.id).map(\.id)) { Task { await model.loadNotes(unit) } }
+        .onChange(of: model.workspace.notesRevision) { Task { await model.loadNotes(unit) } }
         .onDisappear { model.rename(unit) }
         .crumb(unit.title, level: 2, symbol: "list.bullet.indent")
     }
@@ -292,6 +282,24 @@ struct UnitDetail: View {
                         }.help(Text(.unitsMoveDown))
                     }
                 }
+            }
+        }
+    }
+
+    func notesCard(_ otherNotes: [NoteFile]) -> some View {
+        Card {
+            if otherNotes.isEmpty {
+                CardRow(last: true) { EmptyLine(String(localized: .unitsNotesEmpty)) }
+            }
+            ForEach(Array(otherNotes.enumerated()), id: \.element.url) { i, note in
+                CardRow(last: i == otherNotes.count - 1) {
+                    Image(systemName: "doc.text").foregroundStyle(Theme.Palette.textTertiary).accessibilityHidden(true)
+                    Text(note.title).lineLimit(1)
+                    Spacer(minLength: Theme.Space.m)
+                    Badge(note.meta.kind.label, tone: note.meta.kind == .unit ? .accent : .plain)
+                }
+                .opens(note.meta.id.map { id in { openNote(id) } })
+                .contextMenu { if let id = note.meta.id { Button(.commonOpen) { openNote(id) } } }
             }
         }
     }

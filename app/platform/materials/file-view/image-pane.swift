@@ -18,7 +18,7 @@ struct ImagePane: View {
                 ContentUnavailableView(
                     String(localized: .fileViewCannotRead), systemImage: "photo", description: Text(url.lastPathComponent))
             } else {
-                ProgressView()
+                LoadingMark()
             }
         }
         .task(id: url) { await load() }

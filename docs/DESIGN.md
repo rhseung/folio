@@ -99,14 +99,14 @@
 | --- | --- | --- |
 | 토큰 | `tokens/` | 뷰가 없는 값. `Theme`, `Tone`, `CourseAccent`, `Swatch`, `WindowSize`, `NoteLook`, `NoteStyle` |
 | 원자 | `atoms/` | 더 쪼갤 수 없는 컨트롤과 표시. `buttons/`(버튼 스타일, `.menuButton`), `fields/`(글 칸, 숫자, 스위치), `chips/`(칩 바탕과 그 위의 칩), `marks/`(아이콘, 꼬리표, 진행 막대, 숨김), `interaction/`(포인터, 누르는 자리, 고르기). 바로 아래에는 여러 원자가 쓰는 배치(`FlowLayout`, 바탕과 흐림 수정자) |
-| 조합 | `components/` | 원자를 묶은 것. `cards/`(카드, 폼 행, 시트, 알림, 수치 줄), `pickers/`(메뉴 고르기, 검색 고르기, 날짜와 시각, 반복, 쪽 구간, 성적 눈금) |
+| 조합 | `components/` | 원자를 묶은 것. `cards/`(카드, 폼 행, 시트, 알림, 수치 줄), `pickers/`(메뉴 고르기, 검색 고르기, 날짜와 시각, 반복, 쪽 구간, 성적 눈금), `loading/`(스켈레톤, 읽기 실패, `AsyncContent`) |
 | 구조물 | `structures/` | 화면 뼈대와 큰 부품. `page/`(`Page`, `PageBar`, 칸의 단계 `Crumb`), `column-split/`, `item-menu/`, `quick-add/`, `sections/`(렉처 구역 막대와 편집기) |
 
 기능 화면은 시스템 컨트롤(`Toggle`, `Picker`, `TextField`, 시스템 버튼 스타일)을 직접 쓰지 않고 종류마다 정한 원자 하나를 쓰며, 기능 안에 `ButtonStyle`을 선언하지 않는다. 메뉴와 오른쪽 클릭 메뉴의 내용(`Toggle`과 `Picker`가 체크 항목이 되는 자리)과 `.pill(width:)`을 붙인 `TextField`는 예외다. 종류마다 어느 원자를 쓰는지는 [폼과 컨트롤](design/forms.md)에 있다.
 
 ## 이름
 
-구성 요소와 인자의 이름은 널리 쓰는 UI 라이브러리의 이름을 따른다. Apple(SwiftUI, HIG)을 먼저 보고, 없으면 Radix, shadcn/ui, MUI에서 흔한 이름을 쓴다. SwiftUI 타입과 겹치는 이름(`Picker`, `DatePicker`, `TextField`, `Label`)은 쓰지 않는다. 그래서 검색 없는 고르기는 `Select`, 검색 칸이 있는 고르기는 `Combobox`·`MultiCombobox`, 검색 칸과 목록은 `CommandList`, 그림 타일 고르기는 `RadioCards`, 표시용 꼬리표는 `Badge`, 진행 막대는 `ProgressBar`, 큰 수치는 `Stat`·`StatGroup`이다.
+구성 요소와 인자의 이름은 널리 쓰는 UI 라이브러리의 이름을 따른다. Apple(SwiftUI, HIG)을 먼저 보고, 없으면 Radix, shadcn/ui, MUI에서 흔한 이름을 쓴다. SwiftUI 타입과 겹치는 이름(`Picker`, `DatePicker`, `TextField`, `Label`)은 쓰지 않는다. 그래서 검색 없는 고르기는 `Select`, 검색 칸이 있는 고르기는 `Combobox`·`MultiCombobox`, 검색 칸과 목록은 `CommandList`, 그림 타일 고르기는 `RadioCards`, 표시용 꼬리표는 `Badge`, 진행 막대는 `ProgressBar`, 큰 수치는 `Stat`·`StatGroup`, 읽는 중의 자리는 `Skeleton`이다.
 
 같은 뜻의 인자는 모든 구성 요소에서 같은 이름이다. 고르는 값은 `selection`, 선택지의 이름은 `label`, 기호는 `systemImage`(여럿이면 `systemImages`), 크기는 `size`(`ControlSize`), 값의 범위는 `in:`, 빈 칸의 안내는 `prompt`, 끄기는 `isDisabled`, 켜짐은 `isOn`, 펼침은 `isExpanded`, 동작은 `onSelect`·`onCreate`·`onConfirm`처럼 `on`을 붙인다. 글자 색 목록은 `tints`다.
 

@@ -53,11 +53,13 @@ extension Workspace {
         try JSONDecoder.folio.decode(A.self, from: JSONEncoder().encode(input))
     }
 
-    func monthlyAPIUsage() -> [MonthlyUsage] {
-        let events = courses.flatMap { course in
-            ((try? course.store.log.readAll()) ?? []).events(APIUsageEvent.self)
-        }
-        let outside = ((try? gist?.log.readAll()) ?? []).events(APIUsageEvent.self)
-        return APIUsageEvent.monthly(events + outside, calendar: calendar)
+    // 모든 과목의 로그를 읽으므로 main actor 밖에서 센다.
+    func monthlyAPIUsage() async -> [MonthlyUsage] {
+        let (stores, gist, calendar) = (courses.map(\.store), gist, calendar)
+        return await Task.detached(priority: .userInitiated) {
+            let events = stores.flatMap { store in ((try? store.log.readAll()) ?? []).events(APIUsageEvent.self) }
+            let outside = ((try? gist?.log.readAll()) ?? []).events(APIUsageEvent.self)
+            return APIUsageEvent.monthly(events + outside, calendar: calendar)
+        }.value
     }
 }

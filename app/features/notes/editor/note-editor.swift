@@ -91,6 +91,38 @@ struct NoteEditor: View {
         }
     }
 
+    // 열만 나타났다 사라지는 행 하나로 두어야 보기를 바꿀 때 편집기의 캐럿과 미리보기의 스크롤이 유지된다.
+    private var page: some View {
+        HStack(spacing: 0) {
+            if shown != .read { editor }
+            if shown == .split { Theme.Palette.lineSoft.frame(width: 1) }
+            if shown != .write {
+                NotePreview(
+                    text: model.body, baseURL: model.baseURL, math: model.meta.math, openNote: openNote, anchor: anchor,
+                    noteLink: model.note.meta.id.map { AppLink(.note, $0) }, edit: model.replaceLines,
+                    link: shown == .split ? preview : nil, toggleMode: toggleMode, embeds: model.embeds,
+                    revision: model.notesRevision, views: outline.views,
+                    makeCard: makeCard)
+            }
+            if outlineDocked {
+                Theme.Palette.lineSoft.frame(width: 1)
+                NoteOutlineList(model: outline)
+                    .frame(width: Theme.Size.noteOutline)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        // 본문이 위아래의 떠 있는 막대 밑으로 지나가도록 안전 영역 밖까지 그린다. 노트 끝은 아래 여백(overscroll)이 있어 탭 막대 위로 올라온다.
+        .environment(\.obscuredTop, phone ? obscuredTop : 0)
+        .ignoresSafeArea(.container, edges: phone ? .vertical : [])
+        // 안전 영역을 무시한 안쪽에서는 0으로 읽히므로 바깥에서 잰다.
+        .onGeometryChange(for: CGFloat.self) {
+            $0.safeAreaInsets.top
+        } action: {
+            obscuredTop = $0
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if !phone { bar }
@@ -100,34 +132,10 @@ struct NoteEditor: View {
                     .zIndex(1)
                 Theme.Palette.lineSoft.frame(height: 1)
             }
-            // 열만 나타났다 사라지는 행 하나로 두어야 보기를 바꿀 때 편집기의 캐럿과 미리보기의 스크롤이 유지된다.
-            HStack(spacing: 0) {
-                if shown != .read { editor }
-                if shown == .split { Theme.Palette.lineSoft.frame(width: 1) }
-                if shown != .write {
-                    NotePreview(
-                        text: model.body, baseURL: model.baseURL, math: model.meta.math, openNote: openNote, anchor: anchor,
-                        noteLink: model.note.meta.id.map { AppLink(.note, $0) }, edit: model.replaceLines,
-                        link: shown == .split ? preview : nil, toggleMode: toggleMode, embeds: model.embeds,
-                        revision: model.notesRevision, views: outline.views,
-                        makeCard: makeCard)
-                }
-                if outlineDocked {
-                    Theme.Palette.lineSoft.frame(width: 1)
-                    NoteOutlineList(model: outline)
-                        .frame(width: Theme.Size.noteOutline)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                }
-            }
-            // 본문이 위아래의 떠 있는 막대 밑으로 지나가도록 안전 영역 밖까지 그린다. 노트 끝은 아래 여백(overscroll)이 있어 탭 막대 위로 올라온다.
-            .environment(\.obscuredTop, phone ? obscuredTop : 0)
-            .ignoresSafeArea(.container, edges: phone ? .vertical : [])
-            // 안전 영역을 무시한 안쪽에서는 0으로 읽히므로 바깥에서 잰다.
-            .onGeometryChange(for: CGFloat.self) {
-                $0.safeAreaInsets.top
-            } action: {
-                obscuredTop = $0
+            if !model.opened {
+                SkeletonText().padding(Theme.Space.xxl).frame(maxHeight: .infinity, alignment: .top)
+            } else {
+                page
             }
         }
         // iPhone에서는 도구 막대가 본문 위에 떠서, 본문이 막대 아래로 지나간다.
@@ -166,7 +174,7 @@ struct NoteEditor: View {
             Button("") { model.saveNow(force: false) }.keyboardShortcut("s").opacity(0).allowsHitTesting(false).accessibilityHidden(true)
         }
         .crumb(model.note.title, level: 2, symbol: "doc.text")
-        .onAppear(perform: model.load)
+        .task { await model.open() }
         .rememberingPanes($panes, id: model.note.meta.id)
         // 타자가 멈춘 직후와 노트가 사라질 때 저장한다. 그러지 않으면 노트나 과목을 바꾸거나, 창을 닫거나, 앱을 끝낼 때
         // 편집이 사라진다.

@@ -1,4 +1,5 @@
 import FolioActions
+import FolioCore
 import FolioDomain
 import FolioMarkdown
 import Foundation
@@ -27,7 +28,9 @@ final class NoteCardsModel {
     let workspace: Workspace
     let courseId: UUID
     let noteId: UUID
-    private(set) var outline: [NoteOutline.Entry] = []
+    private(set) var outlineRead = LoadState<[NoteOutline.Entry]>()
+    var outline: [NoteOutline.Entry] { outlineRead.value ?? [] }
+    var loaded: Bool { outlineRead.value != nil }
     private(set) var faces: [UUID: Face] = [:]
     // 로그에 남은 답으로 연 면이다. 머리의 넘긴 수와 같은 카드만 든다(`NoteDeck.Group.answers`).
     private var recorded: [UUID: Face] = [:]
@@ -38,7 +41,6 @@ final class NoteCardsModel {
         self.workspace = workspace
         self.courseId = courseId
         self.noteId = noteId
-        load()
     }
 
     var course: LoadedCourse? { workspace.course(courseId) }
@@ -50,16 +52,16 @@ final class NoteCardsModel {
     // 넘긴 기록은 이 칸 밖(넘기기 시트, CLI, 다른 기기)에서도 바뀌므로 공부 기록이 바뀌어도 답한 면을 다시 읽는다.
     var changeKey: [Int] { [workspace.notesRevision, workspace.studyRevision] }
 
-    // 절은 노트 파일의 제목에서 읽는다. 노트를 고치면 다시 읽는다.
-    func load() {
-        defer { loadAnswers() }
-        guard let course, let note = course.store.note(id: noteId, in: course.file), note.format == .markdown,
-            let text = try? course.store.read(note)
-        else {
-            outline = []
-            return
+    // 절은 노트 파일의 제목에서 읽는다. 노트를 고치면 다시 읽는다. 파일은 main actor 밖에서 읽는다.
+    func load() async {
+        let target = course.flatMap { c in c.store.note(id: noteId, in: c.file).map { (c.store, $0) } }
+        let read = outlineRead.start()
+        let result = await LoadState<[NoteOutline.Entry]>.read {
+            guard let (store, note) = target, note.format == .markdown, let text = try? store.read(note) else { return [] }
+            return NoteOutline(text).entries
         }
-        outline = NoteOutline(text).entries
+        guard outlineRead.finish(result, of: read) else { return }
+        loadAnswers()
     }
 
     // 참거짓 카드의 로그는 맞혔는지만 적으므로 고른 답은 카드의 답에서 되짚는다. 객관식 카드는 고른 보기를 로그에서 읽는다.

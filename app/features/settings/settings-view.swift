@@ -443,20 +443,28 @@ private struct ClaudeSettings: View {
         }
         SettingBlock(.noteRules, model: model)
         Block(String(localized: .settingsUsage)) {
-            Card {
-                let shown = Array(model.usage.prefix(6))
-                if shown.isEmpty { CardRow(last: true) { EmptyLine(String(localized: .settingsNoRequests)) } }
-                ForEach(Array(shown.enumerated()), id: \.offset) { i, m in
-                    CardRow(last: i == shown.count - 1) {
-                        Text(SettingsModel.month(m)).monospacedDigit()
-                        Spacer()
-                        Text(.settingsRequestCount(m.requests)).monospacedDigit().foregroundStyle(Theme.Palette.textSecondary)
-                        Text(m.cost, format: .currency(code: "USD")).monospacedDigit().frame(
-                            minWidth: Theme.Size.numberColumn, alignment: .trailing)
-                    }
+            AsyncContent(state: model.usage, retry: model.retryUsage) { months in
+                usage(months)
+            } placeholder: {
+                SkeletonRows(count: 3, leading: false)
+            }
+        }
+        .task { await model.loadUsage() }
+    }
+
+    func usage(_ months: [MonthlyUsage]) -> some View {
+        Card {
+            let shown = Array(months.prefix(6))
+            if shown.isEmpty { CardRow(last: true) { EmptyLine(String(localized: .settingsNoRequests)) } }
+            ForEach(Array(shown.enumerated()), id: \.offset) { i, m in
+                CardRow(last: i == shown.count - 1) {
+                    Text(SettingsModel.month(m)).monospacedDigit()
+                    Spacer()
+                    Text(.settingsRequestCount(m.requests)).monospacedDigit().foregroundStyle(Theme.Palette.textSecondary)
+                    Text(m.cost, format: .currency(code: "USD")).monospacedDigit().frame(
+                        minWidth: Theme.Size.numberColumn, alignment: .trailing)
                 }
             }
         }
-        .task(model.loadUsage)
     }
 }
