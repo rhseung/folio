@@ -201,7 +201,7 @@ enum Theme {
         #endif
         // 탭의 폭은 하나로 정해 둔다. 탭 줄을 탭 수로 나누면 탭을 열고 닫거나 오늘 탭을 고를 때마다 모든 탭의 폭이 바뀌었다.
         // 들어가지 않는 탭은 더 보기 메뉴로 간다(`TabFit`).
-        static let tab: CGFloat = chrome(160)
+        static let tab: CGFloat = chrome(200)
         // 칸이 여럿인 탭에서 칸 하나가 아이콘 옆에 이름 몇 글자를 둘 수 있는 폭이다. 이보다 좁으면 칸 아이콘만 둔다.
         static let paneName: CGFloat = chrome(72)
         // `windowMin`보다 좁으면 세 열이 페이지의 그림을 가늘게 눌렀다. 고정된 기본 크기가 노트북 화면보다 넓으면
