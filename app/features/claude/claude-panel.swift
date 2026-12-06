@@ -159,12 +159,16 @@ struct ClaudePanel: View {
                 HStack(spacing: Theme.Space.s) {
                     Caption(String(localized: .claudeContext))
                     ContextStack(items: items, dropped: built.dropped)
+                    if let dropped = model.droppedCount(built) {
+                        Text(dropped).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.warning).lineLimit(1)
+                    }
                 }
                 .frame(minHeight: phone ? Theme.Size.touchTarget : nil)
                 .contentShape(.rect)
             }
             .buttonStyle(.pointing(.plain))
             .accessibilityLabel(Text(.claudeContextCount(items.count)))
+            .accessibilityValue(model.droppedCount(built).map { Text($0) } ?? Text(verbatim: ""))
             .popover(isPresented: $showingContext, arrowEdge: phone ? nil : .top) { contextList(built) }
             Spacer(minLength: Theme.Space.xs)
             Text(model.tokens(built))
