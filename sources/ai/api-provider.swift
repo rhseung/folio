@@ -1,3 +1,4 @@
+import FolioCore
 import Foundation
 
 public struct APIProvider: ClaudeProvider {
@@ -25,6 +26,30 @@ public struct APIProvider: ClaudeProvider {
     }
 
     public var streams: Bool { true }
+
+    // 이 키가 쓸 수 있는 모델을 모두 읽는다. 한 쪽에 다 들어오지 않으면 `after_id`로 이어 읽는다.
+    public func models() async throws -> [ModelInfo] {
+        guard let key = apiKey(), !key.isEmpty else { throw ClaudeError.missingAPIKey }
+        var found: [ModelInfo] = []
+        var after: String?
+        while true {
+            var parts = URLComponents(url: ClaudeAPI.models, resolvingAgainstBaseURL: false)
+            parts?.queryItems =
+                [URLQueryItem(name: "limit", value: "1000")] + (after.map { [URLQueryItem(name: "after_id", value: $0)] } ?? [])
+            guard let url = parts?.url else { return found }
+            var r = URLRequest(url: url)
+            r.setValue(key, forHTTPHeaderField: "x-api-key")
+            r.setValue(ClaudeAPI.version, forHTTPHeaderField: "anthropic-version")
+            let (data, response) = try await session.data(for: r)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else { throw ClaudeError.from(status: status, body: data) }
+            let page = try JSONDecoder().decode(JSONValue.self, from: data)
+            guard case .array(let rows)? = page["data"] else { return found }
+            found += rows.compactMap(ModelInfo.init)
+            guard page["has_more"] == .bool(true), case .string(let last)? = page["last_id"] else { return found }
+            after = last
+        }
+    }
 
     public func send(_ request: MessagesRequest) async throws -> MessagesResponse {
         let urlRequest = try urlRequest(for: request)

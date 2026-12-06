@@ -285,7 +285,7 @@ extension SettingItem {
         "study.coverName", .text, "", place: .row(.study), name: .settingItemStudyCoverName)
     public static let studyHalfPageLines = SettingItem(
         "study.halfPageLines", .number(1...40), 12, place: .row(.study), name: .settingItemStudyHalfPageLines, unit: .lines)
-    // 작업마다의 모델과 effort다. 모델 탭의 작업 표가 그리고, 메뉴의 모델 목록도 이 표에서 나온다(`Settings.modelChoices`).
+    // 작업마다의 모델과 effort다. 모델 탭의 작업 표가 그리고, Models API를 읽지 못했을 때는 메뉴의 모델 목록도 이 표에서 나온다(`Settings.modelChoices`).
     public static let models = SettingItem(
         "models", .custom,
         .object(TaskModel.defaultTable.mapValues { ["model": .string($0.model), "effort": .string($0.effort.rawValue)] }),

@@ -108,8 +108,8 @@ public struct Settings: Codable, Sendable, Equatable {
 
     public func model(for task: ClaudeTask) -> TaskModel { models[task.rawValue] ?? .defaults(for: task) }
 
-    // 모델 메뉴의 항목이다. 앱에 모델 목록을 따로 두지 않고, 작업 표에 지금 있는 모델을 작업 순서대로 한 번씩 보인다. 기본 표의
-    // 모델도 함께 보인다. 그러지 않으면 모든 작업을 다른 모델로 바꾼 뒤에는 그 모델로 돌아갈 길이 없다.
+    // 작업 표에 지금 있는 모델을 작업 순서대로 한 번씩 든다. 기본 표의 모델도 함께 든다. Models API의 목록을 읽지 못했을 때
+    // 메뉴가 이것만 보이는데, 기본 표가 빠지면 모든 작업을 다른 모델로 바꾼 뒤에는 그 모델로 돌아갈 길이 없다.
     public var modelChoices: [String] {
         var seen = Set<String>()
         let chosen = ClaudeTask.allCases.map { model(for: $0).model }

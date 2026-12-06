@@ -109,6 +109,42 @@ struct APIProviderTests {
         #expect(ClaudeError.from(status: 429, body: Data(#"{"type":"error"}"#.utf8)) == .http(status: 429, body: #"{"type":"error"}"#))
     }
 
+    @Test func modelsComeFromTheAPIWithTheirCapabilities() async throws {
+        func model(_ id: String, _ name: String, at: String, adaptive: Bool, efforts: [String]?) -> String {
+            let levels = ["low", "medium", "high", "xhigh", "max"].map { #""\#($0)":{"supported":\#(efforts?.contains($0) == true)}"# }
+            let effort = #"{"supported":\#(efforts != nil),\#(levels.joined(separator: ","))}"#
+            return
+                #"{"id":"\#(id)","display_name":"\#(name)","created_at":"\#(at)","capabilities":{"thinking":{"types":{"adaptive":{"supported":\#(adaptive)}}},"effort":\#(effort)}}"#
+        }
+        let rows = [
+            model("claude-old-1", "Claude Old 1", at: "2025-01-01T00:00:00Z", adaptive: false, efforts: nil),
+            model("claude-mid-2", "Claude Mid 2", at: "2026-01-01T00:00:00Z", adaptive: true, efforts: ["low", "medium", "high"]),
+            model(
+                "claude-new-3", "Claude New 3", at: "2026-06-01T00:00:00Z", adaptive: true,
+                efforts: ["low", "medium", "high", "xhigh", "max"]),
+        ]
+        StubProtocol.reply = (200, Data(#"{"data":[\#(rows.joined(separator: ","))],"has_more":false,"last_id":"claude-new-3"}"#.utf8))
+        let models = try await provider().models()
+        #expect(StubProtocol.captured?.url?.absoluteString == "https://api.anthropic.com/v1/models?limit=1000")
+        #expect(StubProtocol.captured?.value(forHTTPHeaderField: "x-api-key") == "sk-test")
+        #expect(models.map(\.name) == ["Old 1", "Mid 2", "New 3"] && models.map(\.usable) == [false, true, true])
+        #expect(models[1].efforts == [.low, .medium, .high])
+        // 받지 않는 단계는 그 아래에서 가장 가까운 단계가 된다.
+        #expect(models[1].effort(nearest: .max) == .high && models[1].effort(nearest: .low) == .low)
+        #expect(ModelInfo(id: "x", name: "X", efforts: [.high, .max]).effort(nearest: .low) == .high)
+        // 메뉴는 쓸 수 있는 모델을 새 것부터 보이고, 작업 표에 있는데 목록에 없거나 쓸 수 없는 모델은 뒤에 남긴다.
+        #expect(
+            ModelInfo.menu(models, chosen: ["claude-mid-2", "claude-gone-9"]).map(\.id) == [
+                "claude-new-3", "claude-mid-2", "claude-gone-9",
+            ])
+        #expect(ModelInfo.menu([], chosen: ["claude-opus-5-5"]).map(\.name) == ["Opus 5.5"])
+
+        let fake = FakeProvider(responses: [])
+        let capped = ClaudeClient(
+            provider: fake, overrides: [.chat: TaskConfig(model: "claude-mid-2", effort: .max, maxTokens: 100)], models: models)
+        #expect(capped.request(.chat, system: [], messages: []).output_config?.effort == .high)
+    }
+
     @Test func httpErrorsSurfaceWithBody() async {
         StubProtocol.reply = (400, Data(#"{"type":"error"}"#.utf8))
         await #expect(throws: ClaudeError.http(status: 400, body: #"{"type":"error"}"#)) {

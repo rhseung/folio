@@ -24,7 +24,9 @@
 ## 작업별 모델
 
 - Claude를 부르는 작업(`ClaudeTask`)마다 모델과 effort를 `settings.json`의 `models`에 둔다. 기본값은 `TaskModel.defaults(for:)` 한 곳에 있고, 파일에 없는 작업은 기본값으로 읽는다. 출력 길이(`max_tokens`)는 작업이 정하므로 표에 두지 않는다(`TaskConfig`).
-- 모델 메뉴의 항목은 작업 표와 기본 표에 있는 모델을 작업 순서대로 한 번씩 보인 것이다(`Settings.modelChoices`). 앱에 모델 목록을 따로 두지 않는다. 기본 표의 모델을 함께 보이는 것은, 모든 작업을 다른 모델로 바꾼 뒤에도 원래 모델로 돌아올 수 있게 하기 위해서다. 이름은 ID에서 읽는다(`ModelName`).
+- 모델 메뉴의 항목은 Models API(`GET /v1/models`)가 준 모델이다(`ModelInfo`, `Workspace.loadModels`). 앱에 모델 목록을 따로 두지 않는다. Folio의 요청은 adaptive thinking과 effort로 생각의 깊이를 정하므로 둘을 모두 받는 모델만 새 것부터 보이고(`ModelInfo.menu`), 이름은 API의 `display_name`에서 "Claude "를 뗀 것이다. 목록은 실행마다 한 번, 키나 연결 방식이 바뀌면 다시 읽는다.
+- 목록을 읽기 전이거나 읽지 못했으면(Claude Code 경로 포함) 작업 표와 기본 표에 있는 모델만 보인다(`Settings.modelChoices`). 이때 이름은 ID에서 읽는다(`ModelName`). 작업 표에 있는데 목록에 없는 모델도 고른 값이 사라지지 않게 메뉴 끝에 남긴다.
+- 모델이 받지 않는 effort 단계는 메뉴에서 누르지 못한다. 모델을 바꿔 고른 단계가 없어지면 그 아래에서 가장 가까운 단계로 옮기고, 대화마다 모델만 바꾼 경우에는 요청을 만들 때 같은 규칙으로 바꾼다(`ModelInfo.effort(nearest:)`).
 - 설정 탭은 `folio://settings/model`이다. 옛 이름 `claude`로 연 링크도 이 탭을 연다.
 
 ## 답의 토큰 상한

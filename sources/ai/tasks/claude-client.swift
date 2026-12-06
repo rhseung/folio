@@ -6,13 +6,17 @@ public struct ClaudeClient: Sendable {
     let provider: any ClaudeProvider
     var configs: [ClaudeTask: TaskConfig]
     let onUsage: @Sendable (APIUsageEvent) -> Void
+    // Models API에서 읽은 모델이다. 고른 effort를 그 모델이 받지 않으면 요청을 만들 때 가까운 단계로 바꾼다. 대화마다 모델만
+    // 바꿀 수 있어서, 작업의 effort가 그 모델에 없을 수 있다.
+    var models: [String: ModelInfo]
 
     public init(
-        provider: any ClaudeProvider, overrides: [ClaudeTask: TaskConfig] = [:],
+        provider: any ClaudeProvider, overrides: [ClaudeTask: TaskConfig] = [:], models: [ModelInfo] = [],
         onUsage: @escaping @Sendable (APIUsageEvent) -> Void = { _ in }
     ) {
         self.provider = provider
         self.configs = overrides
+        self.models = Dictionary(models.map { ($0.id, $0) }) { first, _ in first }
         self.onUsage = onUsage
     }
 
@@ -32,7 +36,8 @@ public struct ClaudeClient: Sendable {
         let c = config(task)
         return MessagesRequest(
             model: c.model, max_tokens: c.maxTokens, system: system.isEmpty ? nil : system, messages: messages,
-            output_config: OutputConfig(effort: c.effort, format: schema.map { OutputConfig.Format(schema: $0) }),
+            output_config: OutputConfig(
+                effort: models[c.model]?.effort(nearest: c.effort) ?? c.effort, format: schema.map { OutputConfig.Format(schema: $0) }),
             fallbacks: c.supportsFallback ? "default" : nil
         )
     }

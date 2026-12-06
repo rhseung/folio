@@ -42,7 +42,9 @@ extension Workspace {
         }
         #endif
         let log = course?.store.log ?? gist?.log, device = device
-        return ClaudeClient(provider: APIProvider(apiKey: { APIKeyStore.read() }), overrides: TaskConfig.table(settings)) { event in
+        return ClaudeClient(
+            provider: APIProvider(apiKey: { APIKeyStore.read() }), overrides: TaskConfig.table(settings), models: claudeModels
+        ) { event in
             try? log?.append(event, device: device, at: .now)
         }
     }
@@ -101,11 +103,25 @@ extension Workspace {
     // 로고 에셋(`logo-<계열>`)이 있는 모델 계열이다. OpenRouter로 다른 계열이 들어오면 에셋과 함께 더한다.
     static let modelLogos: Set<String> = ["claude"]
 
-    func modelOptions(_ ids: [String]) -> [ModelOption] {
-        ids.map { id in
-            let family = ModelName.family(id)
-            return ModelOption(
-                id: id, name: ModelName.display(id), logo: Self.modelLogos.contains(family) ? "logo-\(family)" : nil, detail: nil)
+    // 모델 메뉴의 항목이다. 앱에 모델 목록을 두지 않고 Models API가 준 것을 보인다. `chosen`은 작업 표에 지금 있는 모델이다.
+    func modelOptions(_ chosen: [String]) -> [ModelOption] {
+        ModelInfo.menu(claudeModels, chosen: chosen).map { info in
+            let family = ModelName.family(info.id)
+            return ModelOption(id: info.id, name: info.name, logo: Self.modelLogos.contains(family) ? "logo-\(family)" : nil)
+        }
+    }
+
+    // 실행마다 한 번 읽고, 키나 연결 방식이 바뀌면 다시 읽는다. 읽지 못하면 다음에 메뉴를 가진 화면이 열릴 때 다시 해 본다.
+    // Claude Code 경로는 키가 없어 읽지 않는다.
+    func loadModels() async {
+        guard claudeReady, !usesSubscription, claudeModelsRevision != claudeRevision else { return }
+        let revision = claudeRevision
+        claudeModelsRevision = revision
+        do {
+            let models = try await APIProvider(apiKey: { APIKeyStore.read() }).models()
+            if claudeRevision == revision { claudeModels = models }
+        } catch {
+            if claudeModelsRevision == revision { claudeModelsRevision = nil }
         }
     }
 }
