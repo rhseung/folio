@@ -450,6 +450,7 @@ private struct ModelSettings: View {
                                 selection: chosen(task, \.model), options: model.modelOptions, modelTitle: String(localized: .modelModel),
                                 level: chosen(task, \.effort),
                                 levels: model.effortLevels, levelTitle: String(localized: .modelEffort),
+                                levelEnabled: { model.accepts($0, for: task) },
                                 reset: (String(localized: .modelResetDefault), model.defaultModel(task)))
                         }
                     }
@@ -466,6 +467,7 @@ private struct ModelSettings: View {
             }
         }
         .task { await model.loadUsage() }
+        .task { await model.loadModels() }
     }
 
     func detail(_ task: ClaudeTask) -> String {

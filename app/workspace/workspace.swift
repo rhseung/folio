@@ -1,3 +1,4 @@
+import FolioAI
 import FolioActions
 import FolioCore
 import FolioDomain
@@ -28,6 +29,9 @@ final class Workspace {
     // 연결 설정과 API key는 관찰되지 않는 곳(UserDefaults, keychain)에 있으므로, 이 값을 올리지 않으면 `claudeReady`를 읽는
     // 뷰가 낡은 답을 유지한다.
     var claudeRevision = 0
+    // Models API에서 읽은 모델이다. 읽기 전이나 읽지 못했으면 비어 있고, 메뉴는 작업 표의 모델만 보인다.
+    var claudeModels: [ModelInfo] = []
+    @ObservationIgnored var claudeModelsRevision: Int?
     // 노트와 카드 목록은 디스크에서 파일을 읽으므로 `courses`만 관찰해서는 바뀐 것을 알 수 없다.
     private(set) var notesRevision = 0
     private(set) var studyRevision = 0

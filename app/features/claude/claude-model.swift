@@ -181,6 +181,7 @@ final class ClaudeModel {
     // 대화 파일은 main actor 밖에서 읽는다. 과목 하나에 수백 KB이고, main actor에서 읽으면 그동안 창이 멈춘다. 이 기기에
     // 없는 대화는 기다리지 않고, 내려받기가 끝나는 대로 다시 읽어 채운다.
     func load(_ course: LoadedCourse?) async {
+        Task { await workspace.loadModels() }
         notes = course.map(Self.notes) ?? []
         if course == nil { await loadElsewhere() }
         guard let folder = folder(course) else {

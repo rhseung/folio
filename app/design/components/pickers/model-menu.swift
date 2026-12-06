@@ -9,6 +9,8 @@ struct ModelMenu<Level: Hashable>: View {
     var level: Binding<Level>?
     var levels: [(value: Level, label: String)] = []
     var levelTitle: String?
+    // 지금 고른 모델이 받지 않는 단계는 흐리게 두고 누르지 못하게 한다.
+    var levelEnabled: (Level) -> Bool = { _ in true }
     var reset: (label: String, value: String)?
     var tinted = false
     var compact = false
@@ -78,7 +80,7 @@ struct ModelMenu<Level: Hashable>: View {
                     column(levelTitle) {
                         ForEach(levels.indices, id: \.self) { i in
                             row(
-                                "level-\(i)", selected: levels[i].value == level.wrappedValue,
+                                "level-\(i)", selected: levels[i].value == level.wrappedValue, enabled: levelEnabled(levels[i].value),
                                 pick: { level.wrappedValue = levels[i].value },
                                 content: {
                                     Image(systemName: Self.gauge(i, of: levels.count)).foregroundStyle(Theme.Palette.textSecondary)
@@ -120,7 +122,9 @@ struct ModelMenu<Level: Hashable>: View {
         .padding(.vertical, Theme.Space.xs)
     }
 
-    func row(_ id: String, selected: Bool, pick: @escaping () -> Void, @ViewBuilder content: () -> some View) -> some View {
+    func row(
+        _ id: String, selected: Bool, enabled: Bool = true, pick: @escaping () -> Void, @ViewBuilder content: () -> some View
+    ) -> some View {
         Button(action: pick) {
             HStack(spacing: Theme.Space.s) {
                 // 고른 줄은 `isSelected`로 읽으므로 체크 표시는 VoiceOver에서 뺀다. 숨긴 줄의 표시도 자리를 지켜야 줄의 글자가 맞는다.
@@ -131,11 +135,13 @@ struct ModelMenu<Level: Hashable>: View {
             .padding(.horizontal, Theme.Space.m)
             .padding(.vertical, Theme.Space.tight)
             .frame(minHeight: phone ? Theme.Size.touchTarget : nil)
-            .background(hovered == id ? Theme.Palette.fill : .clear, in: .rect(cornerRadius: Theme.Radius.control))
+            .background(hovered == id && enabled ? Theme.Palette.fill : .clear, in: .rect(cornerRadius: Theme.Radius.control))
             .padding(.horizontal, Theme.Space.xs)
             .contentShape(.rect)
         }
         .buttonStyle(.pointing(.plain))
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : Theme.Opacity.disabled)
         .onHover { hovered = $0 ? id : (hovered == id ? nil : hovered) }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

@@ -101,7 +101,10 @@ final class SettingsModel {
 
     func taskModel(_ task: ClaudeTask) -> TaskModel { settings.model(for: task) }
 
+    // 모델을 바꾸면 고른 effort가 새 모델에 없을 수 있다. 그때는 가까운 단계로 옮긴다.
     func choose(_ chosen: TaskModel, for task: ClaudeTask) {
+        var chosen = chosen
+        if let info = workspace.claudeModels.first(where: { $0.id == chosen.model }) { chosen.effort = info.effort(nearest: chosen.effort) }
         guard settings.model(for: task) != chosen else { return }
         settings.models[task.rawValue] = chosen
     }
@@ -318,6 +321,13 @@ final class SettingsModel {
     }
 
     func retryUsage() { Task { await loadUsage() } }
+
+    // 목록을 읽지 못한 모델은 막지 않는다. 받지 않는 단계는 요청을 만들 때 가까운 단계로 바뀐다.
+    func accepts(_ effort: Effort, for task: ClaudeTask) -> Bool {
+        workspace.claudeModels.first { $0.id == taskModel(task).model }?.efforts.contains(effort) ?? true
+    }
+
+    func loadModels() async { await workspace.loadModels() }
 
     func loadUsage() async {
         let read = usage.start()
