@@ -32,8 +32,9 @@ public struct ClaudeClient: Sendable {
         configs[task] ?? TaskConfig.defaults(for: task)
     }
 
-    func request(_ task: ClaudeTask, system: [ContentBlock], messages: [Message], schema: JSONValue? = nil) -> MessagesRequest {
+    func request(_ task: ClaudeTask, system: [ContentBlock], messages: [Message], schema: JSONValue? = nil) throws -> MessagesRequest {
         let c = config(task)
+        guard !c.model.isEmpty || provider.picksModel else { throw ClaudeError.noModel }
         return MessagesRequest(
             model: c.model, max_tokens: c.maxTokens, system: system.isEmpty ? nil : system, messages: messages,
             output_config: OutputConfig(
@@ -46,7 +47,7 @@ public struct ClaudeClient: Sendable {
         _ task: ClaudeTask, system: [ContentBlock], messages: [Message], tools: (any ToolBox)? = nil, budget: AnswerBudget? = nil,
         onEvent: (@Sendable (StreamEvent) -> Void)? = nil
     ) async throws -> MessagesResponse {
-        var req = request(task, system: system, messages: messages)
+        var req = try request(task, system: system, messages: messages)
         var spent = 0
         func sent(_ response: MessagesResponse) {
             guard budget != nil else { return }
@@ -106,7 +107,7 @@ public struct ClaudeClient: Sendable {
         _ task: ClaudeTask, as _: T.Type, schema: JSONValue,
         system: [ContentBlock], messages: [Message]
     ) async throws -> T {
-        let req = request(task, system: system, messages: messages, schema: schema)
+        let req = try request(task, system: system, messages: messages, schema: schema)
         var lastError = ""
         for _ in 0..<2 {
             let response = try await send(task, req)

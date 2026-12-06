@@ -342,7 +342,7 @@ final class ClaudeModel {
         // 함께 가면 어느 카드를 묻는지 흐려진다.
         added = []
         ask.items.forEach { add($0) }
-        if hasKey, !sending { send(question, course: course) } else { draft = question }
+        if hasKey, !needsModel, !sending { send(question, course: course) } else { draft = question }
     }
 
     // 끌어다 놓은 파일을 맥락에 더한다. 이 과목의 노트나 자료면 그 항목으로 싣고, 바깥 파일이면 글이나 그림으로 싣는다.
@@ -390,9 +390,13 @@ final class ClaudeModel {
     // MARK: Model
 
     var modelOptions: [ModelOption] { workspace.modelOptions(workspace.settings.modelChoices) }
-    var defaultModel: String { workspace.settings.model(for: .chat).model }
+    // 대화 작업의 모델이다. 설정에서 고르지 않았으면 비어 있다.
+    var defaultModel: String { workspace.settings.modelID(for: .chat) ?? "" }
+    // API 키 경로는 모델 없이 보낼 수 없다. Claude Code는 제 기본 모델을 쓰므로 막지 않는다.
+    var needsModel: Bool { client == nil && hasKey && !workspace.usesSubscription && chatModel.isEmpty }
     var chatModel: String { (chatID == nil ? newChatModel : chat?.model) ?? defaultModel }
-    var chatModelName: String { ModelName.display(chatModel) }
+    var chatModelName: String { modelOptions.first { $0.id == chatModel }?.name ?? ModelName.display(chatModel) }
+    var defaultModelName: String { modelOptions.first { $0.id == defaultModel }?.name ?? ModelName.display(defaultModel) }
     var overridesModel: Bool { chatModel != defaultModel }
 
     // 대화의 모델만 바꾸고 설정의 기본값은 그대로 둔다. 기본값과 같은 모델을 고르면 덮어쓰기를 지운다.

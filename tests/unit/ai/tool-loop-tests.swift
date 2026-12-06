@@ -172,4 +172,17 @@ struct ToolLoopTests {
         #expect(sent.model == "claude-haiku-5-5" && sent.output_config?.effort == TaskModel.defaults(for: .chat).effort)
         #expect(ClaudeClient(provider: fake).choosing(nil, for: .chat).config(.chat) == TaskConfig.defaults(for: .chat))
     }
+
+    // API는 모델 없이 받지 않고, 앱은 모델을 대신 정하지 않는다. 고르지 않은 작업은 보내기 전에 멈춘다.
+    @Test func withoutAChosenModelNothingIsSent() async throws {
+        let api = FakeProvider(responses: [FakeProvider.reply("답")], picksModel: false)
+        await #expect(throws: ClaudeError.noModel) { try await ClaudeClient(provider: api).text(.chat, system: [], messages: []) }
+        #expect(await api.requests.isEmpty)
+        var settings = Settings()
+        settings.defaultModel = "model-a"
+        settings.models[ClaudeTask.grading.rawValue] = TaskModel(model: "model-b", effort: .high)
+        let client = ClaudeClient(provider: api, overrides: TaskConfig.table(settings))
+        _ = try await client.text(.chat, system: [], messages: [])
+        #expect(await api.requests.first?.model == "model-a" && client.config(.grading).model == "model-b")
+    }
 }

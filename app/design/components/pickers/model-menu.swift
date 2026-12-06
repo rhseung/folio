@@ -6,6 +6,8 @@ struct ModelMenu<Level: Hashable>: View {
     @Binding var selection: String
     let options: [ModelOption]
     var modelTitle: String?
+    // 아직 고른 모델이 없을 때 칩에 보이는 글이다.
+    var placeholder: String?
     var level: Binding<Level>?
     var levels: [(value: Level, label: String)] = []
     var levelTitle: String?
@@ -40,7 +42,7 @@ struct ModelMenu<Level: Hashable>: View {
             if let chosen {
                 logo(chosen, size: Theme.Size.logo).padding(.trailing, Theme.Space.xxs)
             }
-            Text(chosen?.name ?? selection).lineLimit(1)
+            Text(chosen?.name ?? (selection.isEmpty ? placeholder ?? selection : selection)).lineLimit(1)
             if let chosenLevel { Text(chosenLevel).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1) }
             Image(systemName: "chevron.down").font(Theme.Glyph.small).foregroundStyle(Theme.Palette.textTertiary)
                 .accessibilityHidden(true)
@@ -170,9 +172,10 @@ struct ModelMenu<Level: Hashable>: View {
 
 extension ModelMenu where Level == Never {
     init(
-        selection: Binding<String>, options: [ModelOption], reset: (label: String, value: String)? = nil, tinted: Bool = false,
-        compact: Bool = false
+        selection: Binding<String>, options: [ModelOption], placeholder: String? = nil, reset: (label: String, value: String)? = nil,
+        tinted: Bool = false, compact: Bool = false
     ) {
-        self.init(selection: selection, options: options, level: nil, reset: reset, tinted: tinted, compact: compact)
+        self.init(
+            selection: selection, options: options, placeholder: placeholder, level: nil, reset: reset, tinted: tinted, compact: compact)
     }
 }

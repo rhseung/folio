@@ -20,7 +20,7 @@ struct LectureSectionTests {
 
         let request = try #require(await fake.requests.first)
         #expect(
-            request.model == TaskConfig.defaults(for: .lectureSections).model
+            request.output_config?.effort == TaskModel.defaults(for: .lectureSections).effort
                 && request.output_config?.format?.schema == LectureSectionDrafts.schema)
         guard case .text(let text, _)? = request.messages.first?.content.first else { Issue.record("text"); return }
         #expect(text.contains("- Hall의 결혼 정리") && text.contains("## 3: \n") && text.contains("## 20: p20"))

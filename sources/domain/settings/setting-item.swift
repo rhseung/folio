@@ -288,8 +288,10 @@ extension SettingItem {
     // 작업마다의 모델과 effort다. 모델 탭의 작업 표가 그리고, Models API를 읽지 못했을 때는 메뉴의 모델 목록도 이 표에서 나온다(`Settings.modelChoices`).
     public static let models = SettingItem(
         "models", .custom,
-        .object(TaskModel.defaultTable.mapValues { ["model": .string($0.model), "effort": .string($0.effort.rawValue)] }),
+        .object(TaskModel.defaultTable.mapValues { ["effort": .string($0.effort.rawValue)] }),
         place: .own(.model), name: .settingItemModels)
+    public static let defaultModel = SettingItem(
+        "defaultModel", .text, .null, optional: true, place: .own(.model), name: .settingItemDefaultModel)
 
     public static let callouts = SettingItem("callouts", .custom, .null, optional: true, place: .own(.notes), name: .settingItemCallouts)
 
@@ -389,7 +391,7 @@ extension SettingItem {
         dayBoundary, idleMinutes, panePresets, classPreset,
         todayExamDays, assignmentUrgentDays, assignmentSoonDays, examUrgentDays, examSoonDays, examNearDays,
         dueMinute, examStartMinute, examMinutes,
-        gradesUnlockMinutes, staffMailDomain, studentMailDomain, answerCap, models,
+        gradesUnlockMinutes, staffMailDomain, studentMailDomain, answerCap, models, defaultModel,
         studyReadyPercent, studyMinProblems, studyMockMinutes, studyPlanShownDays, studyAutoExtract, studyCoverName, studyHalfPageLines,
         assignmentDue, assignmentLeadHours, assignmentOverdue, assignmentOverdueMinute, examDayBefore, examDayBeforeMinute, examMorning,
         examMorningMinute, attendance,

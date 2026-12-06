@@ -88,7 +88,21 @@ final class SettingsModel {
     var effortLevels: [(value: Effort, label: String)] { Effort.allCases.map { ($0, $0.label) } }
     var taskGroups: [(group: ModelTaskGroup, tasks: [ClaudeTask])] { ModelTaskGroup.allCases.map { ($0, $0.tasks) } }
 
-    func defaultModel(_ task: ClaudeTask) -> String { TaskModel.defaults(for: task).model }
+    // 따로 고르지 않은 작업이 쓰는 모델이다. 앱은 모델을 대신 정하지 않으므로 고르기 전에는 비어 있다.
+    var defaultModel: String {
+        get { settings.defaultModel ?? "" }
+        set { settings.defaultModel = newValue.isEmpty ? nil : newValue }
+    }
+
+    // 작업 줄에 보이는 모델이다. 고르지 않은 작업은 기본 모델을 보인다.
+    func shownModel(_ task: ClaudeTask) -> String { settings.modelID(for: task) ?? "" }
+
+    // 기본 모델과 같은 모델을 고르면 그 작업의 고르기를 지워, 기본 모델을 바꿀 때 함께 따라가게 한다.
+    func chooseModel(_ id: String, for task: ClaudeTask) {
+        var chosen = taskModel(task)
+        chosen.model = id.isEmpty || id == defaultModel ? nil : id
+        choose(chosen, for: task)
+    }
 
     // 이번 달에 그 작업으로 쓴 돈이다. 쓰지 않았거나 사용량을 아직 읽지 않았으면 비운다.
     func spent(_ task: ClaudeTask) -> String? {
@@ -104,7 +118,8 @@ final class SettingsModel {
     // 모델을 바꾸면 고른 effort가 새 모델에 없을 수 있다. 그때는 가까운 단계로 옮긴다.
     func choose(_ chosen: TaskModel, for task: ClaudeTask) {
         var chosen = chosen
-        if let info = workspace.claudeModels.first(where: { $0.id == chosen.model }) { chosen.effort = info.effort(nearest: chosen.effort) }
+        let id = chosen.model ?? settings.defaultModel
+        if let info = workspace.claudeModels.first(where: { $0.id == id }) { chosen.effort = info.effort(nearest: chosen.effort) }
         guard settings.model(for: task) != chosen else { return }
         settings.models[task.rawValue] = chosen
     }
@@ -324,7 +339,7 @@ final class SettingsModel {
 
     // 목록을 읽지 못한 모델은 막지 않는다. 받지 않는 단계는 요청을 만들 때 가까운 단계로 바뀐다.
     func accepts(_ effort: Effort, for task: ClaudeTask) -> Bool {
-        workspace.claudeModels.first { $0.id == taskModel(task).model }?.efforts.contains(effort) ?? true
+        workspace.claudeModels.first { $0.id == settings.modelID(for: task) }?.efforts.contains(effort) ?? true
     }
 
     func loadModels() async { await workspace.loadModels() }

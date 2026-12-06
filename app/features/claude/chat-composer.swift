@@ -18,7 +18,7 @@ struct ChatComposer: View {
     var question: String { model.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        let enabled = model.hasKey, sending = model.sending
+        let enabled = model.hasKey && !model.needsModel, sending = model.sending
         VStack(spacing: 0) {
             if model.editing != nil { editingTab }
             // 글은 왼쪽과 위아래에서 같은 거리를 둔다. 오른쪽은 단추의 원이 위아래와 같은 간격을 두도록 그보다 좁다.
@@ -162,7 +162,8 @@ struct ChatComposer: View {
     func modelMenu(sending: Bool) -> some View {
         ModelMenu(
             selection: Binding(get: { model.chatModel }, set: { model.chooseModel($0, course: course) }), options: model.modelOptions,
-            reset: (String(localized: .claudeModelReset(ModelName.display(model.defaultModel))), model.defaultModel),
+            placeholder: String(localized: .modelPick),
+            reset: model.defaultModel.isEmpty ? nil : (String(localized: .claudeModelReset(model.defaultModelName)), model.defaultModel),
             tinted: model.overridesModel, compact: true
         )
         .tint(accent.ink)
@@ -196,7 +197,7 @@ struct ChatComposer: View {
     }
 
     func submit() {
-        guard model.hasKey, !model.sending, !question.isEmpty else { return }
+        guard model.hasKey, !model.needsModel, !model.sending, !question.isEmpty else { return }
         model.send(question, course: course)
     }
 }

@@ -17,6 +17,7 @@ enum ClaudeFailure {
         case .refused: String(localized: .claudeErrorRefused)
         case .truncated: String(localized: .claudeErrorTruncated)
         case .spendLimit: String(localized: .claudeErrorSpendLimit)
+        case .noModel: String(localized: .claudeErrorNoModel)
         case .invalidOutput, nil: String(localized: .claudeErrorFailedBody(ErrorReason(error).text))
         }
     }

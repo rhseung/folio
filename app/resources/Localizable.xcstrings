@@ -1101,6 +1101,17 @@
         }
       }
     },
+    "claude.error.no-model": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쓸 모델을 고르지 않았습니다. 설정의 모델 탭에서 기본 모델을 고르세요."
+          }
+        }
+      }
+    },
     "claude.error.spend-limit": {
       "extractionState": "manual",
       "localizations": {
@@ -1251,6 +1262,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude 연결이 필요합니다"
+          }
+        }
+      }
+    },
+    "claude.pick-model.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델을 고르세요"
+          }
+        }
+      }
+    },
+    "claude.pick-model.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정의 모델 탭에서 기본 모델을 고르거나, 아래에서 이 대화의 모델을 고르면 시작할 수 있습니다."
           }
         }
       }
@@ -27023,7 +27056,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기본값으로"
+            "value": "기본 모델 따름"
           }
         }
       }
@@ -27039,13 +27072,46 @@
         }
       }
     },
+    "model.default": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 모델"
+          }
+        }
+      }
+    },
+    "model.default-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "따로 고르지 않은 작업이 이 모델을 씁니다"
+          }
+        }
+      }
+    },
+    "model.pick": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델 고르기"
+          }
+        }
+      }
+    },
     "claude.model-reset": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기본값(%@)으로 되돌리기"
+            "value": "기본 모델(%@)로 되돌리기"
           }
         }
       }
@@ -27067,7 +27133,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 대화에 쓸 모델입니다. 설정의 기본값은 바뀌지 않습니다."
+            "value": "이 대화에 쓸 모델입니다. 설정의 기본 모델은 바뀌지 않습니다."
           }
         }
       }

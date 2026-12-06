@@ -3,9 +3,11 @@ import Foundation
 public actor FakeProvider: ClaudeProvider {
     public private(set) var requests: [MessagesRequest] = []
     var responses: [MessagesResponse]
+    public nonisolated let picksModel: Bool
 
-    public init(responses: [MessagesResponse]) {
+    public init(responses: [MessagesResponse], picksModel: Bool = true) {
         self.responses = responses
+        self.picksModel = picksModel
     }
 
     public func send(_ request: MessagesRequest) async throws -> MessagesResponse {
