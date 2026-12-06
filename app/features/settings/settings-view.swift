@@ -452,7 +452,7 @@ private struct ModelSettings: View {
             Block(group.label) {
                 Card {
                     ForEach(Array(tasks.enumerated()), id: \.element) { i, task in
-                        FormRow(label: task.label, detail: detail(task), last: i == tasks.count - 1) {
+                        FormRow(label: task.label, detail: task.detail, last: i == tasks.count - 1) {
                             ModelMenu(
                                 selection: Binding(get: { model.shownModel(task) }, set: { model.chooseModel($0, for: task) }),
                                 options: model.modelOptions, modelTitle: String(localized: .modelModel),
@@ -468,19 +468,8 @@ private struct ModelSettings: View {
         }
         if model.meters { SettingBlock(.answer, model: model) }
         SettingBlock(.noteRules, model: model)
-        Block(String(localized: .settingsUsage)) {
-            AsyncContent(state: model.usage, retry: model.retryUsage) { months in
-                usage(months)
-            } placeholder: {
-                SkeletonRows(count: 3, leading: false)
-            }
-        }
-        .task { await model.loadUsage() }
-        .task { await model.loadModels() }
-    }
-
-    func detail(_ task: ClaudeTask) -> String {
-        [task.detail, model.spent(task)].compactMap { $0 }.joined(separator: " · ")
+            .task { await model.loadModels() }
+        if model.meters { UsagePanel(workspace: model.workspace) }
     }
 
     func chosen<T>(_ task: ClaudeTask, _ part: WritableKeyPath<TaskModel, T>) -> Binding<T> {
@@ -491,21 +480,5 @@ private struct ModelSettings: View {
                 chosen[keyPath: part] = $0
                 model.choose(chosen, for: task)
             })
-    }
-
-    func usage(_ months: [MonthlyUsage]) -> some View {
-        Card {
-            let shown = Array(months.prefix(6))
-            if shown.isEmpty { CardRow(last: true) { EmptyLine(String(localized: .settingsNoRequests)) } }
-            ForEach(Array(shown.enumerated()), id: \.offset) { i, m in
-                CardRow(last: i == shown.count - 1) {
-                    Text(SettingsModel.month(m)).monospacedDigit()
-                    Spacer()
-                    Text(.settingsRequestCount(m.requests)).monospacedDigit().foregroundStyle(Theme.Palette.textSecondary)
-                    Text(.settingsTokenCount(Usage.text(m.tokens))).monospacedDigit().frame(
-                        minWidth: Theme.Size.numberColumn, alignment: .trailing)
-                }
-            }
-        }
     }
 }

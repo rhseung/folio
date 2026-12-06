@@ -88,14 +88,46 @@ extension Workspace {
         try JSONDecoder.folio.decode(A.self, from: JSONEncoder().encode(input))
     }
 
-    // 모든 과목의 로그를 읽으므로 main actor 밖에서 센다.
-    func monthlyAPIUsage() async -> [MonthlyUsage] {
-        let (stores, gist, calendar) = (courses.map(\.store), gist, calendar)
-        return await Task.detached(priority: .userInitiated) {
+    // 한 기간의 사용량이다. 관리자 키가 있으면 Anthropic이 집계한 금액으로, 없거나 읽지 못하면 이 기기들의 기록에서 센 토큰으로
+    // 준다. 작업별 토큰은 Anthropic이 모르므로 늘 기록에서 센다. 모든 과목의 로그를 읽으므로 main actor 밖에서 센다.
+    func usage(_ period: UsageSummary.Period) async -> (summary: UsageSummary, failure: String?) {
+        let (stores, gist, calendar, now) = (courses.map(\.store), gist, calendar, liveNow)
+        let local = await Task.detached(priority: .userInitiated) {
             let events = stores.flatMap { store in ((try? store.log.readAll()) ?? []).events(APIUsageEvent.self) }
             let outside = ((try? gist?.log.readAll()) ?? []).events(APIUsageEvent.self)
-            return APIUsageEvent.monthly(events + outside, calendar: calendar)
+            let (start, end) = period.range(now: now, calendar: calendar)
+            return UsageSummary.local(
+                events + outside, from: start, to: end, previous: period.previous(now: now, calendar: calendar), calendar: calendar)
         }.value
+        // 테스트 host와 미리보기는 이 Mac의 키로 Anthropic에 닿으면 안 된다.
+        guard !LocalFolders.isIsolated(), let admin = AdminKeyStore.read(), !admin.isEmpty else { return (local, nil) }
+        do {
+            // Anthropic은 하루를 UTC로 나눈다. 끝은 아직 오지 않은 날을 묻지 않게 내일 0시에서 자른다.
+            let utc = Self.utc
+            let (start, end) = period.range(now: now, calendar: utc)
+            let before = period.previous(now: now, calendar: utc)
+            let through = min(end, utc.date(byAdding: .day, value: 1, to: utc.startOfDay(for: now)) ?? end)
+            let api = AdminAPI(key: { admin })
+            let key = try await api.keyID(endingWith: String((APIKeyStore.read() ?? "").suffix(4)))
+            async let daily = api.rows(.cost, from: start, to: through, daily: true, groupBy: ["model"], apiKey: key)
+            async let kinds = api.rows(.cost, from: start, to: through, groupBy: ["token_type"], apiKey: key)
+            async let tokens = api.rows(.usage, from: start, to: through, apiKey: key)
+            async let earlier = api.rows(.cost, from: before.start, to: before.end, apiKey: key)
+            let organization = key == nil ? nil : try await api.rows(.cost, from: start, to: through)
+            var billed = UsageSummary.billed(
+                daily: try await daily, kinds: try await kinds, usage: try await tokens, organization: organization,
+                previous: try await earlier, from: start, to: end)
+            billed.tasks = local.tasks
+            return (billed, nil)
+        } catch {
+            return (local, ClaudeFailure.message(for: error))
+        }
+    }
+
+    static var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
     }
 }
 

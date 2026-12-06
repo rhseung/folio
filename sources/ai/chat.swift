@@ -216,20 +216,3 @@ extension ClaudeClient {
             onEvent: onEvent)
     }
 }
-
-extension APIUsageEvent {
-    public static func monthly(_ events: [(at: Date, event: APIUsageEvent)], calendar: Calendar) -> [MonthlyUsage] {
-        var months: [DateComponents: MonthlyUsage] = [:]
-        for (at, e) in events {
-            let key = calendar.dateComponents([.year, .month], from: at)
-            guard let year = key.year, let month = key.month else { continue }
-            var m = months[key] ?? MonthlyUsage(year: year, month: month, requests: 0, inputTokens: 0, outputTokens: 0)
-            m.requests += 1
-            m.inputTokens += e.usage.input_tokens + (e.usage.cache_creation_input_tokens ?? 0) + (e.usage.cache_read_input_tokens ?? 0)
-            m.outputTokens += e.usage.output_tokens
-            m.tasks[e.task, default: 0] += e.usage.totalTokens
-            months[key] = m
-        }
-        return months.values.sorted { ($0.year, $0.month) > ($1.year, $1.month) }
-    }
-}

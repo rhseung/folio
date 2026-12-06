@@ -39,6 +39,14 @@
 - 상한은 다음 요청을 보내기 전에만 본다(`AnswerBudget`). 넘었으면 답을 멈춘 채 패널이 더 쓸지 묻고, 더 쓰면 상한이 같은 폭만큼 오른다. 멈추면 마지막 요청이 부른 도구는 돌리지 않고 그때까지의 글과 제안으로 답을 끝낸다(`MessagesResponse.capped`). 이미 보낸 요청은 되돌릴 수 없어서 상한을 조금 넘을 수 있다.
 - 돈의 한도는 Anthropic 콘솔의 지출 한도다. 닿으면 API가 `enforced_spend_limit_reached`로 거절하고(`ClaudeError.spendLimit`), 다시 보내도 같으므로 기다리지 않고 패널에 콘솔에서 한도를 올리라고 알린다.
 
+## 사용량과 관리자 키
+
+- 키 칸은 둘이다. API 키(`APIKeyStore`)는 Claude를 부르고, 선택으로 넣는 관리자 키(`AdminKeyStore`, `sk-ant-admin…`)는 사용량을 읽는다. 관리자 키는 Claude를 부를 수 없어서 API 키 칸에 넣으면 저장하지 않고 알린다.
+- 모델 탭의 사용량 영역(`UsagePanel`, `UsageModel`)은 한 기간(이번 달, 지난달, 30일)의 `UsageSummary`를 그린다. 관리자 키가 있으면 Usage and Cost Analytics API(`AdminAPI`, beta `analytics-usage-cost-2026-08-24`)에서 읽은 금액(센트)으로, 없거나 읽지 못하면 이 기기들의 기록(`api_usage` 줄)에서 센 토큰으로 만든다. 두 경우의 모양이 같아 화면은 단위만 보고 그린다.
+- 금액은 Folio의 키가 쓴 것만 센다. 키 목록의 힌트 끝 네 글자가 API 키와 같은 키를 찾아 `api_key_ids[]`로 거르고, 조직 전체와의 몫을 함께 보인다. 하나로 정해지지 않으면 조직 전체를 보이고 그렇다고 알린다.
+- Anthropic은 하루를 UTC로 나누고 몇 시간 늦게 집계한다. 응답의 `data_refreshed_at`보다 뒤에 끝나는 날은 값이 모자랄 수 있어 도표에서 흐리게 그린다.
+- 작업별 토큰은 Anthropic이 작업을 모르므로 늘 기기의 기록에서 센다. 남은 크레딧과 콘솔의 지출 한도는 콘솔 조직이 읽을 API가 없어 보이지 않는다.
+
 ## 자료 읽기(#85)
 
 - `material read`(PDF의 쪽 글과 쪽 그림), `recording transcript`(받아쓰기), `note images`(노트의 그림)는 패널과 터미널의 `folio mcp`가 함께 쓰고, 그림은 MCP image content로 준다. 터미널에서는 `--out <폴더>`(GIST 폴더 밖)에 쓴다. 읽기 선언이고 아무것도 쓰지 않는다.
