@@ -282,13 +282,17 @@ struct ClaudePanel: View {
                 .font(Theme.Glyph.large.weight(.semibold))
                 .foregroundStyle(model.hasKey ? accent.ink : Theme.Palette.textTertiary)
                 .accessibilityHidden(true)
-            Text(model.hasKey ? (course == nil ? .claudeEmptyTitleGeneral : .claudeEmptyTitle) : .claudeSetupTitle)
-                .font(Theme.Typeface.bodyStrong)
-            Text(model.hasKey ? .claudeEmptyDetail : .claudeSetupDetail)
+            Text(
+                !model.hasKey
+                    ? .claudeSetupTitle
+                    : model.needsModel ? .claudePickModelTitle : course == nil ? .claudeEmptyTitleGeneral : .claudeEmptyTitle
+            )
+            .font(Theme.Typeface.bodyStrong)
+            Text(!model.hasKey ? .claudeSetupDetail : model.needsModel ? .claudePickModelDetail : .claudeEmptyDetail)
                 .font(Theme.Typeface.caption)
                 .foregroundStyle(Theme.Palette.textSecondary)
                 .multilineTextAlignment(.center)
-            if !model.hasKey { Button(.claudeOpenSettings) { showSettings(.model) }.padding(.top, Theme.Space.xs) }
+            if !model.hasKey || model.needsModel { Button(.claudeOpenSettings) { showSettings(.model) }.padding(.top, Theme.Space.xs) }
         }
         .padding(.horizontal, Theme.Space.m)
     }

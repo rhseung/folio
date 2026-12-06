@@ -35,6 +35,13 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
+// API는 모델 없이 받지 않으므로, API 프로바이더를 쓰는 테스트는 모든 작업에 모델을 골라 둔다.
+func chosen(_ provider: any ClaudeProvider, _ model: String = "claude-opus-5-5") -> ClaudeClient {
+    var settings = Settings()
+    settings.defaultModel = model
+    return ClaudeClient(provider: provider, overrides: TaskConfig.table(settings))
+}
+
 @Suite(.serialized)
 struct APIProviderTests {
     func provider() -> APIProvider {
@@ -50,7 +57,7 @@ struct APIProviderTests {
                 #"{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"thinking","thinking":""},{"type":"text","text":"안녕"}],"stop_reason":"end_turn","usage":{"input_tokens":12,"output_tokens":3,"cache_read_input_tokens":100}}"#
                     .utf8)
         )
-        let client = ClaudeClient(provider: provider())
+        let client = chosen(provider())
         let png = Data([0x89, 0x50, 0x4E, 0x47])
         let response = try await client.text(
             .chat, system: [.text("과목 요약", cache: true)],
@@ -84,7 +91,7 @@ struct APIProviderTests {
                 #"{"id":"m","model":"claude-haiku-5-5","content":[{"type":"text","text":"{\"title\":\"HW5\",\"due\":null}"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}"#
                     .utf8)
         )
-        let result = try await ClaudeClient(provider: provider()).run(
+        let result = try await chosen(provider(), "claude-haiku-5-5").run(
             .extractAssignment, AssignmentExtraction.self, system: [], messages: [Message(role: .user, content: [.text("pdf")])])
         #expect(result == AssignmentExtraction(title: "HW5", due: nil))
         let body = try JSONDecoder().decode(JSONValue.self, from: try #require(StubProtocol.body))
@@ -103,7 +110,7 @@ struct APIProviderTests {
         let retrying = APIProvider(apiKey: { "sk-test" }, session: URLSession(configuration: config), maxRetries: 2)
         let started = Date()
         await #expect(throws: ClaudeError.spendLimit) {
-            try await ClaudeClient(provider: retrying).text(.chat, system: [], messages: [])
+            try await chosen(retrying).text(.chat, system: [], messages: [])
         }
         #expect(Date().timeIntervalSince(started) < 1)
         #expect(ClaudeError.from(status: 429, body: Data(#"{"type":"error"}"#.utf8)) == .http(status: 429, body: #"{"type":"error"}"#))
@@ -142,20 +149,20 @@ struct APIProviderTests {
         let fake = FakeProvider(responses: [])
         let capped = ClaudeClient(
             provider: fake, overrides: [.chat: TaskConfig(model: "claude-mid-2", effort: .max, maxTokens: 100)], models: models)
-        #expect(capped.request(.chat, system: [], messages: []).output_config?.effort == .high)
+        #expect(try capped.request(.chat, system: [], messages: []).output_config?.effort == .high)
     }
 
     @Test func httpErrorsSurfaceWithBody() async {
         StubProtocol.reply = (400, Data(#"{"type":"error"}"#.utf8))
         await #expect(throws: ClaudeError.http(status: 400, body: #"{"type":"error"}"#)) {
-            try await ClaudeClient(provider: provider()).text(.chat, system: [], messages: [])
+            try await chosen(provider()).text(.chat, system: [], messages: [])
         }
     }
 
     @Test func missingKey() async {
         let p = APIProvider(apiKey: { nil })
         await #expect(throws: ClaudeError.missingAPIKey) {
-            try await p.send(ClaudeClient(provider: p).request(.chat, system: [], messages: []))
+            try await p.send(try chosen(p).request(.chat, system: [], messages: []))
         }
     }
 }
@@ -496,7 +503,7 @@ extension APIProviderTests {
         config.protocolClasses = [StubProtocol.self]
         let provider = APIProvider(apiKey: { "sk-test" }, session: URLSession(configuration: config), maxRetries: 0)
         let events = Mutex<[StreamEvent]>([])
-        let request = ClaudeClient(provider: provider).request(.chat, system: [], messages: [])
+        let request = try chosen(provider).request(.chat, system: [], messages: [])
         let response = try await provider.send(request) { e in events.withLock { $0.append(e) } }
 
         #expect(
@@ -529,7 +536,7 @@ extension APIProviderTests {
         config.protocolClasses = [StubProtocol.self]
         let provider = APIProvider(apiKey: { "sk-test" }, session: URLSession(configuration: config), maxRetries: 0)
         await #expect(throws: ClaudeError.self) {
-            _ = try await provider.send(ClaudeClient(provider: provider).request(.chat, system: [], messages: [])) { _ in }
+            _ = try await provider.send(try chosen(provider).request(.chat, system: [], messages: [])) { _ in }
         }
     }
 }

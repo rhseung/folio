@@ -441,17 +441,26 @@ private struct ModelSettings: View {
         Block(String(localized: .settingsConnection)) {
             ClaudeConnectionCard(model: model)
         }
+        Block(String(localized: .modelDefault)) {
+            Card {
+                FormRow(label: String(localized: .modelModel), detail: String(localized: .modelDefaultDetail), last: true) {
+                    ModelMenu(selection: $model.defaultModel, options: model.modelOptions, placeholder: String(localized: .modelPick))
+                }
+            }
+        }
         ForEach(model.taskGroups, id: \.group) { group, tasks in
             Block(group.label) {
                 Card {
                     ForEach(Array(tasks.enumerated()), id: \.element) { i, task in
                         FormRow(label: task.label, detail: detail(task), last: i == tasks.count - 1) {
                             ModelMenu(
-                                selection: chosen(task, \.model), options: model.modelOptions, modelTitle: String(localized: .modelModel),
+                                selection: Binding(get: { model.shownModel(task) }, set: { model.chooseModel($0, for: task) }),
+                                options: model.modelOptions, modelTitle: String(localized: .modelModel),
+                                placeholder: String(localized: .modelPick),
                                 level: chosen(task, \.effort),
                                 levels: model.effortLevels, levelTitle: String(localized: .modelEffort),
                                 levelEnabled: { model.accepts($0, for: task) },
-                                reset: (String(localized: .modelResetDefault), model.defaultModel(task)))
+                                reset: model.defaultModel.isEmpty ? nil : (String(localized: .modelResetDefault), model.defaultModel))
                         }
                     }
                 }

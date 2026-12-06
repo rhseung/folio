@@ -44,9 +44,11 @@ public struct CLIProvider: ClaudeProvider {
     static func arguments(for request: MessagesRequest, systemFile: URL?, folio: FolioTools? = nil) throws -> [String] {
         var args = [
             "-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
-            "--model", request.model, "--tools", "", "--setting-sources", "", "--strict-mcp-config",
+            "--tools", "", "--setting-sources", "", "--strict-mcp-config",
             "--disable-slash-commands", "--no-session-persistence",
         ]
+        // 모델을 고르지 않았으면 Claude Code가 제 기본 모델을 쓰게 둔다.
+        if !request.model.isEmpty { args += ["--model", request.model] }
         if let folio {
             let server: [String: Any] = ["command": folio.executable.path, "args": ["mcp", "--gist", folio.gist.path, "--propose"]]
             let config = try JSONSerialization.data(
@@ -134,6 +136,7 @@ public struct CLIProvider: ClaudeProvider {
     }
 
     public var streams: Bool { true }
+    public var picksModel: Bool { true }
 
     public func send(_ request: MessagesRequest) async throws -> MessagesResponse {
         try await respond(request, onEvent: nil)

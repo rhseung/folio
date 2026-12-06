@@ -1,3 +1,4 @@
+import FolioCore
 import Foundation
 import Testing
 
@@ -19,21 +20,27 @@ struct ModelNameTests {
         #expect(ModelName.family("openai/gpt-6") == "openai")
     }
 
-    @Test func theMenuListsEachModelOnceInTaskOrder() {
+    @Test func theChosenModelsAreListedOnceFromTheDefault() {
         var settings = Settings()
-        #expect(settings.modelChoices == ["claude-opus-5-5", "claude-haiku-5-5"])
-        settings.models[ClaudeTask.sameAnswer.rawValue] = TaskModel(model: "claude-sonnet-5-5", effort: .low)
-        #expect(settings.modelChoices == ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
-        for task in ClaudeTask.allCases { settings.models[task.rawValue] = TaskModel(model: "claude-opus-5-5", effort: .low) }
-        #expect(settings.modelChoices == ["claude-opus-5-5", "claude-haiku-5-5"])
+        // 앱은 모델을 적어 두지 않으므로, 고르기 전에는 아무 작업도 모델이 없다.
+        #expect(settings.modelChoices.isEmpty && ClaudeTask.allCases.allSatisfy { settings.modelID(for: $0) == nil })
+        settings.defaultModel = "model-a"
+        settings.models[ClaudeTask.sameAnswer.rawValue] = TaskModel(model: "model-b", effort: .low)
+        settings.models[ClaudeTask.grading.rawValue] = TaskModel(model: "model-a", effort: .high)
+        #expect(settings.modelChoices == ["model-a", "model-b"])
+        #expect(settings.modelID(for: .chat) == "model-a" && settings.modelID(for: .sameAnswer) == "model-b")
     }
 
     @Test func aFileWithoutATaskGetsItsDefault() throws {
         let data = Data(
-            #"{"models": {"chat": {"model": "claude-haiku-5-5", "effort": "low"}, "future": {"model": "x", "effort": "low"}}}"#.utf8)
+            #"{"defaultModel": "model-a", "models": {"chat": {"model": "model-b", "effort": "low"}, "exam_plan": {"effort": "max"}, "future": {"model": "x", "effort": "low"}}}"#
+                .utf8)
         let settings = try JSONDecoder().decode(Settings.self, from: data)
-        #expect(settings.model(for: .chat) == TaskModel(model: "claude-haiku-5-5", effort: .low))
-        #expect(settings.model(for: .grading) == TaskModel.defaults(for: .grading))
+        #expect(settings.model(for: .chat) == TaskModel(model: "model-b", effort: .low))
+        #expect(settings.model(for: .grading) == TaskModel.defaults(for: .grading) && settings.modelID(for: .grading) == "model-a")
         #expect(settings.models["future"] != nil)
+        // 다시 쓴 파일에서 모델을 고르지 않은 작업은 effort만 가진다.
+        let written = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(settings))
+        #expect(written["models"]?["grading"] == .object(["effort": .string("high")]) && written["defaultModel"] == .string("model-a"))
     }
 }

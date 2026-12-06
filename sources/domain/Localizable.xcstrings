@@ -4115,6 +4115,17 @@
         }
       }
     },
+    "setting-item.default-model": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 모델"
+          }
+        }
+      }
+    },
     "error-reason.disk-full": {
       "extractionState": "manual",
       "localizations": {

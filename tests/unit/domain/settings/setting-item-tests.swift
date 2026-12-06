@@ -13,6 +13,7 @@ struct SettingItemTests {
         full.callouts = []
         full.assignmentKinds = []
         full.classStart.preset = "in-class"
+        full.defaultModel = "model-a"
         func leaves(_ node: JSONValue, _ path: String) -> [String] {
             if SettingItem.all.contains(where: { $0.key == path }) { return [] }
             guard case .object(let o) = node else { return [path] }
@@ -28,6 +29,7 @@ struct SettingItemTests {
         full.callouts = []
         full.assignmentKinds = []
         full.classStart.preset = "in-class"
+        full.defaultModel = "model-a"
         let root = try json(full)
         for item in SettingItem.all {
             let value = item.key.split(separator: ".").reduce(Optional(root)) { node, key in node?[String(key)] }

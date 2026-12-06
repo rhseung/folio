@@ -112,6 +112,10 @@ struct ClaudeModelTests {
         let model = ClaudeModel(workspace: workspace, client: { _ in ClaudeClient(provider: provider) })
         let course = try #require(workspace.course(graphTheory))
         await model.load(course)
+        workspace.claudeModels = [ModelInfo(id: "model-a", name: "A"), ModelInfo(id: "model-b", name: "B")]
+        var settings = workspace.settings
+        settings.defaultModel = "model-a"
+        workspace.saveSettings(settings)
         let other = try #require(model.modelOptions.map(\.id).first { $0 != model.defaultModel })
 
         model.chooseModel(other, course: course)
@@ -120,7 +124,7 @@ struct ClaudeModelTests {
         try await until { !model.sending }
         #expect(await provider.requests.first?.model == other)
         #expect(try course.store.chats().first?.model.model == other)
-        #expect(workspace.settings.model(for: .chat).model == model.defaultModel)
+        #expect(workspace.settings.model(for: .chat).model == nil && model.defaultModel == "model-a")
 
         model.chooseModel(model.defaultModel, course: course)
         #expect(!model.overridesModel && model.chat?.model == nil)
@@ -1060,6 +1064,7 @@ struct ClaudeModelTests {
 }
 
 final class NumberedProvider: ClaudeProvider {
+    var picksModel: Bool { true }
     let count = Mutex(0)
     let fails = Mutex(false)
 
@@ -1081,6 +1086,7 @@ final class NumberedProvider: ClaudeProvider {
 }
 
 final class StoppableProvider: ClaudeProvider {
+    var picksModel: Bool { true }
     let requests = Mutex<[MessagesRequest]>([])
 
     func send(_ request: MessagesRequest) async throws -> MessagesResponse {

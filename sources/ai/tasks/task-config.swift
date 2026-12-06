@@ -16,11 +16,13 @@ public struct TaskConfig: Codable, Sendable, Equatable {
 
     // 모델과 effort는 사용자가 고르고(`Settings.models`), 출력 길이만 작업이 정한다.
     public static func table(_ settings: Settings) -> [ClaudeTask: TaskConfig] {
-        Dictionary(uniqueKeysWithValues: ClaudeTask.allCases.map { ($0, config(settings.model(for: $0), $0)) })
+        Dictionary(
+            uniqueKeysWithValues: ClaudeTask.allCases.map { ($0, config(settings.model(for: $0), $0, fallback: settings.defaultModel)) })
     }
 
-    static func config(_ chosen: TaskModel, _ task: ClaudeTask) -> TaskConfig {
-        TaskConfig(model: chosen.model, effort: chosen.effort, maxTokens: maxTokens(task))
+    // 모델을 고르지 않은 작업은 모델이 비어 있다. 요청을 만들 때 `ClaudeError.noModel`로 막는다.
+    static func config(_ chosen: TaskModel, _ task: ClaudeTask, fallback: String? = nil) -> TaskConfig {
+        TaskConfig(model: chosen.model ?? fallback ?? "", effort: chosen.effort, maxTokens: maxTokens(task))
     }
 
     static func maxTokens(_ task: ClaudeTask) -> Int {

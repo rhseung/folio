@@ -115,7 +115,6 @@ struct ChatTests {
         #expect(response.text.contains("고유값"))
 
         let r = try #require(await fake.requests.first)
-        #expect(r.model == TaskConfig.defaults(for: .chat).model)
         #expect(r.messages.map(\.role) == [.user, .assistant, .user])
         #expect(r.messages[0].content == [.text("첫 질문")])
         #expect(

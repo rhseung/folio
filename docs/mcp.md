@@ -25,7 +25,9 @@
 
 - Claude를 부르는 작업(`ClaudeTask`)마다 모델과 effort를 `settings.json`의 `models`에 둔다. 기본값은 `TaskModel.defaults(for:)` 한 곳에 있고, 파일에 없는 작업은 기본값으로 읽는다. 출력 길이(`max_tokens`)는 작업이 정하므로 표에 두지 않는다(`TaskConfig`).
 - 모델 메뉴의 항목은 Models API(`GET /v1/models`)가 준 모델이다(`ModelInfo`, `Workspace.loadModels`). 앱에 모델 목록을 따로 두지 않는다. Folio의 요청은 adaptive thinking과 effort로 생각의 깊이를 정하므로 둘을 모두 받는 모델만 새 것부터 보이고(`ModelInfo.menu`), 이름은 API의 `display_name`에서 "Claude "를 뗀 것이다. 목록은 실행마다 한 번, 키나 연결 방식이 바뀌면 다시 읽는다.
-- 목록을 읽기 전이거나 읽지 못했으면(Claude Code 경로 포함) 작업 표와 기본 표에 있는 모델만 보인다(`Settings.modelChoices`). 이때 이름은 ID에서 읽는다(`ModelName`). 작업 표에 있는데 목록에 없는 모델도 고른 값이 사라지지 않게 메뉴 끝에 남긴다.
+- 앱은 모델 ID를 적어 두지 않고 대신 고르지도 않는다. 사용자가 모델 탭 맨 위에서 기본 모델(`settings.json`의 `defaultModel`)을 고르면 모든 작업이 그 모델을 쓰고, 작업 줄에서 다른 모델을 고르면 그 작업만 바뀐다(`models.<작업>.model`, 없으면 기본 모델을 따른다: `Settings.modelID(for:)`). 작업 줄에서 기본 모델과 같은 모델을 고르면 그 작업의 고르기를 지운다. 작업마다의 effort 기본값은 코드에 둔다(`TaskModel.defaults`).
+- 모델이 없는 작업은 요청을 만들기 전에 `ClaudeError.noModel`로 멈추고, 모델 탭에서 기본 모델을 고르라고 알린다. 패널은 입력 칸을 막고 같은 안내를 보이되, 입력 칸의 모델 메뉴에서 그 대화의 모델을 고르면 바로 쓸 수 있다. Claude Code 경로는 모델이 없으면 `--model`을 빼서 Claude Code의 기본 모델을 쓴다(`ClaudeProvider.picksModel`).
+- 목록을 읽기 전이거나 읽지 못했으면(Claude Code 경로 포함) 사용자가 이미 고른 모델만 보인다(`Settings.modelChoices`). 이때 이름은 ID에서 읽는다(`ModelName`). 작업 표에 있는데 목록에 없는 모델도 고른 값이 사라지지 않게 메뉴 끝에 남긴다.
 - 모델이 받지 않는 effort 단계는 메뉴에서 누르지 못한다. 모델을 바꿔 고른 단계가 없어지면 그 아래에서 가장 가까운 단계로 옮기고, 대화마다 모델만 바꾼 경우에는 요청을 만들 때 같은 규칙으로 바꾼다(`ModelInfo.effort(nearest:)`).
 - 설정 탭은 `folio://settings/model`이다. 옛 이름 `claude`로 연 링크도 이 탭을 연다.
 
