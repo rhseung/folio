@@ -1101,6 +1101,17 @@
         }
       }
     },
+    "claude.error.spend-limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anthropic 콘솔에서 정한 월 지출 한도에 닿았습니다. 콘솔의 Settings → Limits에서 한도를 올리면 다시 쓸 수 있습니다."
+          }
+        }
+      }
+    },
     "claude.error.truncated": {
       "extractionState": "manual",
       "localizations": {
@@ -15555,6 +15566,17 @@
         }
       }
     },
+    "settings.token-count": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 토큰"
+          }
+        }
+      }
+    },
     "settings.restore": {
       "extractionState": "manual",
       "localizations": {
@@ -26429,7 +26451,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "$%1$@ / $%2$@"
+            "value": "%1$@ / %2$@ 토큰"
           }
         }
       }
@@ -26440,7 +26462,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 답에 쓴 비용 $%1$@, 상한 $%2$@"
+            "value": "이 답에 쓴 토큰 %1$@, 상한 %2$@"
           }
         }
       }
@@ -26451,7 +26473,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 답의 비용이 상한 $%@에 닿았습니다"
+            "value": "이 답이 상한 %@ 토큰에 닿았습니다"
           }
         }
       }
@@ -26462,7 +26484,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude가 도구를 더 쓰려고 합니다. 계속하면 상한이 $%@로 올라갑니다."
+            "value": "Claude가 도구를 더 쓰려고 합니다. 계속하면 상한이 %@ 토큰으로 올라갑니다."
           }
         }
       }
@@ -26484,7 +26506,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "$%@ 더 쓰기"
+            "value": "%@ 토큰 더 쓰기"
           }
         }
       }
@@ -26495,7 +26517,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "비용 상한 $%@에서 멈췄습니다."
+            "value": "토큰 상한 %@에서 멈췄습니다."
           }
         }
       }
@@ -26990,18 +27012,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이번 달 %@"
-          }
-        }
-      }
-    },
-    "model.price": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "입력 %1$@ · 출력 %2$@ / 100만 토큰"
+            "value": "이번 달 %@ 토큰"
           }
         }
       }

@@ -23,7 +23,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var urgency: UrgencySettings
     public var schedule: ScheduleDefaults
     public var gradesUnlockMinutes: Int
-    public var answerCapDollars: Int
+    public var answerCapTenThousandTokens: Int
     // 작업 이름(`ClaudeTask`)마다의 모델과 effort다. 키를 글자로 두어 새 판의 앱이 더한 작업을 옛 판이 읽고 버리지 않는다.
     public var models: [String: TaskModel]
     public var school: SchoolSettings
@@ -42,7 +42,7 @@ public struct Settings: Codable, Sendable, Equatable {
         asciiMathSnippets: [MathSnippet]? = nil, classStart: ClassStartSettings = .init(), panePresets: [PanePreset] = [],
         lms: LMSSettings = .init(), idleMinutes: Int = SettingItem.idleMinutes.int, todayExamDays: Int = SettingItem.todayExamDays.int,
         urgency: UrgencySettings = .init(), schedule: ScheduleDefaults = .init(),
-        gradesUnlockMinutes: Int = SettingItem.gradesUnlockMinutes.int, answerCapDollars: Int = SettingItem.answerCap.int,
+        gradesUnlockMinutes: Int = SettingItem.gradesUnlockMinutes.int, answerCapTenThousandTokens: Int = SettingItem.answerCap.int,
         models: [String: TaskModel] = TaskModel.defaultTable, school: SchoolSettings = .init(), callouts: [NoteCallout]? = nil,
         assignmentKinds: [AssignmentKind]? = nil
     ) {
@@ -65,7 +65,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.urgency = urgency
         self.schedule = schedule
         self.gradesUnlockMinutes = gradesUnlockMinutes
-        self.answerCapDollars = answerCapDollars
+        self.answerCapTenThousandTokens = answerCapTenThousandTokens
         self.models = models
         self.school = school
         self.callouts = callouts
@@ -94,7 +94,7 @@ public struct Settings: Codable, Sendable, Equatable {
         urgency = try c.value(.urgency, or: d.urgency)
         schedule = try c.value(.schedule, or: d.schedule)
         gradesUnlockMinutes = try c.value(.gradesUnlockMinutes, or: d.gradesUnlockMinutes)
-        answerCapDollars = try c.value(.answerCapDollars, or: d.answerCapDollars)
+        answerCapTenThousandTokens = try c.value(.answerCapTenThousandTokens, or: d.answerCapTenThousandTokens)
         // 앱이 작업을 더하면 파일에는 그 작업이 없으므로 기본값을 채운다.
         models = d.models.merging(try c.value(.models, or: [:])) { _, chosen in chosen }
         school = try c.value(.school, or: d.school)
@@ -103,6 +103,8 @@ public struct Settings: Codable, Sendable, Equatable {
     }
 
     public var presets: [PanePreset] { PanePreset.builtIn + panePresets }
+
+    public var answerCapTokens: Int { answerCapTenThousandTokens * 10_000 }
 
     public func model(for task: ClaudeTask) -> TaskModel { models[task.rawValue] ?? .defaults(for: task) }
 

@@ -104,15 +104,8 @@ extension Workspace {
     func modelOptions(_ ids: [String]) -> [ModelOption] {
         ids.map { id in
             let family = ModelName.family(id)
-            let price = ModelPricing.table[id].map { p in
-                String(localized: .modelPrice(Self.dollars(p.input), Self.dollars(p.output)))
-            }
             return ModelOption(
-                id: id, name: ModelName.display(id), logo: Self.modelLogos.contains(family) ? "logo-\(family)" : nil, detail: price)
+                id: id, name: ModelName.display(id), logo: Self.modelLogos.contains(family) ? "logo-\(family)" : nil, detail: nil)
         }
-    }
-
-    static func dollars(_ amount: Double) -> String {
-        amount.formatted(.currency(code: "USD").precision(.fractionLength(0...2)))
     }
 }

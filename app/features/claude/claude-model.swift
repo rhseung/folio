@@ -34,11 +34,11 @@ final class ClaudeModel {
     var partial: String?
     var tool: String?
     var toolInput = ""
-    // 이 답이 지금까지 쓴 비용과 그 상한(달러)이다. 비용을 세지 않는 Claude Code 경로에서는 `spent`가 없다.
-    var spent: Double?
-    var cap = 0.0
-    // 상한에 닿아 더 쓸지 묻는 중이면 그때까지 쓴 비용이다.
-    private(set) var overCap: Double?
+    // 이 답이 지금까지 쓴 토큰과 그 상한이다. 토큰을 세지 않는 Claude Code 경로에서는 `spent`가 없다.
+    var spent: Int?
+    var cap = 0
+    // 상한에 닿아 더 쓸지 묻는 중이면 그때까지 쓴 토큰이다.
+    private(set) var overCap: Int?
     @ObservationIgnored private var capAnswer: CheckedContinuation<Bool, Never>?
     var stopped = false
     // 답하는 도중에 대화를 바꾸면 그 답이 다른 대화 아래에 보이면 안 된다.
@@ -571,7 +571,7 @@ final class ClaudeModel {
                 let reply = try await client.reply(to: asked, context: context, targets: Actions.targets, tools: tools, budget: budget) {
                     stream.take($0)
                 }
-                if reply.capped == true { status = String(localized: .claudeCapStopped(Self.dollars(cap))) }
+                if reply.capped == true { status = String(localized: .claudeCapStopped(Usage.text(cap))) }
                 let reads = Self.reads(stream.used)
                 doc.model.messages.append(
                     ChatMessage(
@@ -620,8 +620,8 @@ final class ClaudeModel {
         answer?.cancel()
     }
 
-    // 도구 반복이 상한에 닿으면 다음 요청을 보내기 전에 여기서 기다린다. 묻는 동안 답은 멈춰 있고 비용도 더 들지 않는다.
-    private func extend(at spent: Double) async -> Bool {
+    // 도구 반복이 상한에 닿으면 다음 요청을 보내기 전에 여기서 기다린다. 묻는 동안 답은 멈춰 있고 토큰도 더 쓰지 않는다.
+    private func extend(at spent: Int) async -> Bool {
         self.spent = spent
         overCap = spent
         let more = await withCheckedContinuation { capAnswer = $0 }
@@ -635,9 +635,7 @@ final class ClaudeModel {
         capAnswer = nil
     }
 
-    var step: Double { Double(workspace.settings.answerCapDollars) }
-
-    static func dollars(_ amount: Double) -> String { amount.formatted(.number.precision(.fractionLength(2))) }
+    var step: Int { workspace.settings.answerCapTokens }
 
     // 화면 확인의 요청을 따른다. 앞 요청이 남긴 상태를 지우고 새 요청의 상태만 둔다.
     func follow(_ requests: Set<ScreenRequest>) {

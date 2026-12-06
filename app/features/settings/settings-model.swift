@@ -94,9 +94,9 @@ final class SettingsModel {
     func spent(_ task: ClaudeTask) -> String? {
         let now = workspace.calendar.dateComponents([.year, .month], from: workspace.liveNow)
         guard let month = usage.value?.first(where: { $0.year == now.year && $0.month == now.month }),
-            let cost = month.tasks[task], cost > 0
+            let tokens = month.tasks[task], tokens > 0
         else { return nil }
-        return String(localized: .modelTaskSpent(cost.formatted(.currency(code: "USD").precision(.fractionLength(2)))))
+        return String(localized: .modelTaskSpent(Usage.text(tokens)))
     }
 
     func taskModel(_ task: ClaudeTask) -> TaskModel { settings.model(for: task) }

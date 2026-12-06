@@ -4082,13 +4082,13 @@
         }
       }
     },
-    "setting-unit.dollars": {
+    "setting-unit.ten-thousand-tokens": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "달러"
+            "value": "만 토큰"
           }
         }
       }
@@ -4099,7 +4099,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "답 하나의 비용 상한"
+            "value": "답 하나의 토큰 상한"
           }
         }
       }

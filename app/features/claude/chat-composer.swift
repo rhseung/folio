@@ -172,13 +172,13 @@ struct ChatComposer: View {
     }
 
     // 고리는 상한까지 얼마나 썼는지다. 상한에 닿으면 경고 색이 된다.
-    func cost(_ spent: Double) -> some View {
-        let (used, cap) = (ClaudeModel.dollars(spent), ClaudeModel.dollars(model.cap))
+    func cost(_ spent: Int) -> some View {
+        let (used, cap) = (Usage.text(spent), Usage.text(model.cap))
         return HStack(spacing: Theme.Space.xs) {
             // macOS의 작은 원형 ProgressView는 tint를 따르지 않고 회색 원으로 그려져서 상한의 경고 색을 보일 수 없다.
             ZStack {
                 Circle().stroke(Theme.Palette.fill, lineWidth: Theme.Size.line)
-                Circle().trim(from: 0, to: model.cap > 0 ? min(1, spent / model.cap) : 1)
+                Circle().trim(from: 0, to: model.cap > 0 ? min(1, Double(spent) / Double(model.cap)) : 1)
                     .stroke(
                         spent >= model.cap ? Theme.Palette.warning : accent.color,
                         style: StrokeStyle(lineWidth: Theme.Size.line, lineCap: .round)
@@ -187,7 +187,7 @@ struct ChatComposer: View {
             }
             .padding(Theme.Size.line)
             .frame(width: Theme.Size.smallIcon, height: Theme.Size.smallIcon)
-            Text(.claudeCost(used, cap)).monospacedDigit()
+            Text(.claudeCost(used, cap)).monospacedDigit().lineLimit(1)
         }
         .font(Theme.Typeface.caption)
         .foregroundStyle(Theme.Palette.textSecondary)

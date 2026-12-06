@@ -18,7 +18,7 @@ final class AnswerStream: Sendable {
         var text: String?
         var tool: String?
         var toolInput = ""
-        var spent: Double?
+        var spent: Int?
         var used: [Used] = []
     }
 

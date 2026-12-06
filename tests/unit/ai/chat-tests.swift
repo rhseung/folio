@@ -196,7 +196,7 @@ struct ChatTests {
         }
     }
 
-    @Test func monthlyUsageSumsTokensAndCost() {
+    @Test func monthlyUsageSumsTokensPerTask() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
         let oct = calendar.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 23))!
@@ -207,12 +207,8 @@ struct ChatTests {
         let unknown = APIUsageEvent(task: .chat, model: "claude-unknown", usage: Usage(input_tokens: 7, output_tokens: 3))
         let months = APIUsageEvent.monthly([(oct, opus), (oct, opus), (nov, unknown)], calendar: calendar)
         #expect(months.map(\.month) == [11, 10])
-        #expect(months[0] == MonthlyUsage(year: 2026, month: 11, requests: 1, inputTokens: 7, outputTokens: 3, cost: 0))
+        #expect(months[0] == MonthlyUsage(year: 2026, month: 11, requests: 1, inputTokens: 7, outputTokens: 3, tasks: [.chat: 10]))
         #expect(months[1].requests == 2 && months[1].inputTokens == 26_000 && months[1].outputTokens == 1_000)
-        // (1,000×4 + 500×20 + 2,000×4×1.25 + 10,000×0.2) / 1M = 요청당 0.026이다.
-        #expect(abs(months[1].cost - 0.052) < 1e-12)
-        // 값을 모르는 모델은 작업별 비용에 0으로도 들어가지 않는다.
-        #expect(Array(months[1].tasks.keys) == [.chat] && abs((months[1].tasks[.chat] ?? 0) - 0.052) < 1e-12)
-        #expect(months[0].tasks.isEmpty)
+        #expect(months[1].tokens == 27_000 && months[1].tasks == [.chat: 27_000])
     }
 }

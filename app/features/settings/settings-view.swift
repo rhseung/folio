@@ -491,7 +491,7 @@ private struct ModelSettings: View {
                     Text(SettingsModel.month(m)).monospacedDigit()
                     Spacer()
                     Text(.settingsRequestCount(m.requests)).monospacedDigit().foregroundStyle(Theme.Palette.textSecondary)
-                    Text(m.cost, format: .currency(code: "USD")).monospacedDigit().frame(
+                    Text(.settingsTokenCount(Usage.text(m.tokens))).monospacedDigit().frame(
                         minWidth: Theme.Size.numberColumn, alignment: .trailing)
                 }
             }
