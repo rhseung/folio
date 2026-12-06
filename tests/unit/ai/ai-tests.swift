@@ -93,6 +93,22 @@ struct APIProviderTests {
         #expect(StubProtocol.captured?.value(forHTTPHeaderField: "anthropic-beta") == nil)
     }
 
+    @Test func aSpendLimitIsNotRetried() async {
+        StubProtocol.reply = (
+            429, Data(#"{"type":"error","error":{"type":"rate_limit_error","details":{"error_code":"enforced_spend_limit_reached"}}}"#.utf8)
+        )
+        // 다른 429라면 재시도하며 2초, 4초를 기다린다.
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let retrying = APIProvider(apiKey: { "sk-test" }, session: URLSession(configuration: config), maxRetries: 2)
+        let started = Date()
+        await #expect(throws: ClaudeError.spendLimit) {
+            try await ClaudeClient(provider: retrying).text(.chat, system: [], messages: [])
+        }
+        #expect(Date().timeIntervalSince(started) < 1)
+        #expect(ClaudeError.from(status: 429, body: Data(#"{"type":"error"}"#.utf8)) == .http(status: 429, body: #"{"type":"error"}"#))
+    }
+
     @Test func httpErrorsSurfaceWithBody() async {
         StubProtocol.reply = (400, Data(#"{"type":"error"}"#.utf8))
         await #expect(throws: ClaudeError.http(status: 400, body: #"{"type":"error"}"#)) {
@@ -130,15 +146,14 @@ struct ClaudeClientTests {
         }
     }
 
-    @Test func usageIsReportedWithCost() async throws {
+    @Test func usageIsReportedPerTask() async throws {
         let seen = UsageSink()
         let client = ClaudeClient(
             provider: FakeProvider(responses: [FakeProvider.reply("hi")]), onUsage: { e in Task { await seen.add(e) } })
         _ = try await client.text(.chat, system: [], messages: [])
         try await Task.sleep(for: .milliseconds(50))
         let events = await seen.events
-        #expect(events.first?.task == .chat)
-        #expect(events.first?.cost == 140.0 / 1_000_000)
+        #expect(events.first?.task == .chat && events.first?.usage.totalTokens == 15)
     }
 
     @Test func overridesReplaceDefaults() async throws {
@@ -194,10 +209,9 @@ struct ContextTests {
         #expect(a == ContextBuilder.courseSummary(file, now: now))
     }
 
-    @Test func pricing() {
-        let usage = Usage(
-            input_tokens: 1_000_000, output_tokens: 100_000, cache_creation_input_tokens: 0, cache_read_input_tokens: 1_000_000)
-        #expect(ModelPricing.table["claude-opus-5-5"]!.cost(of: usage) == 4 + 2 + 0.2)
+    @Test func theCapCountsEveryTokenButCacheReads() {
+        let usage = Usage(input_tokens: 1_000, output_tokens: 100, cache_creation_input_tokens: 2_000, cache_read_input_tokens: 50_000)
+        #expect(usage.freshTokens == 3_100 && usage.totalTokens == 53_100)
     }
 
     @Test func schemasRequireEveryPropertyAndForbidExtras() {

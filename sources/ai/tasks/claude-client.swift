@@ -42,10 +42,10 @@ public struct ClaudeClient: Sendable {
         onEvent: (@Sendable (StreamEvent) -> Void)? = nil
     ) async throws -> MessagesResponse {
         var req = request(task, system: system, messages: messages)
-        var spent = 0.0
+        var spent = 0
         func sent(_ response: MessagesResponse) {
             guard budget != nil else { return }
-            spent += (ModelPricing.table[response.model] ?? ModelPricing.table[req.model])?.cost(of: response.usage) ?? 0
+            spent += response.usage.freshTokens
             onEvent?(.spent(spent))
         }
         guard let tools, !tools.tools.isEmpty else {
@@ -58,7 +58,7 @@ public struct ClaudeClient: Sendable {
         definitions[definitions.count - 1].cacheControl = CacheControl()
         req.tools = definitions
         var usage = Usage(input_tokens: 0, output_tokens: 0)
-        var cap = budget?.cap ?? .infinity
+        var cap = budget?.cap ?? .max
         while true {
             // 도구를 돌 때마다 앞의 대화를 모두 다시 보내므로, 이번 요청의 끝에 캐시 지점을 둔다. 다음 요청은 그 지점까지를 캐시에서
             // 읽는다. 지점은 이번 요청에만 찍고 `req`에는 남기지 않는다. 남기면 지점이 요청마다 하나씩 늘어 한도인 네 개를 넘는다.

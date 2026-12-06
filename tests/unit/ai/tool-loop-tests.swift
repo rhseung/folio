@@ -116,15 +116,14 @@ struct ToolLoopTests {
     }
 
     final class Seen: Sendable {
-        let asked = Mutex<[Double]>([])
+        let asked = Mutex<[Int]>([])
         let events = Mutex<[StreamEvent]>([])
-        var cents: [Double] { asked.withLock { $0 }.map { ($0 * 100).rounded() } }
-        var spent: [Double] { events.withLock { $0 }.compactMap { if case .spent(let d) = $0 { (d * 100).rounded() } else { nil } } }
+        var spent: [Int] { events.withLock { $0 }.compactMap { if case .spent(let n) = $0 { n } else { nil } } }
     }
 
     func ask(_ fake: FakeProvider, _ box: Box, extend: Bool, _ seen: Seen) async throws -> MessagesResponse {
         let chat = Chat(device: device, at: now, messages: [ChatMessage(role: .user, text: "시험 뭐 있어?", at: now)])
-        let budget = AnswerBudget(cap: 0.5) { spent in
+        let budget = AnswerBudget(cap: 150_000) { spent in
             seen.asked.withLock { $0.append(spent) }
             return extend
         }
@@ -141,7 +140,7 @@ struct ToolLoopTests {
         #expect(reply.proposals?.map(\.command) == ["exam add"])
         #expect(await fake.requests.count == 2)
         #expect(box.calls.withLock { $0 } == ["exam_list"])
-        #expect(seen.cents == [80] && seen.spent == [40, 80])
+        #expect(seen.asked.withLock { $0 } == [200_000] && seen.spent == [100_000, 200_000])
     }
 
     @Test func extendingRaisesTheCapByTheSameStep() async throws {
@@ -149,12 +148,12 @@ struct ToolLoopTests {
         let seen = Seen()
         let reply = try await ask(fake, Box(), extend: true, seen)
         #expect(reply.capped == nil && reply.text == "끝")
-        // $0.80에서 상한이 $1.00이 되고, $1.20에서 다시 묻는다.
-        #expect(seen.cents == [80, 120])
+        // 20만에서 상한이 30만이 되고, 30만에서 다시 묻는다.
+        #expect(seen.asked.withLock { $0 } == [200_000, 300_000])
         #expect(await fake.requests.count == 4)
     }
 
-    @Test func withoutABudgetNoCostIsReported() async throws {
+    @Test func withoutABudgetNoSpendingIsReported() async throws {
         let fake = FakeProvider(responses: [Self.costly("1"), FakeProvider.reply("끝")])
         let events = Mutex<[StreamEvent]>([])
         let chat = Chat(device: device, at: now, messages: [ChatMessage(role: .user, text: "안녕", at: now)])

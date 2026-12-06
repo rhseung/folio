@@ -222,12 +222,12 @@ extension APIUsageEvent {
         var months: [DateComponents: MonthlyUsage] = [:]
         for (at, e) in events {
             let key = calendar.dateComponents([.year, .month], from: at)
-            var m = months[key] ?? MonthlyUsage(year: key.year!, month: key.month!, requests: 0, inputTokens: 0, outputTokens: 0, cost: 0)
+            guard let year = key.year, let month = key.month else { continue }
+            var m = months[key] ?? MonthlyUsage(year: year, month: month, requests: 0, inputTokens: 0, outputTokens: 0)
             m.requests += 1
             m.inputTokens += e.usage.input_tokens + (e.usage.cache_creation_input_tokens ?? 0) + (e.usage.cache_read_input_tokens ?? 0)
             m.outputTokens += e.usage.output_tokens
-            m.cost += e.cost ?? 0
-            if let cost = e.cost { m.tasks[e.task, default: 0] += cost }
+            m.tasks[e.task, default: 0] += e.usage.totalTokens
             months[key] = m
         }
         return months.values.sorted { ($0.year, $0.month) > ($1.year, $1.month) }

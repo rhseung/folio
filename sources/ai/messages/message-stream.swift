@@ -64,7 +64,7 @@ struct MessageStream {
                 case .string("request_too_large"): 413
                 default: 500
                 }
-            throw ClaudeError.http(status: status, body: String(bytes: data, encoding: .utf8) ?? "")
+            throw ClaudeError.from(status: status, body: data)
         default:
             return []
         }

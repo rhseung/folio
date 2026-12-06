@@ -339,14 +339,14 @@ struct ClaudePanel: View {
         .padding(.top, Theme.Space.s)
     }
 
-    func capNotice(_ spent: Double) -> some View {
+    func capNotice(_ spent: Int) -> some View {
         NoticeCard(
-            title: String(localized: .claudeCapTitle(ClaudeModel.dollars(model.cap))),
-            detail: String(localized: .claudeCapDetail(ClaudeModel.dollars(model.cap + model.step))), systemImage: "dollarsign.circle"
+            title: String(localized: .claudeCapTitle(Usage.text(model.cap))),
+            detail: String(localized: .claudeCapDetail(Usage.text(model.cap + model.step))), systemImage: "gauge.with.needle"
         ) {
             HStack(spacing: Theme.Space.s) {
                 Button(.claudeCapStop) { model.answerCap(false) }.buttonStyle(.ghost)
-                Button(.claudeCapExtend(ClaudeModel.dollars(model.step))) { model.answerCap(true) }.buttonStyle(.secondary)
+                Button(.claudeCapExtend(Usage.text(model.step))) { model.answerCap(true) }.buttonStyle(.secondary)
             }
         }
         .padding(.horizontal, Theme.Space.m)

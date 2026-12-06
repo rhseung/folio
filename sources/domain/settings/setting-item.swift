@@ -258,10 +258,11 @@ extension SettingItem {
         "schedule.sessionStartMinute", .time(hours: 0...23), .number(18 * 60), place: .row(.classTime),
         name: .settingItemScheduleSessionStartMinute)
 
-    // 답 하나가 쓸 수 있는 금액이다. 출력 토큰, 도구 호출 횟수, 도구를 돌 때마다 다시 붙는 맥락이 모두 비용으로 바뀌므로 한도는
-    // 이것 하나다. 닿으면 다음 도구를 부르기 전에 멈추고 같은 금액만큼 더 쓸지 묻는다.
+    // 답 하나가 쓸 수 있는 토큰이다(만 단위). 출력, 도구 호출 횟수, 도구를 돌 때마다 다시 붙는 맥락이 모두 토큰으로 세어지므로
+    // 한도는 이것 하나다. 닿으면 다음 도구를 부르기 전에 멈추고 같은 양만큼 더 쓸지 묻는다. 금액은 API가 알려 주지 않아 세지 않는다.
     public static let answerCap = SettingItem(
-        "answerCapDollars", .number(1...50), 1, place: .row(.answer), name: .settingItemAnswerCap, unit: .dollars)
+        "answerCapTenThousandTokens", .number(5...500), 50, place: .row(.answer), name: .settingItemAnswerCap,
+        unit: .tenThousandTokens, step: 5)
     public static let gradesUnlockMinutes = SettingItem(
         "gradesUnlockMinutes", .number(1...60), 5, place: .row(.school), name: .settingItemGradesUnlockMinutes, unit: .minutes)
     public static let staffMailDomain = SettingItem(

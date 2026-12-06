@@ -69,9 +69,8 @@ public struct APIProvider: ClaudeProvider {
 
     // 429와 5xx는 retry-after만큼 기다렸다가 다시 보낸다. 그 밖이거나 횟수를 다 쓰면 응답 본문과 함께 던진다.
     func wait(after response: URLResponse, status: Int, body: Data, attempt: inout Int) async throws {
-        guard status == 429 || status >= 500, attempt < maxRetries else {
-            throw ClaudeError.http(status: status, body: String(bytes: body, encoding: .utf8) ?? "")
-        }
+        let error = ClaudeError.from(status: status, body: body)
+        guard status == 429 || status >= 500, attempt < maxRetries, error != .spendLimit else { throw error }
         attempt += 1
         let after = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "retry-after").flatMap(Double.init) ?? Double(attempt * 2)
         try await Task.sleep(for: .seconds(min(after, 30)))
