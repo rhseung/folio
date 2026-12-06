@@ -86,8 +86,9 @@ public final class HangWatch: Sendable {
         var context: (crumbs: [Breadcrumbs.Crumb], active: [String]) = ([], [])
         while !stopped.load(ordering: .relaxed) {
             Thread.sleep(forTimeInterval: Self.seconds(hang == nil ? Self.idleTick : Self.sampleTick))
-            let now = Self.uptime()
-            let current = phase.state.withLock { $0 }
+            // 지금 시각은 lock 안에서 읽는다. 밖에서 먼저 읽으면 그 사이에 main thread가 더 늦은 시작 시각을 적어서 `now`가 시작보다
+            // 이를 수 있다.
+            let (now, current) = phase.state.withLock { (Self.uptime(), $0) }
             if let open = hang {
                 if current.generation != open.generation {
                     let end = current.ended.flatMap { $0.generation == open.generation ? $0.end : nil } ?? current.start
@@ -96,7 +97,7 @@ public final class HangWatch: Sendable {
                 } else if samples.count < Self.sampleLimit {
                     samples.append(sample(into: buffer))
                 }
-            } else if current.busy, now - current.start >= Self.nanoseconds(Self.threshold) {
+            } else if current.busy, Self.elapsed(from: current.start, to: now) >= Self.nanoseconds(Self.threshold) {
                 hang = (current.generation, current.start)
                 // 표지는 멈춘 일이 끝나기 전에 읽어야 그 일이 진행 중인 일로 남는다. 대상 스레드를 멈추기 전에 읽는다.
                 context = breadcrumbs.snapshot()
@@ -127,7 +128,8 @@ public final class HangWatch: Sendable {
         }
         found(
             Hang(
-                began: began, duration: .nanoseconds(Int64(clamping: end - began)), samples: frames.filter { !$0.isEmpty },
+                began: began, duration: .nanoseconds(Int64(clamping: Self.elapsed(from: began, to: end))),
+                samples: frames.filter { !$0.isEmpty },
                 crumbs: context.crumbs, active: context.active))
     }
 
@@ -143,6 +145,9 @@ public final class HangWatch: Sendable {
         let (seconds, attoseconds) = duration.components
         return UInt64(seconds) * 1_000_000_000 + UInt64(attoseconds / 1_000_000_000)
     }
+
+    // 두 스레드가 적은 시각을 빼므로 순서가 뒤집혀도 앱을 멈추지 않게 0에서 멈춘다. `UInt64`를 그냥 빼면 넘쳐서 앱이 죽었다.
+    static func elapsed(from start: UInt64, to end: UInt64) -> UInt64 { end > start ? end - start : 0 }
 
     static func seconds(_ duration: Duration) -> TimeInterval { TimeInterval(nanoseconds(duration)) / 1e9 }
 }
@@ -162,7 +167,7 @@ private final class PhaseClock: Sendable {
     func moved(to activity: CFRunLoopActivity) {
         let now = HangWatch.uptime()
         state.withLock { phase in
-            if phase.busy, now - phase.start >= HangWatch.nanoseconds(HangWatch.threshold) {
+            if phase.busy, HangWatch.elapsed(from: phase.start, to: now) >= HangWatch.nanoseconds(HangWatch.threshold) {
                 phase.ended = (phase.generation, now)
             }
             phase.generation &+= 1
