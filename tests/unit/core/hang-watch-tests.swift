@@ -1,9 +1,10 @@
 import CoreFoundation
 import Darwin
-import FolioCore
 import Foundation
 import Synchronization
 import Testing
+
+@testable import FolioCore
 
 // 테스트의 main thread는 run loop를 돌지 않으므로, run loop를 도는 스레드를 따로 띄워 감시한다.
 @Suite(.serialized)
@@ -52,6 +53,29 @@ struct HangWatchTests {
         let hang = try #require(found.hangs.first)
         #expect(hang.crumbs.map(\.what) == ["screen course", "action NoteAdd"])
         #expect(hang.active == ["action NoteAdd"])
+    }
+
+    // 감시 스레드와 main thread가 따로 적은 시각을 빼므로 끝이 시작보다 이를 수 있다. 그때 넘쳐서 앱이 죽었다.
+    @Test func elapsedTimeStopsAtZeroWhenTheClocksCross() {
+        #expect(HangWatch.elapsed(from: 100, to: 350) == 250)
+        #expect(HangWatch.elapsed(from: 350, to: 100) == 0)
+        #expect(HangWatch.elapsed(from: .max, to: 0) == 0)
+    }
+
+    // 짧은 단계가 쉬지 않고 바뀌는 동안 감시가 단계의 시각을 계속 읽어도 멈추지 않고, 멈춤으로 세지도 않는다.
+    @Test func aRunLoopThatTurnsOverConstantlyKeepsTheWatchAlive() async throws {
+        let loop = LoopThread()
+        let found = Found()
+        let watch = HangWatch(runLoop: loop.runLoop, sampler: loop.sampler, breadcrumbs: Breadcrumbs(), found: found.add)
+        watch.start()
+        let clock = ContinuousClock()
+        let end = clock.now + .milliseconds(800)
+        while clock.now < end {
+            loop.perform {}
+            await Task.yield()
+        }
+        watch.stop()
+        #expect(found.hangs.isEmpty)
     }
 
     @Test func breadcrumbsKeepOnlyTheLatestMarks() {

@@ -64,6 +64,8 @@ final class DiagnosticLog {
     }
 
     // 멈춤은 자주 생기므로 모든 보고를 다시 읽지 않고 받은 것만 더한다. 파일은 main actor 밖에서 쓴다.
+    // 멈춤 보고의 호출 스택은 프레임마다 한 단씩 깊어서, 스택이 512KB인 Swift 동시성 스레드에서 인코딩하면 넘쳐 앱이 죽었다
+    // (iPad의 SIGBUS). 그래서 `DeepStack`에서 쓴다.
     func add(_ record: DiagnosticRecord) {
         guard let store, !record.events.isEmpty else { return }
         records.insert(
@@ -71,8 +73,10 @@ final class DiagnosticLog {
         let hangs = records.indices.filter { records[$0].source == .watchdog }
         for index in hangs.dropFirst(DiagnosticStore.hangLimit).reversed() { records.remove(at: index) }
         Task.detached(priority: .utility) {
-            try? store.add([record])
-            store.prune()
+            await DeepStack.run {
+                try? store.add([record])
+                store.prune()
+            }
         }
     }
 
