@@ -292,6 +292,7 @@ extension SettingItem {
         place: .own(.model), name: .settingItemModels)
     public static let defaultModel = SettingItem(
         "defaultModel", .text, .null, optional: true, place: .own(.model), name: .settingItemDefaultModel)
+    public static let keyConnected = SettingItem("keyConnected", .toggle, false, place: .outside, name: .settingItemKeyConnected)
 
     public static let callouts = SettingItem("callouts", .custom, .null, optional: true, place: .own(.notes), name: .settingItemCallouts)
 
@@ -391,7 +392,7 @@ extension SettingItem {
         dayBoundary, idleMinutes, panePresets, classPreset,
         todayExamDays, assignmentUrgentDays, assignmentSoonDays, examUrgentDays, examSoonDays, examNearDays,
         dueMinute, examStartMinute, examMinutes,
-        gradesUnlockMinutes, staffMailDomain, studentMailDomain, answerCap, models, defaultModel,
+        gradesUnlockMinutes, staffMailDomain, studentMailDomain, answerCap, models, defaultModel, keyConnected,
         studyReadyPercent, studyMinProblems, studyMockMinutes, studyPlanShownDays, studyAutoExtract, studyCoverName, studyHalfPageLines,
         assignmentDue, assignmentLeadHours, assignmentOverdue, assignmentOverdueMinute, examDayBefore, examDayBeforeMinute, examMorning,
         examMorningMinute, attendance,

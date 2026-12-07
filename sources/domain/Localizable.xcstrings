@@ -4126,6 +4126,17 @@
         }
       }
     },
+    "setting-item.key-connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 키를 연결함"
+          }
+        }
+      }
+    },
     "error-reason.disk-full": {
       "extractionState": "manual",
       "localizations": {

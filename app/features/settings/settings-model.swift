@@ -40,6 +40,7 @@ final class SettingsModel {
     func load() {
         settings = workspace.settings
         loaded = true
+        markKeyConnected()
     }
 
     // 다른 기기의 저장이 오면 그 값에서 다시 시작한다. 그러지 않으면 다음 저장이 그 변경을 되돌린다.
@@ -326,6 +327,19 @@ final class SettingsModel {
         #endif
     }
 
+    func keyDetail(subscription: Bool) -> String? {
+        if let keyNote { return keyNote }
+        guard keyMissing(subscription: subscription) else { return nil }
+        return String(localized: settings.keyConnected ? .settingsApiKeyElsewhere : .settingsApiKeyMissing)
+    }
+
+    // 이 표시가 생기기 전에 키를 넣은 기기는 저장할 일이 없으므로, 설정을 열 때도 적는다.
+    private func markKeyConnected() {
+        guard loaded, keySaved, !settings.keyConnected else { return }
+        settings.keyConnected = true
+        saveNow()
+    }
+
     // 답의 비용 상한은 API 키로 부를 때만 쓴다. Claude Code 경로는 구독으로 처리해 비용을 세지 않는다.
     var meters: Bool {
         _ = workspace.claudeRevision
@@ -354,6 +368,7 @@ final class SettingsModel {
             self.apiKey = ""
             self.replacingKey = false
             self.workspace.claudeRevision += 1
+            self.markKeyConnected()
         }
     }
 

@@ -288,7 +288,7 @@ struct ClaudePanel: View {
                     : model.needsModel ? .claudePickModelTitle : course == nil ? .claudeEmptyTitleGeneral : .claudeEmptyTitle
             )
             .font(Theme.Typeface.bodyStrong)
-            Text(!model.hasKey ? .claudeSetupDetail : model.needsModel ? .claudePickModelDetail : .claudeEmptyDetail)
+            Text(!model.hasKey ? model.setupDetail : String(localized: model.needsModel ? .claudePickModelDetail : .claudeEmptyDetail))
                 .font(Theme.Typeface.caption)
                 .foregroundStyle(Theme.Palette.textSecondary)
                 .multilineTextAlignment(.center)

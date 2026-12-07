@@ -28,6 +28,9 @@ public struct Settings: Codable, Sendable, Equatable {
     public var models: [String: TaskModel]
     // 모델을 따로 고르지 않은 작업이 쓰는 모델이다. 고르기 전에는 nil이고, 그동안 그 작업들은 돌지 않는다.
     public var defaultModel: String?
+    // 어느 기기에서든 API 키를 넣은 적이 있는지다. 키는 iCloud 키체인으로만 옮겨지고 그 동기화가 켜졌는지는 앱이 알 수 없어서,
+    // 이 값은 참인데 키가 없는 기기에 이 기기에서 연결하라고 알린다.
+    public var keyConnected: Bool
     public var school: SchoolSettings
     // 기본 종류 밖의 콜아웃 종류다. nil이면 기본 종류만 쓴다.
     public var callouts: [NoteCallout]?
@@ -45,7 +48,8 @@ public struct Settings: Codable, Sendable, Equatable {
         lms: LMSSettings = .init(), idleMinutes: Int = SettingItem.idleMinutes.int, todayExamDays: Int = SettingItem.todayExamDays.int,
         urgency: UrgencySettings = .init(), schedule: ScheduleDefaults = .init(),
         gradesUnlockMinutes: Int = SettingItem.gradesUnlockMinutes.int, answerCapTenThousandTokens: Int = SettingItem.answerCap.int,
-        models: [String: TaskModel] = TaskModel.defaultTable, defaultModel: String? = nil, school: SchoolSettings = .init(),
+        models: [String: TaskModel] = TaskModel.defaultTable, defaultModel: String? = nil,
+        keyConnected: Bool = SettingItem.keyConnected.bool, school: SchoolSettings = .init(),
         callouts: [NoteCallout]? = nil,
         assignmentKinds: [AssignmentKind]? = nil
     ) {
@@ -71,6 +75,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.answerCapTenThousandTokens = answerCapTenThousandTokens
         self.models = models
         self.defaultModel = defaultModel
+        self.keyConnected = keyConnected
         self.school = school
         self.callouts = callouts
         self.assignmentKinds = assignmentKinds
@@ -102,6 +107,7 @@ public struct Settings: Codable, Sendable, Equatable {
         // 앱이 작업을 더하면 파일에는 그 작업이 없으므로 기본값을 채운다.
         models = d.models.merging(try c.value(.models, or: [:])) { _, chosen in chosen }
         defaultModel = try c.decodeIfPresent(String.self, forKey: .defaultModel)
+        keyConnected = try c.value(.keyConnected, or: d.keyConnected)
         school = try c.value(.school, or: d.school)
         callouts = try c.decodeIfPresent([NoteCallout].self, forKey: .callouts)
         assignmentKinds = try c.decodeIfPresent([AssignmentKind].self, forKey: .assignmentKinds)
