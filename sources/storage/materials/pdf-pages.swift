@@ -101,8 +101,6 @@ extension CourseStore {
         return candidates.map(\.standardizedFileURL).first { $0.path.hasPrefix(root) && FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    public func pictureJPEG(_ path: String, edge: Int = ReadingLimit.imageEdge) -> Data? { try? picture(path, edge: edge) }
-
     public func picture(_ path: String, edge: Int = ReadingLimit.imageEdge) throws -> Data? {
         guard contains(path) else { return nil }
         return Self.contextJPEG(try CoordinatedFile.read(fileURL(path)), maxEdge: edge)

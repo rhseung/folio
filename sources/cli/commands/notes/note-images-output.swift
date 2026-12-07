@@ -10,6 +10,7 @@ extension FolioActions.NoteImages: QueryOutput {
                 "\(p.index). ".styled(.dim) + (p.path ?? p.written)
                     + (p.path == nil ? "  " + String(localized: .noteImagesMissing).styled(.yellow) : ""))
             if let image = p.image { FolioCLI.say("   → \(image)".styled(.dim)) }
+            if let problem = p.problem { FolioCLI.say("   \(problem)".styled(.yellow)) }
         }
         if let next = shown.next, let note = shown.note {
             let code = try r.course(id: course).code

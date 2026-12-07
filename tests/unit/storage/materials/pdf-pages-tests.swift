@@ -67,7 +67,7 @@ struct PDFPagesTests {
         #expect(found.map(\.written) == [written, "board.png", "../../secret.png", "assets/none.png"])
         #expect(found.map(\.path) == ["Notes/assets/board.png", "Notes/assets/board.png", nil, nil])
 
-        #expect(store.pictureJPEG("Notes/assets/board.png") == nil)
-        #expect(store.pictureJPEG("../secret.png") == nil)
+        #expect(try store.picture("Notes/assets/board.png") == nil)
+        #expect(try store.picture("../secret.png") == nil)
     }
 }
