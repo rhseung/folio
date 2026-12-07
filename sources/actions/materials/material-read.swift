@@ -61,7 +61,11 @@ public struct MaterialRead {
             throw ActionError.notFound(String(localized: .errorNotFoundItem(ItemKind.material.noun)))
         }
         guard MaterialFormat(path: m.path) == .pdf else { throw ActionError.input(String(localized: .materialReadNotPdf(m.path))) }
-        guard let pdf = PDFPages.open(try ctx.store(course).fileURL(m.path)) else {
+        // 읽지 못한 이유는 패널과 터미널이 같은 문장으로 받도록 여기서 바꾼다. 시스템 오류의 설명에는 파일 경로가 들어 있다.
+        let url = try ctx.store(course).fileURL(m.path)
+        let opened: PDFDocument?
+        do { opened = try PDFPages.read(url) } catch { throw ActionError.notFound(ErrorReason(error).text) }
+        guard let pdf = opened else {
             throw ActionError.notFound(String(localized: .materialReadUnreadable(m.path)))
         }
 

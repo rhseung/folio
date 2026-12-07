@@ -14,8 +14,11 @@ private typealias PlatformFont = UIFont
 #endif
 
 public enum PDFPages {
-    public static func open(_ url: URL) -> PDFDocument? {
-        guard let data = try? CoordinatedFile.read(url), let pdf = PDFDocument(data: data), pdf.pageCount > 0 else { return nil }
+    public static func open(_ url: URL) -> PDFDocument? { try? read(url) }
+
+    // 읽지 못한 이유(iCloud에서 받지 못함)는 던지고, 읽었지만 PDF가 아니면 nil이다.
+    public static func read(_ url: URL) throws -> PDFDocument? {
+        guard let pdf = PDFDocument(data: try CoordinatedFile.read(url)), pdf.pageCount > 0 else { return nil }
         return pdf
     }
 
@@ -98,8 +101,8 @@ extension CourseStore {
         return candidates.map(\.standardizedFileURL).first { $0.path.hasPrefix(root) && FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    public func pictureJPEG(_ path: String, edge: Int = ReadingLimit.imageEdge) -> Data? {
-        guard contains(path), let data = try? CoordinatedFile.read(fileURL(path)) else { return nil }
-        return Self.contextJPEG(data, maxEdge: edge)
+    public func picture(_ path: String, edge: Int = ReadingLimit.imageEdge) throws -> Data? {
+        guard contains(path) else { return nil }
+        return Self.contextJPEG(try CoordinatedFile.read(fileURL(path)), maxEdge: edge)
     }
 }

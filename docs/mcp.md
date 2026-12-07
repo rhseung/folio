@@ -52,4 +52,5 @@
 
 - `material read`(PDF의 쪽 글과 쪽 그림), `recording transcript`(받아쓰기), `note images`(노트의 그림)는 패널과 터미널의 `folio mcp`가 함께 쓰고, 그림은 MCP image content로 준다. 터미널에서는 `--out <폴더>`(GIST 폴더 밖)에 쓴다. 읽기 선언이고 아무것도 쓰지 않는다.
 - 한 번에 주는 양은 `ReadingLimit`이 정하고, 넘으면 잘라서 다음 범위를 알려 준다.
+- 파일은 조정된 읽기(`CoordinatedFile.read`)로 읽으므로 아직 iCloud에 있는 파일은 먼저 내려받는다. 받지 못해 읽기가 실패하면 `StorageError.away`가 되고, 도구 결과에 그 이유(`ErrorReason.inCloud`)가 간다. `note images`는 읽지 못한 그림마다 `problem`에 이유를 적고 나머지는 준다.
 - 쪽 글의 규칙(그림 자리 문자 U+FFFC 빼기, 첫 네 줄 중 가장 큰 글자를 제목으로)은 `PageText` 하나이고, PDFKit 읽기와 그림 줄이기는 `FolioStorage`의 `PDFPages`다.

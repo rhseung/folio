@@ -227,7 +227,7 @@ public final class PanelTools: ToolBox, @unchecked Sendable {
         switch error {
         case let e as ResolveError: e.text
         case let e as ActionError: e.description
-        default: String(describing: error)
+        default: ErrorReason(error).text
         }
     }
 }

@@ -10,6 +10,8 @@ public enum StorageError: Error, Equatable {
     // 읽지 않는다.
     case notUTF8(String)
     case outsideStage(String)
+    // 조정된 읽기는 iCloud의 파일을 먼저 내려받는다. 받지 못해 읽기가 실패하면 시스템 오류는 원인을 말하지 않는다.
+    case away(String)
 }
 
 extension StorageError: ExplainedError {
@@ -18,6 +20,7 @@ extension StorageError: ExplainedError {
         case .missingSchemaVersion, .missingMigration: .damaged
         case .newerSchema: .newerVersion
         case .notUTF8: .notUTF8
+        case .away: .inCloud
         case .coordination, .outsideStage: .unknown(code: ErrorTrace(self).text)
         }
     }
