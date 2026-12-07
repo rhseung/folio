@@ -93,8 +93,10 @@ final class ClaudeModel {
 
     var hasKey: Bool { client != nil || workspace.claudeReady }
 
+    // 구독으로 연결하는 Mac에서 막힌 것은 키가 아니라 Claude Code다.
     var setupDetail: String {
-        String(localized: workspace.settings.keyConnected ? .claudeSetupDetailElsewhere : .claudeSetupDetail)
+        let elsewhere = workspace.settings.keyConnected && !workspace.usesSubscription
+        return String(localized: elsewhere ? .claudeSetupDetailElsewhere : .claudeSetupDetail)
     }
 
     var progress: String {

@@ -34,7 +34,9 @@ struct SettingsModelTests {
         let other = SettingsModel(workspace: workspace)
         other.load()
         #expect(other.keyDetail(subscription: false) == String(localized: .settingsApiKeyElsewhere))
-        #expect(ClaudeModel(workspace: workspace).setupDetail == String(localized: .claudeSetupDetailElsewhere))
+        // 테스트 host의 연결 방법은 이 Mac의 앱 설정이다. 구독이면 막힌 것이 키가 아니므로 원래 안내를 보인다.
+        let expected: LocalizedStringResource = workspace.usesSubscription ? .claudeSetupDetail : .claudeSetupDetailElsewhere
+        #expect(ClaudeModel(workspace: workspace).setupDetail == String(localized: expected))
     }
 
     @Test func backupFolderInsideGistIsRefused() throws {
