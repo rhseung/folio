@@ -194,20 +194,4 @@ struct ChatTests {
                 to: chat, context: ContextBuilder.build([], budgetTokens: 10))
         }
     }
-
-    @Test func monthlyUsageSumsTokensPerTask() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
-        let oct = calendar.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 23))!
-        let nov = calendar.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 1))!
-        let opus = APIUsageEvent(
-            task: .chat, model: "claude-opus-5-5",
-            usage: Usage(input_tokens: 1_000, output_tokens: 500, cache_creation_input_tokens: 2_000, cache_read_input_tokens: 10_000))
-        let unknown = APIUsageEvent(task: .chat, model: "claude-unknown", usage: Usage(input_tokens: 7, output_tokens: 3))
-        let months = APIUsageEvent.monthly([(oct, opus), (oct, opus), (nov, unknown)], calendar: calendar)
-        #expect(months.map(\.month) == [11, 10])
-        #expect(months[0] == MonthlyUsage(year: 2026, month: 11, requests: 1, inputTokens: 7, outputTokens: 3, tasks: [.chat: 10]))
-        #expect(months[1].requests == 2 && months[1].inputTokens == 26_000 && months[1].outputTokens == 1_000)
-        #expect(months[1].tokens == 27_000 && months[1].tasks == [.chat: 27_000])
-    }
 }

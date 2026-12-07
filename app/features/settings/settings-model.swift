@@ -16,9 +16,15 @@ final class SettingsModel {
     private var loaded = false
 
     var apiKey = ""
-    var keyHint = SettingsModel.hint(of: APIKeyStore.read())
+    // 테스트 host와 미리보기는 이 Mac의 키를 읽지 않는다. 화면 확인 그림에 실제 키의 끝자리가 찍히기 때문이다.
+    var keyHint = LocalFolders.isIsolated() ? nil : SettingsModel.hint(of: APIKeyStore.read())
     var replacingKey = false
-    private(set) var usage = LoadState<[MonthlyUsage]>()
+    // 키 칸 아래에 보이는 안내다. 다른 칸에 넣어야 할 키를 넣었을 때 알린다.
+    private(set) var keyNote: String?
+    var adminKey = ""
+    var adminHint = LocalFolders.isIsolated() ? nil : SettingsModel.hint(of: AdminKeyStore.read())
+    var replacingAdminKey = false
+    private(set) var adminNote: String?
     private(set) var tab: AppLink.SettingsPage
 
     init(workspace: Workspace, tab: AppLink.SettingsPage = .general) {
@@ -102,15 +108,6 @@ final class SettingsModel {
         var chosen = taskModel(task)
         chosen.model = id.isEmpty || id == defaultModel ? nil : id
         choose(chosen, for: task)
-    }
-
-    // 이번 달에 그 작업으로 쓴 돈이다. 쓰지 않았거나 사용량을 아직 읽지 않았으면 비운다.
-    func spent(_ task: ClaudeTask) -> String? {
-        let now = workspace.calendar.dateComponents([.year, .month], from: workspace.liveNow)
-        guard let month = usage.value?.first(where: { $0.year == now.year && $0.month == now.month }),
-            let tokens = month.tasks[task], tokens > 0
-        else { return nil }
-        return String(localized: .modelTaskSpent(Usage.text(tokens)))
     }
 
     func taskModel(_ task: ClaudeTask) -> TaskModel { settings.model(for: task) }
@@ -335,8 +332,6 @@ final class SettingsModel {
         return !workspace.usesSubscription
     }
 
-    func retryUsage() { Task { await loadUsage() } }
-
     // 목록을 읽지 못한 모델은 막지 않는다. 받지 않는 단계는 요청을 만들 때 가까운 단계로 바뀐다.
     func accepts(_ effort: Effort, for task: ClaudeTask) -> Bool {
         workspace.claudeModels.first { $0.id == settings.modelID(for: task) }?.efforts.contains(effort) ?? true
@@ -344,13 +339,14 @@ final class SettingsModel {
 
     func loadModels() async { await workspace.loadModels() }
 
-    func loadUsage() async {
-        let read = usage.start()
-        usage.finish(.success(await workspace.monthlyAPIUsage()), of: read)
-    }
-
     func saveKey() {
         guard !apiKey.isEmpty else { return }
+        // 관리자 키는 Claude를 부르지 못한다. 넣어 두면 모든 요청이 인증 오류로 끝난다.
+        guard !AdminKeyStore.isAdminKey(apiKey) else {
+            keyNote = String(localized: .settingsApiKeyIsAdmin)
+            return
+        }
+        keyNote = nil
         workspace.perform {
             // folio:not-an-action the API key goes to the keychain
             try APIKeyStore.save(self.apiKey)
@@ -361,12 +357,33 @@ final class SettingsModel {
         }
     }
 
+    func saveAdminKey() {
+        guard !adminKey.isEmpty else { return }
+        guard AdminKeyStore.isAdminKey(adminKey) else {
+            adminNote = String(localized: .settingsAdminKeyWrong)
+            return
+        }
+        storeAdminKey(adminKey)
+    }
+
+    func removeAdminKey() { storeAdminKey("") }
+
+    private func storeAdminKey(_ key: String) {
+        adminNote = nil
+        workspace.perform {
+            // folio:not-an-action the admin key goes to the keychain
+            try AdminKeyStore.save(key)
+            self.adminHint = Self.hint(of: key)
+            self.adminKey = ""
+            self.replacingAdminKey = false
+            self.workspace.claudeRevision += 1
+        }
+    }
+
     static func hint(of key: String?) -> String? {
         guard let key, !key.isEmpty else { return nil }
         return "sk-ant-…" + key.suffix(4)
     }
-
-    static func month(_ m: MonthlyUsage) -> String { String(localized: .settingsUsageMonth(String(m.year), m.month)) }
 }
 
 extension ClassStartSettings.Item {

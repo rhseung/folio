@@ -7,4 +7,10 @@ public struct APIUsageEvent: LogEvent, Equatable {
     public var task: ClaudeTask
     public var model: String
     public var usage: Usage
+
+    public init(task: ClaudeTask, model: String, usage: Usage) {
+        self.task = task
+        self.model = model
+        self.usage = usage
+    }
 }

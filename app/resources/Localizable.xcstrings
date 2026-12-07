@@ -15588,28 +15588,6 @@
         }
       }
     },
-    "settings.request-count": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld회"
-          }
-        }
-      }
-    },
-    "settings.token-count": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 토큰"
-          }
-        }
-      }
-    },
     "settings.restore": {
       "extractionState": "manual",
       "localizations": {
@@ -15863,13 +15841,431 @@
         }
       }
     },
-    "settings.usage-month": {
+    "settings.admin-key": {
       "extractionState": "manual",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@년 %2$lld월"
+            "value": "관리자 키"
+          }
+        }
+      }
+    },
+    "settings.admin-key-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택. 쓴 돈을 Anthropic이 집계한 금액으로 봅니다. 콘솔 → Settings → Admin keys에서 만듭니다"
+          }
+        }
+      }
+    },
+    "settings.admin-key-wrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "관리자 키는 sk-ant-admin으로 시작합니다"
+          }
+        }
+      }
+    },
+    "settings.api-key-is-admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "관리자 키는 Claude를 부를 수 없습니다. 아래 관리자 키 칸에 넣으세요"
+          }
+        }
+      }
+    },
+    "usage.period.this-month": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 달"
+          }
+        }
+      }
+    },
+    "usage.period.last-month": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지난달"
+          }
+        }
+      }
+    },
+    "usage.period.last-30": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30일"
+          }
+        }
+      }
+    },
+    "usage.source.local": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기들의 기록"
+          }
+        }
+      }
+    },
+    "usage.source.billed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anthropic 집계"
+          }
+        }
+      }
+    },
+    "usage.source.billed-at": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anthropic 집계 · %@까지"
+          }
+        }
+      }
+    },
+    "usage.stat.spent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folio 키가 쓴 돈"
+          }
+        }
+      }
+    },
+    "usage.stat.spent-organization": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "조직이 쓴 돈"
+          }
+        }
+      }
+    },
+    "usage.stat.tokens": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "토큰"
+          }
+        }
+      }
+    },
+    "usage.versus.up": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞 기간보다 +%@"
+          }
+        }
+      }
+    },
+    "usage.versus.down": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞 기간보다 −%@"
+          }
+        }
+      }
+    },
+    "usage.versus.same": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞 기간과 같음"
+          }
+        }
+      }
+    },
+    "usage.stat.average": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "하루 평균"
+          }
+        }
+      }
+    },
+    "usage.stat.projection": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이대로면 %@"
+          }
+        }
+      }
+    },
+    "usage.stat.requests": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "요청 %lld번"
+          }
+        }
+      }
+    },
+    "usage.stat.requests-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "요청"
+          }
+        }
+      }
+    },
+    "usage.stat.cache": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캐시에서 읽음"
+          }
+        }
+      }
+    },
+    "usage.stat.cache-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 토큰 가운데"
+          }
+        }
+      }
+    },
+    "usage.axis.day": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날짜"
+          }
+        }
+      }
+    },
+    "usage.axis.value": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "값"
+          }
+        }
+      }
+    },
+    "usage.axis.model": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델"
+          }
+        }
+      }
+    },
+    "usage.chart.partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "흐린 막대는 Anthropic이 아직 집계하고 있는 날입니다"
+          }
+        }
+      }
+    },
+    "usage.models": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모델별"
+          }
+        }
+      }
+    },
+    "usage.other-models": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 밖의 모델"
+          }
+        }
+      }
+    },
+    "usage.tasks": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작업별 · 토큰"
+          }
+        }
+      }
+    },
+    "usage.tasks-more": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 밖의 %lld개"
+          }
+        }
+      }
+    },
+    "usage.kinds.spent": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "돈이 나간 곳"
+          }
+        }
+      }
+    },
+    "usage.kinds.tokens": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "토큰이 나간 곳"
+          }
+        }
+      }
+    },
+    "usage.kind.input": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력"
+          }
+        }
+      }
+    },
+    "usage.kind.cache-write": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캐시 쓰기"
+          }
+        }
+      }
+    },
+    "usage.kind.cache-read": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캐시 읽기"
+          }
+        }
+      }
+    },
+    "usage.kind.output": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "출력"
+          }
+        }
+      }
+    },
+    "usage.organization": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "조직 전체 %1$@ 가운데 Folio 키가 %2$@"
+          }
+        }
+      }
+    },
+    "usage.organization-unmatched": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folio의 키를 가려내지 못해 조직 전체를 보입니다"
+          }
+        }
+      }
+    },
+    "usage.billed-failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "관리자 키로 읽지 못해 이 기기들의 기록을 보입니다. %@"
           }
         }
       }
@@ -27035,17 +27431,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "렉처를 단원별 쪽 구간으로 나누기"
-          }
-        }
-      }
-    },
-    "model.task.spent": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이번 달 %@ 토큰"
           }
         }
       }

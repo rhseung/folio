@@ -1,3 +1,4 @@
+import FolioAI
 import FolioActions
 import FolioCore
 import FolioDomain
@@ -93,6 +94,11 @@ private struct Builder {
         let end = start.addingTimeInterval(TimeInterval(minutes * 60))
         let ctx = ActionContext(gist: gist, device: device, now: end, calendar: Scenario.calendar)
         try ctx.log(StudySessionEvent(courseId: course, start: start, end: end, screen: "course"), course: course, at: end)
+    }
+
+    func asked(_ course: UUID, _ task: ClaudeTask, model: String, _ usage: Usage, at date: Date) throws {
+        let ctx = ActionContext(gist: gist, device: device, now: date, calendar: Scenario.calendar)
+        try ctx.log(APIUsageEvent(task: task, model: model, usage: usage), course: course, at: date)
     }
 
     func unit(_ course: UUID, _ title: String, _ sessions: [UUID], at date: Date) throws -> UUID {
@@ -266,6 +272,22 @@ private struct Builder {
         try studied(graph, at(11, 1, 14), minutes: 30)
         try studied(robotics, at(11, 2, 21), minutes: 45)
         try studied(prob, at(11, 3, 22), minutes: 35)
+        // 사용량 화면이 비지 않게 Claude를 쓴 줄을 직접 쓴다. 모델 ID는 화면 확인용으로 지은 것이다.
+        for (day, requests) in [
+            (10, 18, 2), (10, 21, 5), (10, 23, 3), (10, 27, 8), (10, 30, 4), (11, 1, 6), (11, 2, 9), (11, 3, 3), (11, 4, 5),
+        ]
+        .map({ (at($0.0, $0.1, 20), $0.2) }) {
+            for n in 0..<requests {
+                let large = n % 3 != 2
+                try asked(
+                    n % 2 == 0 ? graph : os, large ? (n % 4 == 0 ? .chat : .grading) : .classifyFile,
+                    model: large ? "claude-opus-5-5" : "claude-haiku-5-5",
+                    Usage(
+                        input_tokens: large ? 4_000 : 900, output_tokens: large ? 2_500 : 200,
+                        cache_creation_input_tokens: large ? 6_000 : 0,
+                        cache_read_input_tokens: large ? 48_000 : 0), at: day.addingTimeInterval(TimeInterval(n * 60)))
+            }
+        }
         try studied(graph, at(11, 4, 8), minutes: 25)
 
         let deadlines: [(UUID, String, Date, AssignmentStatus)] = [
