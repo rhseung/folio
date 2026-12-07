@@ -15,7 +15,7 @@ enum Skill {
         - GIST 폴더는 `--gist <경로>`, `FOLIO_GIST`, iCloud의 Folio 폴더, 앱이 연 폴더 순으로 정한다.
         - 사용자의 실제 학업 자료다. 사용자가 시킨 것만 바꾼다. Folio를 개발하는 중이면 `mise run fixture -- <임시 폴더>`로 만든 가짜 폴더를 쓴다.
         - 결과는 `--json`으로 읽는다. 쓰기 명령의 JSON은 `{action, dryRun, made, changes, notes}`다.
-        - 셸이 없는 클라이언트는 `folio mcp`를 붙인다(`claude mcp add folio -- folio mcp`). 도구 이름은 명령의 공백을 `_`로 바꾼 것이고(`exam_add`), 입력은 `folio run`과 같다. 목록에 없는 일은 `action_search`로 찾아 `action_run`으로 실행한다. 아래 안전 규칙은 MCP에도 같다. 앱의 Claude 패널이 붙이는 `folio mcp --propose`에서는 쓰기가 제안으로 쌓이고, 읽은 결과에 `proposed`가 붙은 항목은 아직 승인 전이다.
+        - 셸이 없는 클라이언트는 `folio mcp`를 붙인다(`claude mcp add folio -- folio mcp`). 도구 이름은 명령의 공백을 `_`로 바꾼 것이고(`exam_add`), 입력은 `folio run`과 같다. 목록에 없는 일은 `action_search`로 찾아 `action_run`으로 실행한다. 아래 안전 규칙은 MCP에도 같다. `folio mcp --propose`에서는 쓰기가 제안으로 쌓이고, 읽은 결과에 `proposed`가 붙은 항목은 아직 승인 전이다.
 
         ## 안전
 

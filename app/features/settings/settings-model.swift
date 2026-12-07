@@ -310,26 +310,9 @@ final class SettingsModel {
 
     var keySaved: Bool { keyHint != nil }
 
-    #if os(macOS)
-    func connectionDetail(subscription: Bool) -> String? {
-        guard subscription else { return nil }
-        return CLIProvider.find()?.path ?? String(localized: .settingsClaudeCliMissing)
-    }
-
-    func connectionWarns(subscription: Bool) -> Bool { subscription && CLIProvider.find() == nil }
-    #endif
-
-    func keyMissing(subscription: Bool) -> Bool {
-        #if os(macOS)
-        !keySaved && !subscription
-        #else
-        !keySaved
-        #endif
-    }
-
-    func keyDetail(subscription: Bool) -> String? {
+    var keyDetail: String? {
         if let keyNote { return keyNote }
-        guard keyMissing(subscription: subscription) else { return nil }
+        guard !keySaved else { return nil }
         return String(localized: settings.keyConnected ? .settingsApiKeyElsewhere : .settingsApiKeyMissing)
     }
 
@@ -338,12 +321,6 @@ final class SettingsModel {
         guard loaded, keySaved, !settings.keyConnected else { return }
         settings.keyConnected = true
         saveNow()
-    }
-
-    // 답의 비용 상한은 API 키로 부를 때만 쓴다. Claude Code 경로는 구독으로 처리해 비용을 세지 않는다.
-    var meters: Bool {
-        _ = workspace.claudeRevision
-        return !workspace.usesSubscription
     }
 
     // 목록을 읽지 못한 모델은 막지 않는다. 받지 않는 단계는 요청을 만들 때 가까운 단계로 바뀐다.

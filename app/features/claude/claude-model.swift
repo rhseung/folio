@@ -34,7 +34,7 @@ final class ClaudeModel {
     var partial: String?
     var tool: String?
     var toolInput = ""
-    // 이 답이 지금까지 쓴 토큰과 그 상한이다. 토큰을 세지 않는 Claude Code 경로에서는 `spent`가 없다.
+    // 이 답이 지금까지 쓴 토큰과 그 상한이다. 답하는 동안에만 있다.
     var spent: Int?
     var cap = 0
     // 상한에 닿아 더 쓸지 묻는 중이면 그때까지 쓴 토큰이다.
@@ -93,10 +93,8 @@ final class ClaudeModel {
 
     var hasKey: Bool { client != nil || workspace.claudeReady }
 
-    // 구독으로 연결하는 Mac에서 막힌 것은 키가 아니라 Claude Code다.
     var setupDetail: String {
-        let elsewhere = workspace.settings.keyConnected && !workspace.usesSubscription
-        return String(localized: elsewhere ? .claudeSetupDetailElsewhere : .claudeSetupDetail)
+        String(localized: workspace.settings.keyConnected ? .claudeSetupDetailElsewhere : .claudeSetupDetail)
     }
 
     var progress: String {
@@ -398,8 +396,8 @@ final class ClaudeModel {
     var modelOptions: [ModelOption] { workspace.modelOptions(workspace.settings.modelChoices) }
     // 대화 작업의 모델이다. 설정에서 고르지 않았으면 비어 있다.
     var defaultModel: String { workspace.settings.modelID(for: .chat) ?? "" }
-    // API 키 경로는 모델 없이 보낼 수 없다. Claude Code는 제 기본 모델을 쓰므로 막지 않는다.
-    var needsModel: Bool { client == nil && hasKey && !workspace.usesSubscription && chatModel.isEmpty }
+    // 모델 없이는 보낼 수 없다.
+    var needsModel: Bool { client == nil && hasKey && chatModel.isEmpty }
     var chatModel: String { (chatID == nil ? newChatModel : chat?.model) ?? defaultModel }
     var chatModelName: String { modelOptions.first { $0.id == chatModel }?.name ?? ModelName.display(chatModel) }
     var defaultModelName: String { modelOptions.first { $0.id == defaultModel }?.name ?? ModelName.display(defaultModel) }
@@ -560,7 +558,7 @@ final class ClaudeModel {
         spent = metered ? 0 : nil
         cap = step
         let budget = metered ? AnswerBudget(cap: step) { [weak self] spent in await self?.extend(at: spent) ?? false } : nil
-        let client = (client?(course) ?? workspace.claude(for: course, folioTools: true)).choosing(doc.model.model, for: .chat)
+        let client = (client?(course) ?? workspace.claude(for: course)).choosing(doc.model.model, for: .chat)
         let asked = doc.model
         let stream = AnswerStream()
         answer = Task {

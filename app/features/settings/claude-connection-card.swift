@@ -5,21 +5,9 @@ import SwiftUI
 
 struct ClaudeConnectionCard: View {
     @Bindable var model: SettingsModel
-    @AppStorage(Workspace.subscriptionKey) private var subscription = true
 
     var body: some View {
         Card {
-            #if os(macOS)
-            FormRow(
-                label: String(localized: .settingsConnectionMethod), detail: model.connectionDetail(subscription: subscription),
-                device: true, warns: model.connectionWarns(subscription: subscription)
-            ) {
-                Select(
-                    selection: $subscription,
-                    options: [(true, String(localized: .settingsSubscription)), (false, String(localized: .settingsApiKey))])
-            }
-            .onChange(of: subscription) { model.workspace.claudeRevision += 1 }
-            #endif
             if let hint = model.keyHint, !model.replacingKey {
                 FormRow(label: String(localized: .settingsApiKey)) {
                     Text(hint).font(Theme.Typeface.mono).foregroundStyle(Theme.Palette.textSecondary)
@@ -28,7 +16,7 @@ struct ClaudeConnectionCard: View {
             } else {
                 FormRow(
                     label: String(localized: .settingsApiKey),
-                    detail: model.keyDetail(subscription: subscription), warns: true
+                    detail: model.keyDetail, warns: true
                 ) {
                     SecureField("sk-ant-…", text: $model.apiKey)  // strings: data, the key's form
                         .pill(width: Theme.Size.textField).onSubmit(model.saveKey)

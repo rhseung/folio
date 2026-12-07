@@ -1019,29 +1019,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "인증에 실패했습니다. API 키나 Claude Code 로그인을 확인하세요."
-          }
-        }
-      }
-    },
-    "claude.error.cli": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude Code가 답하지 못했습니다: %@"
-          }
-        }
-      }
-    },
-    "claude.error.cli-exit": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude Code 실행이 실패했습니다 (종료 코드 %lld)."
+            "value": "인증에 실패했습니다. API 키를 확인하세요."
           }
         }
       }
@@ -1086,17 +1064,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude가 이 요청에는 답하지 않았습니다."
-          }
-        }
-      }
-    },
-    "claude.error.signed-out": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude Code 로그인이 만료되었습니다. 터미널에서 claude auth login을 실행해 다시 로그인하세요."
           }
         }
       }
@@ -1250,7 +1217,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "설정의 Claude 항목에서 Claude Code 구독이나 API 키를 연결하면 이 과목의 맥락으로 대화할 수 있습니다."
+            "value": "설정의 모델 탭에서 Anthropic API 키를 연결하면 이 과목의 맥락으로 대화할 수 있습니다."
           }
         }
       }
@@ -15291,17 +15258,6 @@
         }
       }
     },
-    "settings.claude-cli-missing": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "claude를 찾지 못했습니다. Claude Code를 설치하고 로그인하세요"
-          }
-        }
-      }
-    },
     "settings.cloud-folder": {
       "extractionState": "manual",
       "localizations": {
@@ -15320,17 +15276,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "연결"
-          }
-        }
-      }
-    },
-    "settings.connection-method": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "연결 방식"
           }
         }
       }
@@ -15727,17 +15672,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "스니펫"
-          }
-        }
-      }
-    },
-    "settings.subscription": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude Code 구독"
           }
         }
       }
@@ -21842,7 +21776,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "설정의 Claude 항목에서 Claude Code 구독이나 API 키를 연결하면 쓸 수 있어요. 그 전에는 직접 만들고 직접 채점할 수 있어요."
+            "value": "설정의 모델 탭에서 Anthropic API 키를 연결하면 쓸 수 있어요. 그 전에는 직접 만들고 직접 채점할 수 있어요."
           }
         }
       }

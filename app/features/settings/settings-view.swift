@@ -466,10 +466,10 @@ private struct ModelSettings: View {
                 }
             }
         }
-        if model.meters { SettingBlock(.answer, model: model) }
+        SettingBlock(.answer, model: model)
         SettingBlock(.noteRules, model: model)
             .task { await model.loadModels() }
-        if model.meters { UsagePanel(workspace: model.workspace) }
+        UsagePanel(workspace: model.workspace)
     }
 
     func chosen<T>(_ task: ClaudeTask, _ part: WritableKeyPath<TaskModel, T>) -> Binding<T> {

@@ -10,7 +10,7 @@
 
 ## 제안 단계
 
-- 앱의 Claude 패널은 쓰기를 제안으로만 받는다(`docs/axes.md` "제안"). Claude Code 경로는 `folio mcp --propose`를 붙이고, API 키 경로는 앱이 도구를 직접 돌린다(`PanelTools`, #477). iPad와 iPhone은 하위 프로세스를 띄울 수 없기 때문이다.
+- 앱의 Claude 패널은 쓰기를 제안으로만 받는다(`docs/axes.md` "제안"). 앱이 도구를 직접 돌린다(`PanelTools`, #477). iPad와 iPhone은 하위 프로세스를 띄울 수 없기 때문이다. 연결은 Anthropic API 키 하나이고, Claude Code를 띄우던 경로(`CLIProvider`, 구독 설정)는 지웠다. `folio mcp --propose`는 바깥 클라이언트가 같은 제안 단계를 쓰도록 남아 있다.
 - 두 경로는 같은 선언에서 같은 도구를 만든다. 도구 목록과 입력 스키마(`ToolCatalog`), 이름으로 항목 찾기(`Resolver`), 제안 사본(`ProposalStage`)은 `FolioActions`에 있고, `folio mcp`는 그 위에 MCP 형식과 명령줄 실행만 얹는다.
 - `PanelTools`는 읽기 선언과 액션만 돌리므로 패널에 여는 손 읽기 명령은 읽기 선언으로 둔다(`material read`, `note images`, `note format`, `search`). FolioActions가 직접 못 쓰는 것은 부르는 쪽이 넣는다. 검색 색인은 `ActionContext.searches`, `action_search`의 순위는 `PanelTools`의 `finds`다. 그림은 결과의 `PictureReading`으로 넘기고, 패널은 이미지 블록, 명령줄은 `--out` 폴더의 파일, MCP는 image content로 준다. 그려 보기(`note figure render`, `note widget render`)는 아직 명령줄에만 있다(#477).
 - 제안 단계는 한 답(`--propose`는 질문마다 새 프로세스, `PanelTools`는 답마다 새 값)의 제안을 GIST 폴더의 임시 사본(`StagedFolder`, APFS 복제)에 차례로 실제로 실행해 쌓는다(`ProposalStage`). 다음 쓰기의 미리 실행과 읽기가 그 사본에서 돌아서, `unit add` 뒤의 `unit pages add`, `note add` 뒤의 `note edit`이 제안 단계에서 통과하고, 읽은 결과의 그 항목에는 `proposed`가 붙는다. 사본에 없는 이 기기의 색인을 읽는 `search`는 `LocalIndexRead`로 뺀다.
@@ -26,15 +26,15 @@
 - Claude를 부르는 작업(`ClaudeTask`)마다 모델과 effort를 `settings.json`의 `models`에 둔다. 기본값은 `TaskModel.defaults(for:)` 한 곳에 있고, 파일에 없는 작업은 기본값으로 읽는다. 출력 길이(`max_tokens`)는 작업이 정하므로 표에 두지 않는다(`TaskConfig`).
 - 모델 메뉴의 항목은 Models API(`GET /v1/models`)가 준 모델이다(`ModelInfo`, `Workspace.loadModels`). 앱에 모델 목록을 따로 두지 않는다. Folio의 요청은 adaptive thinking과 effort로 생각의 깊이를 정하므로 둘을 모두 받는 모델만 새 것부터 보이고(`ModelInfo.menu`), 이름은 API의 `display_name`에서 "Claude "를 뗀 것이다. 목록은 실행마다 한 번, 키나 연결 방식이 바뀌면 다시 읽는다.
 - 앱은 모델 ID를 적어 두지 않고 대신 고르지도 않는다. 사용자가 모델 탭 맨 위에서 기본 모델(`settings.json`의 `defaultModel`)을 고르면 모든 작업이 그 모델을 쓰고, 작업 줄에서 다른 모델을 고르면 그 작업만 바뀐다(`models.<작업>.model`, 없으면 기본 모델을 따른다: `Settings.modelID(for:)`). 작업 줄에서 기본 모델과 같은 모델을 고르면 그 작업의 고르기를 지운다. 작업마다의 effort 기본값은 코드에 둔다(`TaskModel.defaults`).
-- 모델이 없는 작업은 요청을 만들기 전에 `ClaudeError.noModel`로 멈추고, 모델 탭에서 기본 모델을 고르라고 알린다. 패널은 입력 칸을 막고 같은 안내를 보이되, 입력 칸의 모델 메뉴에서 그 대화의 모델을 고르면 바로 쓸 수 있다. Claude Code 경로는 모델이 없으면 `--model`을 빼서 Claude Code의 기본 모델을 쓴다(`ClaudeProvider.picksModel`).
-- 목록을 읽기 전이거나 읽지 못했으면(Claude Code 경로 포함) 사용자가 이미 고른 모델만 보인다(`Settings.modelChoices`). 이때 이름은 ID에서 읽는다(`ModelName`). 작업 표에 있는데 목록에 없는 모델도 고른 값이 사라지지 않게 메뉴 끝에 남긴다.
+- 모델이 없는 작업은 요청을 만들기 전에 `ClaudeError.noModel`로 멈추고, 모델 탭에서 기본 모델을 고르라고 알린다. 패널은 입력 칸을 막고 같은 안내를 보이되, 입력 칸의 모델 메뉴에서 그 대화의 모델을 고르면 바로 쓸 수 있다.
+- 목록을 읽기 전이거나 읽지 못했으면 사용자가 이미 고른 모델만 보인다(`Settings.modelChoices`). 이때 이름은 ID에서 읽는다(`ModelName`). 작업 표에 있는데 목록에 없는 모델도 고른 값이 사라지지 않게 메뉴 끝에 남긴다.
 - 모델이 받지 않는 effort 단계는 메뉴에서 누르지 못한다. 모델을 바꿔 고른 단계가 없어지면 그 아래에서 가장 가까운 단계로 옮기고, 대화마다 모델만 바꾼 경우에는 요청을 만들 때 같은 규칙으로 바꾼다(`ModelInfo.effort(nearest:)`).
 - 설정 탭은 `folio://settings/model`이다. 옛 이름 `claude`로 연 링크도 이 탭을 연다.
 
 ## 답의 토큰 상한
 
 - 앱은 모델의 이름과 값을 따로 적어 두지 않는다. Messages API는 토큰만 알려 주므로 답의 상한도 토큰으로 센다. 금액은 사용량 화면이 관리자 키로 Usage and Cost API에서 읽을 때만 보인다(#477).
-- API 키 경로의 답은 요청이 끝날 때마다 그때까지 쓴 토큰(`StreamEvent.spent`)을 알리고, 패널의 상태 줄이 상한과 함께 고리로 보인다. 세는 토큰은 캐시에서 읽은 입력을 뺀 것(`Usage.freshTokens`)이다. 도구 반복은 요청마다 앞의 대화를 다시 보내고 그 대부분이 캐시에서 읽히므로, 그것까지 세면 도구를 몇 번만 불러도 상한에 닿는다. Claude Code 경로는 구독으로 처리하므로 세지 않고, 설정에도 상한 줄을 보이지 않는다.
+- 답은 요청이 끝날 때마다 그때까지 쓴 토큰(`StreamEvent.spent`)을 알리고, 패널의 상태 줄이 상한과 함께 고리로 보인다. 세는 토큰은 캐시에서 읽은 입력을 뺀 것(`Usage.freshTokens`)이다. 도구 반복은 요청마다 앞의 대화를 다시 보내고 그 대부분이 캐시에서 읽히므로, 그것까지 세면 도구를 몇 번만 불러도 상한에 닿는다.
 - 상한은 `settings.json`의 `answerCapTenThousandTokens`(만 단위, 기본 50만 토큰)다.
 - 상한은 다음 요청을 보내기 전에만 본다(`AnswerBudget`). 넘었으면 답을 멈춘 채 패널이 더 쓸지 묻고, 더 쓰면 상한이 같은 폭만큼 오른다. 멈추면 마지막 요청이 부른 도구는 돌리지 않고 그때까지의 글과 제안으로 답을 끝낸다(`MessagesResponse.capped`). 이미 보낸 요청은 되돌릴 수 없어서 상한을 조금 넘을 수 있다.
 - 돈의 한도는 Anthropic 콘솔의 지출 한도다. 닿으면 API가 `enforced_spend_limit_reached`로 거절하고(`ClaudeError.spendLimit`), 다시 보내도 같으므로 기다리지 않고 패널에 콘솔에서 한도를 올리라고 알린다.

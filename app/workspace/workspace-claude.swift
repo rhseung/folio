@@ -7,40 +7,16 @@ import FolioStorage
 import Foundation
 
 extension Workspace {
-    var usesSubscription: Bool {
-        #if os(macOS)
-        UserDefaults.standard.object(forKey: Self.subscriptionKey) as? Bool ?? true
-        #else
-        false
-        #endif
-    }
-    static let subscriptionKey = "claude.subscription"
-
     var claudeReady: Bool {
         _ = claudeRevision
         // 테스트 host나 미리보기는 이 Mac의 Claude에 닿으면 안 된다. 지금은 렉처를 더하면 바로 Claude에 묻는데, 그러면 테스트가
         // 실제 답을 기다리고 비용을 내고 그 답에 기대게 된다. 테스트는 가짜 프로바이더를 준다.
         guard !LocalFolders.isIsolated() else { return false }
-        #if os(macOS)
-        if usesSubscription { return CLIProvider.find() != nil }
-        #endif
         return !(APIKeyStore.read() ?? "").isEmpty
     }
 
     // 과목이 없으면 과목 밖 대화다. GIST 폴더에서 돌고, 사용량은 GIST 폴더의 기록에 남긴다.
-    func claude(for course: LoadedCourse?, folioTools: Bool = false) -> ClaudeClient {
-        #if os(macOS)
-        if usesSubscription, let executable = CLIProvider.find() {
-            let tools =
-                folioTools
-                ? CLIProvider.findFolio().flatMap { folio in gist.map { CLIProvider.FolioTools(executable: folio, gist: $0.url) } } : nil
-            // 구독으로 처리하는 호출이므로 API 사용량과 비용 기록에 넣지 않는다.
-            let folder = course?.store.url ?? gist?.url ?? FileManager.default.temporaryDirectory
-            return ClaudeClient(
-                provider: CLIProvider(executable: executable, workingDirectory: folder, folio: tools), overrides: TaskConfig.table(settings)
-            )
-        }
-        #endif
+    func claude(for course: LoadedCourse?) -> ClaudeClient {
         let log = course?.store.log ?? gist?.log, device = device
         return ClaudeClient(
             provider: APIProvider(apiKey: { APIKeyStore.read() }), overrides: TaskConfig.table(settings), models: claudeModels
@@ -49,12 +25,9 @@ extension Workspace {
         }
     }
 
-    // 패널이 API 키로 부를 때 넘기는 도구다. Claude Code 경로는 `folio mcp --propose`를 스스로 띄우므로 넘기지 않는다.
+    // 패널이 Claude에 넘기는 도구다.
     // 성적 잠금은 질문을 보낸 때의 상태로 정한다. 답하는 도중에 잠그거나 풀어도 그 답에는 바뀌지 않는다.
     func panelTools() -> PanelTools? {
-        #if os(macOS)
-        if usesSubscription, CLIProvider.find() != nil { return nil }
-        #endif
         guard let gist else { return nil }
         let unlocked = gradesUnlocked
         // 검색은 답이 쌓은 제안의 사본이 아니라 이 기기의 색인으로 읽으므로, 사본의 맥락에도 실제 폴더를 넘긴다.
@@ -143,10 +116,9 @@ extension Workspace {
         }
     }
 
-    // 실행마다 한 번 읽고, 키나 연결 방식이 바뀌면 다시 읽는다. 읽지 못하면 다음에 메뉴를 가진 화면이 열릴 때 다시 해 본다.
-    // Claude Code 경로는 키가 없어 읽지 않는다.
+    // 실행마다 한 번 읽고, 키가 바뀌면 다시 읽는다. 읽지 못하면 다음에 메뉴를 가진 화면이 열릴 때 다시 해 본다.
     func loadModels() async {
-        guard claudeReady, !usesSubscription, claudeModelsRevision != claudeRevision else { return }
+        guard claudeReady, claudeModelsRevision != claudeRevision else { return }
         let revision = claudeRevision
         claudeModelsRevision = revision
         do {
