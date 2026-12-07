@@ -24,6 +24,8 @@ public struct NoteImages {
         public var written: String
         public var path: String?
         public var image: String?
+        // 그림을 읽지 못한 이유다(iCloud에서 받지 못함).
+        public var problem: String?
     }
 
     public struct Shown: PictureReading {
@@ -52,8 +54,15 @@ public struct NoteImages {
 
         let start = max(from ?? 1, 1)
         let window = Array(listed.enumerated().dropFirst(start - 1).prefix(ReadingLimit.images))
+        var problems: [String: String] = [:]
         let pictures = window.compactMap { i, f -> ReadPicture? in
-            guard let path = f.path, let jpeg = store.pictureJPEG(path) else { return nil }
+            guard let path = f.path else { return nil }
+            let jpeg: Data?
+            do { jpeg = try store.picture(path) } catch {
+                problems[path] = ErrorReason(error).text
+                return nil
+            }
+            guard let jpeg else { return nil }
             let name = (path as NSString).lastPathComponent
             return ReadPicture(label: path, file: "\(i + 1) \((name as NSString).deletingPathExtension).jpg", data: jpeg)
         }
@@ -63,7 +72,9 @@ public struct NoteImages {
         return Shown(
             note: note,
             pictures: window.map { i, f in
-                Item(index: i + 1, written: f.written, path: f.path, image: f.path.flatMap { labels.contains($0) ? $0 : nil })
+                Item(
+                    index: i + 1, written: f.written, path: f.path, image: f.path.flatMap { labels.contains($0) ? $0 : nil },
+                    problem: f.path.flatMap { problems[$0] })
             },
             next: last < listed.count ? last + 1 : nil)
     }

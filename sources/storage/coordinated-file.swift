@@ -2,13 +2,16 @@ import FolioCore
 import Foundation
 
 enum CoordinatedFile {
-    static func read(_ url: URL) throws -> Data {
+    static func read(_ url: URL, isDownloaded: (URL) -> Bool = FolderProbe.isDownloaded) throws -> Data {
         var error: NSError?
         var result: Result<Data, any Error>?
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { url in
             result = Result { try Data(contentsOf: url) }
         }
-        return try finish(result, error)
+        do { return try finish(result, error) } catch {
+            guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)), !isDownloaded(url) else { throw error }
+            throw StorageError.away(url.lastPathComponent)
+        }
     }
 
     static func write(_ data: Data, to url: URL) throws {

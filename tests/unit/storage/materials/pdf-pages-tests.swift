@@ -1,11 +1,12 @@
 import FolioDomain
 import FolioFixtures
-import FolioStorage
 import Foundation
 import ImageIO
 import PDFKit
 import Testing
 import UniformTypeIdentifiers
+
+@testable import FolioStorage
 
 struct PDFPagesTests {
     func deck() throws -> URL {
@@ -42,6 +43,17 @@ struct PDFPagesTests {
         let url = FileManager.default.temporaryDirectory.appending(path: "not-\(UUID().uuidString).pdf")
         try Data("placeholder".utf8).write(to: url)
         #expect(PDFPages.open(url) == nil)
+    }
+
+    // 조정된 읽기가 iCloud의 파일을 받지 못하면 시스템 오류는 원인을 말하지 않는다. 읽기 도구가 그 이유를 Claude에게 돌려준다.
+    @Test func aFailedReadOfAFileStillInICloudSaysSo() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "away-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        #expect(throws: StorageError.away(folder.lastPathComponent)) { try CoordinatedFile.read(folder) { _ in false } }
+        #expect(ErrorReason(StorageError.away("a.pdf")) == .inCloud)
+        let missing = folder.appending(path: "none.pdf")
+        #expect { try CoordinatedFile.read(missing) { _ in false } } throws: { !($0 is StorageError) }
+        #expect(throws: (any Error).self) { try PDFPages.read(missing) }
     }
 
     @Test func noteImagesAreFoundInsideTheCourseOnly() throws {

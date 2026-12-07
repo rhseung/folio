@@ -61,7 +61,7 @@ public struct MaterialRead {
             throw ActionError.notFound(String(localized: .errorNotFoundItem(ItemKind.material.noun)))
         }
         guard MaterialFormat(path: m.path) == .pdf else { throw ActionError.input(String(localized: .materialReadNotPdf(m.path))) }
-        guard let pdf = PDFPages.open(try ctx.store(course).fileURL(m.path)) else {
+        guard let pdf = try PDFPages.read(try ctx.store(course).fileURL(m.path)) else {
             throw ActionError.notFound(String(localized: .materialReadUnreadable(m.path)))
         }
 
