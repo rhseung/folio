@@ -93,6 +93,10 @@ final class ClaudeModel {
 
     var hasKey: Bool { client != nil || workspace.claudeReady }
 
+    var setupDetail: String {
+        String(localized: workspace.settings.keyConnected ? .claudeSetupDetailElsewhere : .claudeSetupDetail)
+    }
+
     var progress: String {
         tool.map { Self.toolLabel($0, input: toolInput) } ?? String(localized: partial == nil ? .claudeWaiting : .claudeWriting)
     }

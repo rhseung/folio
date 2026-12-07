@@ -1255,6 +1255,17 @@
         }
       }
     },
+    "claude.setup.detail-elsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기에서 넣은 API 키가 이 기기에 없습니다. iCloud 키체인이 꺼져 있으면 설정에서 이 기기에 키를 넣으세요."
+          }
+        }
+      }
+    },
     "claude.setup.title": {
       "extractionState": "manual",
       "localizations": {
@@ -14836,6 +14847,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "키가 없습니다"
+          }
+        }
+      }
+    },
+    "settings.api-key-elsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기에서 넣은 키가 이 기기에 없습니다. iCloud 키체인이 꺼져 있으면 여기에 키를 넣으세요"
           }
         }
       }

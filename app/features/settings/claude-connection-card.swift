@@ -28,9 +28,7 @@ struct ClaudeConnectionCard: View {
             } else {
                 FormRow(
                     label: String(localized: .settingsApiKey),
-                    detail: model.keyNote
-                        ?? (model.keyMissing(subscription: subscription) ? String(localized: .settingsApiKeyMissing) : nil),
-                    warns: true
+                    detail: model.keyDetail(subscription: subscription), warns: true
                 ) {
                     SecureField("sk-ant-…", text: $model.apiKey)  // strings: data, the key's form
                         .pill(width: Theme.Size.textField).onSubmit(model.saveKey)

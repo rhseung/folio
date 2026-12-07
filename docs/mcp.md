@@ -42,6 +42,7 @@
 ## 사용량과 관리자 키
 
 - 키 칸은 둘이다. API 키(`APIKeyStore`)는 Claude를 부르고, 선택으로 넣는 관리자 키(`AdminKeyStore`, `sk-ant-admin…`)는 사용량을 읽는다. 관리자 키는 Claude를 부를 수 없어서 API 키 칸에 넣으면 저장하지 않고 알린다.
+- 두 키는 iCloud 키체인으로만 기기 사이를 옮겨 간다. 키체인 동기화가 켜졌는지는 앱이 알 수 없으므로, API 키를 넣은 기기가 `settings.json`에 `keyConnected`를 남긴다. 이 값은 참인데 키가 없는 기기의 키 칸과 Claude 패널은 이 기기에서 키를 넣으라고 알린다.
 - 모델 탭의 사용량 영역(`UsagePanel`, `UsageModel`)은 한 기간(이번 달, 지난달, 30일)의 `UsageSummary`를 그린다. 관리자 키가 있으면 Usage and Cost Analytics API(`AdminAPI`, beta `analytics-usage-cost-2026-08-24`)에서 읽은 금액(센트)으로, 없거나 읽지 못하면 이 기기들의 기록(`api_usage` 줄)에서 센 토큰으로 만든다. 두 경우의 모양이 같아 화면은 단위만 보고 그린다.
 - 금액은 Folio의 키가 쓴 것만 센다. 키 목록의 힌트 끝 네 글자가 API 키와 같은 키를 찾아 `api_key_ids[]`로 거르고, 조직 전체와의 몫을 함께 보인다. 하나로 정해지지 않으면 조직 전체를 보이고 그렇다고 알린다.
 - Anthropic은 하루를 UTC로 나누고 몇 시간 늦게 집계한다. 응답의 `data_refreshed_at`보다 뒤에 끝나는 날은 값이 모자랄 수 있어 도표에서 흐리게 그린다.

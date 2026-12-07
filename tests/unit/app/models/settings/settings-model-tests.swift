@@ -20,6 +20,23 @@ struct SettingsModelTests {
         #expect(workspace.settings.study.mockMinutes == 99)
     }
 
+    // 키체인 동기화가 켜졌는지는 알 수 없다. 키를 넣은 기기가 설정에 남긴 표시로, 키가 오지 않은 기기를 가린다.
+    @Test func aDeviceWithoutTheKeyAnotherDeviceSavedIsToldToConnectHere() throws {
+        let workspace = try fixtureWorkspace()
+        let first = SettingsModel(workspace: workspace)
+        first.load()
+        #expect(first.keyDetail(subscription: false) == String(localized: .settingsApiKeyMissing))
+
+        first.keyHint = "sk-ant-…abcd"
+        first.load()
+        #expect(workspace.settings.keyConnected && first.keyDetail(subscription: false) == nil)
+
+        let other = SettingsModel(workspace: workspace)
+        other.load()
+        #expect(other.keyDetail(subscription: false) == String(localized: .settingsApiKeyElsewhere))
+        #expect(ClaudeModel(workspace: workspace).setupDetail == String(localized: .claudeSetupDetailElsewhere))
+    }
+
     @Test func backupFolderInsideGistIsRefused() throws {
         let workspace = try fixtureWorkspace()
         let model = SettingsModel(workspace: workspace)
