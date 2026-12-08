@@ -28,6 +28,7 @@ extension Actions {
         ExamPlanMerge.self,
         ExamPlanMove.self,
         ExamPlanOrder.self,
+        ExamPlanPlace.self,
         ExamPlanPostpone.self,
         ExamPlanRemove.self,
         ExamPlanRename.self,

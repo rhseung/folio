@@ -7,16 +7,13 @@ import SwiftUI
 struct PlanGraphView: View {
     let model: PlanModel
     let graph: PlanGraph
+    // 카드의 폭을 재서 레일을 따로 세울지 고른다. 두 배치 가운데 들어가는 것을 고르게(`ViewThatFits`) 하면, 창이 내용의 크기를
+    // 따라가는 곳에서 두 배치의 크기가 서로를 바꿔 창의 제약 갱신이 끝나지 않았다. 카드의 폭은 배치와 무관하게 받은 폭이다.
+    @State private var width: CGFloat = 0
 
     var body: some View {
-        if graph.lanes.count > 1 {
-            ViewThatFits(in: .horizontal) {
-                card(graph).frame(idealWidth: Theme.Size.planGraphWide)
-                card(graph.collapsed())
-            }
-        } else {
-            card(graph)
-        }
+        card(graph.lanes.count > 1 && width < Theme.Size.planGraphWide ? graph.collapsed() : graph)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 
     func card(_ graph: PlanGraph) -> some View {

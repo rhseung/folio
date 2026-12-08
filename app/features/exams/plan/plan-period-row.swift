@@ -1,7 +1,7 @@
 import FolioDomain
 import SwiftUI
 
-// 시험 하나의 공부 기간이다. 시작일과 끝낼 날을 고르면 앱이 그 안에 정리 노트를 다시 놓는다.
+// 시험 하나의 공부 기간이다. 처음 놓을 때만 이 기간에 정리 노트를 고르게 펴고, 그 뒤로는 기간을 바꿔도 놓인 줄을 옮기지 않는다.
 struct PlanPeriodRow: View {
     let model: PlanModel
     let period: PlanModel.Period

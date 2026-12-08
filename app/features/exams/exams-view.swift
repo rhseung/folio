@@ -67,6 +67,8 @@ struct ExamsView: View {
         Block(title: exam.title, note: model.component(of: exam)) {
             if let start = exam.start { DdayBadge(days: model.days(to: start), urgency: model.workspace.settings.urgency) }
         } content: {
+            // 시험 하나의 브랜치가 그 시험의 본문이다. 일시, 범위, 파일의 카드는 그 아래에 둔다.
+            PlanBlock(workspace: model.workspace, scope: .exam(course: model.course.id, exam: exam.id)).padding(.bottom, Theme.Space.s)
             Card {
                 CardRow {
                     when(exam, muted: false)
@@ -114,7 +116,6 @@ struct ExamsView: View {
             }
             .contextMenu { actions(exam) }
             .fileDrop { model.drop($0, on: exam) }
-            PlanBlock(workspace: model.workspace, scope: .exam(course: model.course.id, exam: exam.id)).padding(.top, Theme.Space.s)
         }
     }
 

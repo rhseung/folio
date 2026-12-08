@@ -110,6 +110,47 @@ struct ExamPlanOrderTests {
         #expect(row.day == day(12, 3) && row.lateFrom == day(12, 1))
     }
 
+    @Test func aStagePlacedAgainIsCheckedByHandAndSaysSo() throws {
+        let first = try stage(plan.hall, .proof)
+        try plan.run(ExamPlanCheck(course: course, items: [first.id]), at: now)
+        let again = UUID()
+        try plan.run(ExamPlanPlace(id: again, course: course, exam: plan.exam, note: plan.hall, stage: .proof, day: day(12, 3)), at: now)
+
+        let row = try #require(try rows().first { $0.steps.contains { $0.item == again } })
+        // 처음 놓은 증명을 끝냈어도 다시 놓은 증명은 남아 있고, 이름이 "다시"를 말한다.
+        #expect(row.day == day(12, 3) && row.title == "01 증명 다시" && !row.isDone)
+        #expect(row.steps.map(\.again) == [true] && row.steps[0].progress == PlanProgress(done: 0, total: 1))
+        // 처음 놓은 항목은 다시가 아니다.
+        #expect(try rows().first { $0.steps.contains { $0.item == first.id } }?.steps.allSatisfy { !$0.again } == true)
+
+        try plan.run(ExamPlanCheck(course: course, items: [again]), at: now)
+        #expect(try rows().first { $0.steps.contains { $0.item == again } }?.isDone == true)
+        // 처음 놓은 증명보다 앞 날에 한 번 더 놓고 계획을 다시 놓아 날짜순으로 줄을 세워도, 다시 놓은 쪽이 바뀌지 않는다.
+        let early = UUID()
+        try plan.run(ExamPlanMove(course: course, exam: plan.exam, items: [first.id], day: day(12, 4)), at: now)
+        try plan.run(ExamPlanPlace(id: early, course: course, exam: plan.exam, note: plan.hall, stage: .proof, day: day(12, 2)), at: now)
+        try plan.run(ExamPlanMake(course: course, exam: plan.exam, end: day(12, 9)), at: now)
+        #expect(try plan.planned().plan.filter { $0.target == .note(plan.hall, .proof) }.map(\.id).first == early)
+        #expect(try Set(plan.planned().plan.filter { $0.again == true }.map(\.id)) == [again, early])
+        #expect(try rows().flatMap(\.steps).first { $0.item == first.id }?.again == false)
+        // 정리류 블록이 없는 노트에는 증명을 놓지 못한다.
+        #expect(throws: ActionError.self) {
+            try plan.run(ExamPlanPlace(course: course, exam: plan.exam, note: plan.brooks, stage: .proof, day: day(12, 3)), at: now)
+        }
+
+        // 다시 놓아도 손으로 놓은 항목은 남는다.
+        try plan.run(ExamPlanMake(course: course, exam: plan.exam, end: day(12, 8)), at: now)
+        #expect(try plan.planned().plan.contains { $0.id == again && $0.day == day(12, 3) })
+
+        // 다른 과목의 노트나 시험 날은 받지 않는다.
+        #expect(throws: ActionError.self) {
+            try plan.run(ExamPlanPlace(course: course, exam: plan.exam, note: UUID(), stage: .read, day: day(12, 3)), at: now)
+        }
+        #expect(throws: ActionError.self) {
+            try plan.run(ExamPlanPlace(course: course, exam: plan.exam, note: plan.hall, stage: .read, day: day(12, 14)), at: now)
+        }
+    }
+
     @Test func orderingNeedsExactlyOnePlaceAndAnAllowedDay() throws {
         let solve = try stage(plan.hall, .solve), read = try stage(plan.brooks, .read)
         #expect(throws: ActionError.self) { try order([solve.id]) }

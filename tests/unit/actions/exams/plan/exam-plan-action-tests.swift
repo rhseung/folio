@@ -107,6 +107,25 @@ struct ExamPlanActionTests {
         #expect(try !needsPlan(on: Self.at(12, 9)))
     }
 
+    @Test func aNoteMadeAfterThePlanWasPlacedLandsOnTodayAndNothingElseMoves() throws {
+        try run(ExamPlanMake(course: Self.course, exam: exam), at: Self.at(12, 8))
+        let before = try planned().plan
+        let turan = UUID()
+        try run(
+            NoteAdd(
+                id: turan, course: Self.course, title: "기말 03 Turán", kind: .unit,
+                body: "# Turán\n\n> [!theorem] Turán\n> 삼각형이 없으면 변이 많지 않다.\n", units: [coloring]), at: Self.at(12, 10, 10))
+        #expect(try needsPlan(on: Self.at(12, 10, 11)))
+        try run(ExamPlanMake(course: Self.course, exam: exam), at: Self.at(12, 10, 11))
+        let after = try planned().plan
+        // 새 노트의 세 단계는 놓는 날인 12/10에 서고, 한 줄이 되도록 자리를 따로 받지 않는다.
+        let added = after.filter { $0.target.id == turan }
+        #expect(added.map(\.target.stage) == [.read, .proof, .solve] && added.allSatisfy { $0.day == Self.day(12, 10) && $0.order == nil })
+        // 먼저 놓인 항목은 날도 id도 그대로다.
+        #expect(after.filter { $0.target.id != turan } == before)
+        #expect(try !needsPlan(on: Self.at(12, 10, 11)))
+    }
+
     @Test func aGivenPeriodIsStoredAndTheDaysAfterItTakeMockExams() throws {
         let past = [Problem(number: "1", unitIds: [matching])]
         try run(ProblemSetAdd(course: Self.course, title: "2025 기말", source: .pastExam, problems: past), at: Self.at(11, 21))
@@ -119,10 +138,10 @@ struct ExamPlanActionTests {
         #expect(e.plan.filter { $0.target.kind == .note }.map(\.day.day) == [5, 5, 5, 7, 7])
         #expect(e.plan.filter { $0.target == .mock }.map(\.day.day) == [10, 11])
 
-        // 끝낼 날만 바꾸면 시작일과 기간 뒤는 그대로다.
+        // 끝낼 날만 바꾸면 시작일과 기간 뒤는 그대로다. 이미 놓인 모의고사는 제날에 남는다.
         try run(ExamPlanMake(course: Self.course, exam: exam, end: Self.day(12, 6)), at: Self.at(12, 1))
         #expect(try planned().planPeriod == ExamPlanPeriod(start: Self.day(12, 5), end: Self.day(12, 6), after: .mock))
-        #expect(try planned().plan.filter { $0.target == .mock }.map(\.day.day) == [7, 8])
+        #expect(try planned().plan.filter { $0.target == .mock }.map(\.day.day) == [10, 11])
 
         #expect(throws: ActionError.self) {
             try run(ExamPlanMake(course: Self.course, exam: exam, end: Self.day(12, 14)), at: Self.at(12, 1))
@@ -137,9 +156,9 @@ struct ExamPlanActionTests {
         try run(ExamSet(course: Self.course, exam: exam, start: .set(Self.at(12, 18, 9))), at: Self.at(12, 8, 13))
         #expect(try needsPlan(on: Self.at(12, 8, 14)))
         try run(ExamPlanMake(course: Self.course, exam: exam), at: Self.at(12, 8, 14))
-        // 손대지 않은 기간은 새 시험 전날까지 늘어난다. 열흘에 노트 둘이라 12/8과 12/13이다.
+        // 손대지 않은 기간은 새 시험 전날까지 늘어난다. 이미 놓인 항목은 다시 펴지 않아 12/8과 12/11에 남는다.
         #expect(try planned().planPeriod == ExamPlanPeriod(start: Self.day(12, 8), end: Self.day(12, 17)))
-        #expect(try planned().plan.filter { $0.target.kind == .note }.map(\.day.day) == [8, 8, 8, 13, 13])
+        #expect(try planned().plan.filter { $0.target.kind == .note }.map(\.day.day) == [8, 8, 8, 11, 11])
         #expect(try !needsPlan(on: Self.at(12, 8, 14)))
 
         // 일찍 끝내기로 한 기간은 시험을 더 늦춰도 그대로다.
@@ -208,10 +227,10 @@ struct ExamPlanActionTests {
         #expect(Set(log.map(\.event.itemId)) == [read.id, proof.id])
         #expect(throws: ActionError.self) { try run(ExamPlanCheck(course: Self.course, items: [read.id, UUID()]), at: Self.at(12, 8, 21)) }
 
-        // 기간을 바꿔 다시 놓아도 끝낸 단계는 그날에 남고 남은 문제풀이만 새 기간으로 간다.
+        // 기간을 바꿔도 끝낸 단계와 남은 문제풀이가 모두 제날에 남는다.
         try run(ExamPlanMake(course: Self.course, exam: exam, start: Self.day(12, 10), end: Self.day(12, 12)), at: Self.at(12, 9))
         #expect(try item(.note(hall, .read)) == read && item(.note(hall, .proof)) == proof)
-        #expect(try item(.note(hall, .solve)).day == Self.day(12, 10))
+        #expect(try item(.note(hall, .solve)).day == Self.day(12, 8))
     }
 
     @Test func removedItemsStayOutAndWrittenTasksAreDeleted() throws {

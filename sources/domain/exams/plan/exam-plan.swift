@@ -129,7 +129,7 @@ extension CourseStudy {
 
     // 저절로 세는 항목의 낱개(카드, 문제)를 한 공부일과 낱개의 수다. 셀 것이 없는 항목은 nil이다.
     private func counted(_ item: ExamPlanItem) -> (days: [LocalDate], total: Int)? {
-        guard item.target.kind == .note, let note = item.target.id, let stage = item.target.stage else { return nil }
+        guard item.target.kind == .note, let note = item.target.id, let stage = item.target.stage, !isRepeat(item) else { return nil }
         let since = file.exams.first { $0.plan.contains { $0.id == item.id } }?.readStart
         func counts(_ day: LocalDate) -> Bool { since.map { day >= $0 } ?? true }
         guard let kind = ProblemKind(stage: stage) else {
@@ -158,6 +158,8 @@ extension CourseStudy {
 
     public func isDone(_ item: ExamPlanItem) -> Bool { progress(of: item).isDone }
 
+    public func isRepeat(_ item: ExamPlanItem) -> Bool { item.again ?? false }
+
     // 과목에 남은 오답 문제 수다.
     public var wrongLeft: Int { allProblems.count { $0.status.needsWork } }
 
@@ -173,7 +175,8 @@ extension CourseStudy {
         let period = (period ?? exam.fittedPeriod(today: today, examDay: examDay)).fitted(before: examDay)
         let notes = file.planNotes(of: exam, proofs: proofs)
         let plan = ExamPlanner.plan(
-            current: exam.plan, notes: notes, period: period, mocks: mockSets, today: today, examDay: examDay, isDone: isDone)
+            current: exam.plan, notes: notes, period: period, mocks: mockSets, today: today, examDay: examDay,
+            placed: exam.planBasis != nil, isDone: isDone)
         return ExamPlan.Placement(plan: plan, period: period, basis: ExamPlanBasis(period: period, notes: notes, examDay: examDay))
     }
 
@@ -213,7 +216,8 @@ extension CourseStudy {
             let key = Key(target: target, day: day, order: alone ? item.order : nil)
             let order = orders[item.id] ?? 0
             let note = item.target.kind == .note ? item.target.id : nil
-            let step = PlanRow.Step(item: item.id, stage: item.target.stage, progress: progress, note: note)
+            var step = PlanRow.Step(item: item.id, stage: item.target.stage, progress: progress, note: note)
+            step.again = isRepeat(item)
             let late = item.lateFrom(today: today, done: done)
             if var row = rows[key] {
                 row.steps.append(step)
@@ -255,7 +259,7 @@ extension CourseStudy {
                     && joinedBooklet(of: item) == nil
             }
             .map(\.id)
-            let task = PlanRow.task(note: row.title, stages: row.steps.compactMap(\.stage))
+            let task = PlanRow.task(note: row.title, labels: row.steps.compactMap(\.label))
             guard let name = names[key] else {
                 (row.title, row.topic) = task
                 return row
