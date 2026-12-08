@@ -207,7 +207,7 @@ final class TodayModel {
             guard let due = item.assignment.due else { return nil }
             return DeadlineRow(
                 item: item, urgency: DueUrgency(due: due, now: now, settings: settings, calendar: calendar),
-                due: DateTimeText.text(due, from: now, time: true, settings: settings, calendar: calendar))
+                due: DateTimeText.text(due, from: now, as: .deadline, time: true, settings: settings, calendar: calendar))
         }
     }
 

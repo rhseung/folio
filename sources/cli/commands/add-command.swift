@@ -66,7 +66,7 @@ struct AddCommand: ParsableCommand {
                 ?? String(localized: .addUnread).styled(.red))
         row(String(localized: .addFieldTitle), read.title.isEmpty ? String(localized: .addUnread).styled(.red) : read.title)
         if let due = read.due {
-            row(String(localized: .addFieldDue), when(due, now: now, time: true, calendar: calendar, settings: settings))
+            row(String(localized: .addFieldDue), when(due, now: now, as: .deadline, time: true, calendar: calendar, settings: settings))
         } else {
             row(String(localized: .addFieldDue), String(localized: .addNoDue).styled(.dim))
         }

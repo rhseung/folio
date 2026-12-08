@@ -12,6 +12,17 @@
         }
       }
     },
+    "date-time.midnight": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자정"
+          }
+        }
+      }
+    },
     "date-time.minutes-ago": {
       "extractionState": "manual",
       "localizations": {

@@ -14,9 +14,10 @@ public enum CourseNearest: Equatable, Sendable {
         _ file: CourseFile, ongoing: Bool, planned: [Date] = [], now: Date, settings: Settings, calendar: Calendar
     ) {
         let days = { (date: Date) in DateTimeText.days(date, from: now, settings: settings, calendar: calendar) }
+        let dueDays = { (date: Date) in DateTimeText.days(date, from: now, as: .deadline, settings: settings, calendar: calendar) }
         let open = file.assignments.filter(\.status.isOpen).compactMap(\.due)
         let overdue = open.filter { $0 < now }.count
-        let due = { (day: Int) in open.filter { $0 >= now && days($0) == day }.count }
+        let due = { (day: Int) in open.filter { $0 >= now && dueDays($0) == day }.count }
         let next = file.nextClass(after: now, suggested: planned)?.date
         let exam = file.exams.compactMap(\.start).filter { days($0) >= 0 && ($0 > now || days($0) > 0) }.min().map(days)
 
