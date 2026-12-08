@@ -16,6 +16,7 @@
 - 제안 단계는 한 답(`--propose`는 질문마다 새 프로세스, `PanelTools`는 답마다 새 값)의 제안을 GIST 폴더의 임시 사본(`StagedFolder`, APFS 복제)에 차례로 실제로 실행해 쌓는다(`ProposalStage`). 다음 쓰기의 미리 실행과 읽기가 그 사본에서 돌아서, `unit add` 뒤의 `unit pages add`, `note add` 뒤의 `note edit`이 제안 단계에서 통과하고, 읽은 결과의 그 항목에는 `proposed`가 붙는다. 사본에 없는 이 기기의 색인을 읽는 `search`는 `LocalIndexRead`로 뺀다.
 - 사본 안에서는 `CoordinatedFile`이 사본 밖으로 가는 쓰기를 막는다.
 - 폴더만으로는 실패하는 제안은 기대는 앞 제안의 번호(`ActionProposal.after`)를 지닌다. 패널은 그 제안이 적용되기 전에는 따로 적용하지 않고(`ChatMessage.waiting`), 모두 적용은 같은 사본 검사(`Workspace.stagedRefusal`)로 차례대로 확인한다.
+- 지난 답이 낸 제안의 상태(적용, 거절, 실패, 대체됨)는 그 답의 글에 붙이지 않고 다음 사용자 차례의 `<proposal_states>` 블록으로 보낸다(`ClaudeClient.history`). assistant 차례에 `명령 {JSON}: 상태` 줄이 있으면 모델이 그 모양을 따라 도구를 부르지 않고 같은 줄을 답에 글로 쓴다.
 - 패널의 제안 카드는 그림을 노트에서처럼 지금 모양(라이트나 다크)으로 보인다.
 - 문제집을 만드는 제안(`booklet make`, `problem collect`)은 승인해도 패널이 액션을 그대로 돌리지 않는다. 앱은 액션 안에서 그림을 그리지 못하므로(`docs/axes.md`의 그림 스타일), 승인한 뒤 화면 밖에서 그림을 그리고 빌드해(`Workspace.prebuilt`) 그 PDF를 받은 액션을 제안의 ID와 함께 실행한다. 몇 초가 걸리는 동안 그 제안과 그 뒤에서 차례를 기다리는 제안은 단추 대신 "적용하는 중"을 보이고(`ClaudeModel.applying`), 다시 적용하거나 거절할 수 없다. 그리지 못한 그림은 빼고 만들고 어느 문제인지 알린다.
     - 제안 단계의 CLI는 그리는 함수(`drawsFigure`)를 가지므로 사본에서 그려 만들어 본다. `PanelTools`는 앱의 main actor 밖에서 돌아 그리지 못하므로 미리 실행만 한다.

@@ -158,8 +158,10 @@ extension ClaudeClient {
         and $$…$$, one display equation per block. When writing note content, follow the note-writing rules and Folio's \
         note syntax: callouts `> [!type] title` (`[!type]-` starts folded), links `[[note:<ID>|name]]` and \
         `[[material:<ID>#page=N|name]]`, diagrams in ```mermaid fences. Before writing an SVG figure or a widget, read \
-        note_format once and look at your drafts with note_figure_render or note_widget_render. Your earlier \
-        answers end with the state of the changes they proposed; rely on it rather than guessing whether a change was made. \
+        note_format once and look at your drafts with note_figure_render or note_widget_render. Change Folio's data only \
+        by calling a tool: a tool call written out in the answer text, as a command name with JSON, changes nothing and \
+        the user sees it as raw text. After an answer that proposed changes, the next user turn opens with a \
+        <proposal_states> block written by Folio; rely on it rather than guessing whether a change was made. \
         Put the whole answer in your final message. Write nothing between tool calls: only the final message is kept and \
         shown as the answer. To read a lecture or a textbook PDF, skim it first with material_read and titles (page \
         titles, word counts and its outline), then read the text of only the pages you need, and ask for page pictures \
@@ -168,8 +170,10 @@ extension ClaudeClient {
         says where the next one starts; read on only as far as the question needs.
         """
 
-    static func history(_ message: ChatMessage, superseded: Set<Int> = []) -> String {
-        guard let proposals = message.proposals, !proposals.isEmpty else { return message.text }
+    // 제안의 상태를 답의 글 끝에 붙이지 않고 다음 사용자 차례에 둔다. assistant 차례에 "명령 {JSON}: 상태" 줄이 있으면
+    // 모델이 그 모양을 따라 도구를 부르지 않고 같은 줄을 답에 글로 써서, 제안 카드가 아니라 날 JSON이 보인다.
+    static func proposalStates(_ message: ChatMessage, superseded: Set<Int> = []) -> String? {
+        guard let proposals = message.proposals, !proposals.isEmpty else { return nil }
         let lines = proposals.enumerated().map { i, p in
             let state =
                 p.applied == true
@@ -181,7 +185,31 @@ extension ClaudeClient {
                             ? "not applied; superseded by a later proposal" : "not applied; the user has not approved it")
             return "- \(p.command) \(brief(p.input)): \(state)"
         }
-        return message.text + "\n\n[Changes proposed in this answer]\n" + lines.joined(separator: "\n")
+        return """
+            <proposal_states>
+            Folio's record of the changes your previous answer proposed through tool calls, and what became of each:
+            \(lines.joined(separator: "\n"))
+            </proposal_states>
+            """
+    }
+
+    // API는 빈 text 블록을 받지 않는다. 글 없이 제안만 한 답은 이 자리표시로 보낸다.
+    static let wordlessAnswer = "(This answer had no text.)"
+
+    static func history(_ past: [ChatMessage], superseded: Set<ProposalRef> = []) -> (messages: [Message], states: [String]) {
+        var messages: [Message] = []
+        var states: [String] = []
+        for m in past {
+            if m.role == .user {
+                messages.append(Message(role: .user, content: states.map { .text($0) } + [.text(m.text)]))
+                states = []
+            } else {
+                messages.append(Message(role: .assistant, content: [.text(m.text.isEmpty ? wordlessAnswer : m.text)]))
+                let replaced = Set(superseded.filter { $0.message == m.id }.map(\.index))
+                if let state = proposalStates(m, superseded: replaced) { states.append(state) }
+            }
+        }
+        return (messages, states)
     }
 
     static func brief(_ input: JSONValue) -> String {
@@ -203,14 +231,10 @@ extension ClaudeClient {
         budget: AnswerBudget? = nil, onEvent: (@Sendable (StreamEvent) -> Void)? = nil
     ) async throws -> MessagesResponse {
         guard let last = chat.messages.last, last.role == .user else { throw ClaudeError.invalidOutput("no question to answer") }
-        let superseded = chat.supersededProposals(targets: targets)
-        var messages = chat.messages.dropLast().map { m in
-            let replaced = Set(superseded.filter { $0.message == m.id }.map(\.index))
-            return Message(role: m.role == .user ? .user : .assistant, content: [.text(Self.history(m, superseded: replaced))])
-        }
+        let past = Self.history(Array(chat.messages.dropLast()), superseded: chat.supersededProposals(targets: targets))
         // 지난 대화는 질문마다 그대로이므로 그 끝에 캐시 지점을 둔다. 그 뒤의 맥락은 화면에 따라 바뀌어 지점 뒤에 둔다.
-        messages = messages.cachedToEnd
-        messages.append(Message(role: .user, content: context.userBlocks + [.text(last.text)]))
+        var messages = past.messages.cachedToEnd
+        messages.append(Message(role: .user, content: context.userBlocks + past.states.map { .text($0) } + [.text(last.text)]))
         return try await text(
             .chat, system: [.text(Self.chatInstructions)] + context.system, messages: messages, tools: tools, budget: budget,
             onEvent: onEvent)
