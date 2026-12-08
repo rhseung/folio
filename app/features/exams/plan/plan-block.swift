@@ -30,15 +30,33 @@ struct PlanBlock: View {
 
     @ViewBuilder func blocks(_ board: PlanBoard, _ periods: [PlanModel.Period]) -> some View {
         Group {
-            if model.showsTimeline, phone { today(board) }
+            if model.showsTimeline, phone { rows(board) }
             if model.showsTimeline {
                 if !periods.isEmpty { timeline(periods) }
             } else if !periods.isEmpty {
                 Block(String(localized: .planTitle), note: model.periodNote(periods)) { periodCard(periods) }
             }
-            if !(model.showsTimeline && phone) { today(board) }
-            if model.showsNext, !board.next.isEmpty { next(board) }
+            if !(model.showsTimeline && phone) { rows(board) }
             if model.addsTasks { addRow }
+        }
+    }
+
+    // 오늘 화면은 오늘의 줄만 카드로 두고, 그 밖의 곳은 오늘과 다음 날들을 레일 그래프 하나로 잇는다.
+    @ViewBuilder func rows(_ board: PlanBoard) -> some View {
+        if model.showsGraph {
+            let graph = model.graph(board)
+            if !graph.isEmpty {
+                Block(title: String(localized: .planOrder), note: model.todayNote(board)) {
+                    if model.days(board).folded > 0 {
+                        Button(model.showsAll ? .commonCollapse : .planMore) { withAnimation(.snappy) { model.showsAll.toggle() } }
+                            .buttonStyle(.ghost)
+                    }
+                } content: {
+                    PlanGraphView(model: model, graph: graph)
+                }
+            }
+        } else {
+            today(board)
         }
     }
 
@@ -72,24 +90,6 @@ struct PlanBlock: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Card { PlanTimelineView(model: model, timeline: timeline) }
                 if model.editsPeriods || requests.contains(.planPeriods) { periodCard(periods) }
-            }
-        }
-    }
-
-    func next(_ board: PlanBoard) -> some View {
-        let days = model.days(board)
-        return Block(title: String(localized: .planNext), note: model.nextNote(board)) {
-            if days.folded > 0 {
-                Button(model.showsAll ? .commonCollapse : .planMore) { withAnimation(.snappy) { model.showsAll.toggle() } }
-                    .buttonStyle(.ghost)
-            }
-        } content: {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: Theme.Size.planDayCard), spacing: Theme.Space.m, alignment: .top)],
-                alignment: .leading,
-                spacing: Theme.Space.m
-            ) {
-                ForEach(days.shown) { day in PlanDayCard(model: model, day: day) }
             }
         }
     }

@@ -11,13 +11,12 @@ struct ExamPage: View {
         let scope = model.scope(exam)
         Page {
             PageHeader(title: exam.title, subtitle: model.pageLine(exam))
-            VStack(spacing: Theme.Space.l) {
-                StatGroup(items: model.pageStats(exam, scope: scope))
-                facts
-            }
+            StatGroup(items: model.pageStats(exam, scope: scope))
+            // 시험 하나의 브랜치가 페이지의 본문이다. 시험의 사실, 범위, 파일은 그 아래에 둔다.
+            PlanBlock(workspace: model.workspace, scope: .exam(course: model.course.id, exam: exam.id))
+            facts
             scopeBlock(scope)
             materials
-            PlanBlock(workspace: model.workspace, scope: .exam(course: model.course.id, exam: exam.id))
         }
         .crumb(exam.title, level: 2, symbol: "flag")
     }

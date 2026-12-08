@@ -472,12 +472,18 @@ struct ExamPlanTests {
         let study = course.study(now: PlanCourse.at(12, 8, 12))
         let board = study.planBoard([course.exam])
         let today = try #require(board.today.last), later = try #require(board.next.first?.rows.first)
-        #expect(today.commands(today: study.today) == [.postpone, .pickDay, .done(false), .rename, .join, .remove])
-        #expect(later.commands(today: study.today) == [.advance, .postpone, .pickDay, .done(false), .rename, .join, .remove])
+        #expect(
+            today.commands(today: study.today) == [.postpone, .pickDay, .done(false), .moveUp, .moveDown, .rename, .detach, .join, .remove])
+        #expect(
+            later.commands(today: study.today) == [
+                .advance, .postpone, .pickDay, .done(false), .moveUp, .moveDown, .rename, .detach, .join, .remove,
+            ])
 
         let done = course.study(now: PlanCourse.at(12, 8, 12), log: course.checks(today.open, at: PlanCourse.at(12, 8, 11)))
         let finished = try #require(done.planBoard([course.exam]).today.last)
-        #expect(finished.isDone && finished.open.isEmpty && finished.commands(today: done.today) == [.done(true), .rename, .remove])
+        #expect(
+            finished.isDone && finished.open.isEmpty
+                && finished.commands(today: done.today) == [.done(true), .moveUp, .moveDown, .rename, .detach, .remove])
     }
 
     @Test func aStepOpensItsNoteOrTheNotesBooklet() throws {

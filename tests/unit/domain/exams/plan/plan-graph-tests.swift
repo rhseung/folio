@@ -65,7 +65,8 @@ struct PlanGraphTests {
     }
 
     @Test func aCourseWithoutRowsOrExamsTakesNoRail() {
-        let graph = PlanGraph(board: PlanBoard(today: [Self.row("b1", Self.b, 1, on: 8)]), today: Self.day(8), courses: [Self.a, Self.b], exams: [])
+        let graph = PlanGraph(
+            board: PlanBoard(today: [Self.row("b1", Self.b, 1, on: 8)]), today: Self.day(8), courses: [Self.a, Self.b], exams: [])
         #expect(graph.lanes == [Self.b] && !graph.isEmpty)
         #expect(PlanGraph(board: PlanBoard(), today: Self.day(8), courses: [Self.a], exams: []).isEmpty)
     }
@@ -94,7 +95,8 @@ struct PlanGraphTests {
     }
 
     @Test func yesterdaysWrongStaysOutOfTheOrder() throws {
-        let wrong = Self.row("오답", Self.a, 0, on: 8, wrong: true), a1 = Self.row("a1", Self.a, 1, on: 8), a2 = Self.row("a2", Self.a, 2, on: 8)
+        let wrong = Self.row("오답", Self.a, 0, on: 8, wrong: true), a1 = Self.row("a1", Self.a, 1, on: 8),
+            a2 = Self.row("a2", Self.a, 2, on: 8)
         let graph = PlanGraph(board: PlanBoard(today: [wrong, a1, a2]), today: Self.day(8), courses: [Self.a], exams: [])
         #expect(graph.slot(moving: a1, up: true) == nil && graph.slot(moving: wrong, up: false) == nil)
         #expect(graph.slot(moving: a2, beside: wrong, after: true) == nil)

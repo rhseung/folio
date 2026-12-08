@@ -64,7 +64,7 @@ struct ExamPlanJoinTests {
         let row = try #require(rows.first { $0.kind == .joined(plan.hall) })
         #expect(row.title == "기말 01 Hall의 정리 외 1" && row.steps.count == 2 && row.shownSteps.count == 1)
         #expect(row.link(for: .solve) == .booklet(plan.hall, .solve))
-        #expect(row.commands(today: day(12, 1)).suffix(4) == [.done(false), .join, .split, .remove])
+        #expect(row.commands(today: day(12, 1)).suffix(6) == [.done(false), .moveUp, .moveDown, .join, .split, .remove])
         // 정독은 노트마다의 줄에 남는다.
         #expect(rows.filter { if case .note = $0.kind { true } else { false } }.flatMap(\.steps).allSatisfy { $0.stage != .solve })
         // 다시 놓아도 묶은 날에 남는다.

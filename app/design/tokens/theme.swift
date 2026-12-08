@@ -268,6 +268,12 @@ enum Theme {
         static let planCell: CGFloat = 28
         static let planHeader: CGFloat = 52
         static let planTimelineWide: CGFloat = 600
+        // 계획의 레일 그래프다. 첫 레일까지의 들여쓰기, 레일 사이의 간격, 마디의 지름, 과목마다 레일을 따로 세우기 시작하는 폭이다.
+        // 이보다 좁으면 레일을 한 줄로 접는다.
+        static let planRailInset: CGFloat = 22
+        static let planRail: CGFloat = 20
+        static let planNode: CGFloat = 12
+        static let planGraphWide: CGFloat = 560
         static let solveSetup: CGFloat = 520
         // 뽑은 문제 검토 시트에서 문제 글이 단원 칸 옆에 남겨야 하는 폭이다. 이보다 좁으면 단원 칸을 글 아래로 내린다.
         static let draftProblemText: CGFloat = 240

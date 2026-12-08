@@ -43,6 +43,10 @@ struct ExamPlanOrderTests {
         let solve = try stage(plan.hall, .solve)
         try plan.run(ExamPlanDetach(course: course, exam: plan.exam, items: [solve.id]), at: now)
         #expect(try titles(day(12, 1)) == ["정리 노트 만들기", "01 정독 및 증명", "01 문제풀이"])
+        // 뗀 줄은 다시 합칠 수 있고, 단계가 둘인 줄은 더 뗄 수 있다.
+        let split = try rows().filter { $0.day == day(12, 1) }
+        #expect(split[2].apart.count == 2 && split[2].commands(today: day(12, 1)).contains(.merge))
+        #expect(split[1].commands(today: day(12, 1)).contains(.detach) && !split[2].commands(today: day(12, 1)).contains(.detach))
         // 두 줄은 서로 다른 줄이라 id도 다르다.
         #expect(try Set(rows().map(\.id)).count == rows().count)
         // 뗀 단계만 자리를 받고, 다시 놓아도 그 자리에 남는다.

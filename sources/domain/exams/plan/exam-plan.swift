@@ -218,7 +218,9 @@ extension CourseStudy {
             if var row = rows[key] {
                 row.steps.append(step)
                 row.lateFrom = [row.lateFrom, late].compactMap { $0 }.min()
-                row.order = min(row.order, order)
+                // 이름으로 묶은 줄은 첫 항목의 자리에 선다. 가장 앞선 노트의 자리로 당기면 차례를 정한 적 없는 예전 계획의
+                // 줄이 자리를 바꾼다.
+                if named == nil { row.order = min(row.order, order) }
                 rows[key] = row
                 continue
             }
