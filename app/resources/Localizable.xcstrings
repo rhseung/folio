@@ -24630,17 +24630,6 @@
         }
       }
     },
-    "plan.next": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음"
-          }
-        }
-      }
-    },
     "plan.more": {
       "extractionState": "manual",
       "localizations": {
@@ -24681,39 +24670,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "밀림 %lld"
-          }
-        }
-      }
-    },
-    "plan.note.mocks": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "모의고사 %lld"
-          }
-        }
-      }
-    },
-    "plan.note.left-notes": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "남은 노트 %lld"
-          }
-        }
-      }
-    },
-    "plan.note.from-day": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@부터"
           }
         }
       }
@@ -24780,17 +24736,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "노트 만들기"
-          }
-        }
-      }
-    },
-    "plan.dots": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "단계 %2$lld개 중 %1$lld개 끝냄"
           }
         }
       }

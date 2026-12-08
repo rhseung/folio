@@ -49,8 +49,6 @@ struct PlanModelTests {
         #expect(model.badge(board.today[0])?.text == "노트 없음" && model.steps(board.today[0]).isEmpty)
         #expect(model.todayNote(board) == model.dayLabel(p.workspace.today) + ", 노트 1")
         #expect(board.next.map(\.day) == [p.workspace.today.adding(days: 2)])
-        #expect(model.daySummary(board.next[0]) == "노트 1")
-        #expect(model.nextNote(board) == model.dayLabel(p.workspace.today.adding(days: 2)) + "부터, 남은 노트 1")
         #expect(model.showsNext && !model.showsCourse && !model.addsTasks)
 
         // 오늘 화면은 과목 이름을 줄에 적고 다음 날은 보이지 않는다.

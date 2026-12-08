@@ -2036,6 +2036,17 @@
         }
       }
     },
+    "error.plan-merge-joined": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "묶은 문제풀이는 노트의 줄로 합칠 수 없습니다. 먼저 묶음을 푸세요"
+          }
+        }
+      }
+    },
     "error.plan-merge-one-note": {
       "extractionState": "manual",
       "localizations": {

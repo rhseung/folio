@@ -249,8 +249,12 @@ extension CourseStudy {
             }
             guard case .note(let note) = row.kind else { return row }
             let held = Set(row.steps.map(\.item))
-            row.apart = exam.plan.filter { $0.target.kind == .note && $0.target.id == note && !$0.isRemoved && !held.contains($0.id) }
-                .map(\.id)
+            // 문제집으로 묶은 문제풀이는 언제나 묶음 줄에 서서 노트의 줄로 합쳐지지 않는다.
+            row.apart = exam.plan.filter { item in
+                item.target.kind == .note && item.target.id == note && !item.isRemoved && !held.contains(item.id)
+                    && joinedBooklet(of: item) == nil
+            }
+            .map(\.id)
             let task = PlanRow.task(note: row.title, stages: row.steps.compactMap(\.stage))
             guard let name = names[key] else {
                 (row.title, row.topic) = task
@@ -274,7 +278,7 @@ extension CourseStudy {
         .map(\.element)
     }
 
-    func joinedBooklet(of item: ExamPlanItem) -> Booklet? {
+    public func joinedBooklet(of item: ExamPlanItem) -> Booklet? {
         guard item.target.kind == .note, let note = item.target.id, let kind = item.target.stage.flatMap(ProblemKind.init(stage:)) else {
             return nil
         }

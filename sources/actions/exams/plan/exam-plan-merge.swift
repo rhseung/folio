@@ -25,6 +25,10 @@ public struct ExamPlanMerge {
             stages.allSatisfy({ $0.target.kind == .note && $0.target.id == first.target.id }),
             let order = study.planOrders(of: target)[first.id]
         else { throw ActionError.rule(String(localized: .errorPlanMergeOneNote)) }
+        // 묶은 문제풀이는 묶음 줄에 서므로, 합치면 묶음의 한 항목만 다른 날로 가서 묶음 줄이 갈라진다.
+        guard stages.allSatisfy({ study.joinedBooklet(of: $0) == nil }) else {
+            throw ActionError.rule(String(localized: .errorPlanMergeJoined))
+        }
         let day = study.shownDay(of: first)
         let leaving = stages.filter { study.shownDay(of: $0) != day }.map(\.id)
         if !leaving.isEmpty {

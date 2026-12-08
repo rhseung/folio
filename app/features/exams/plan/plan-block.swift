@@ -43,7 +43,7 @@ struct PlanBlock: View {
 
     // 오늘 화면은 오늘의 줄만 카드로 두고, 그 밖의 곳은 오늘과 다음 날들을 레일 그래프 하나로 잇는다.
     @ViewBuilder func rows(_ board: PlanBoard) -> some View {
-        if model.showsGraph {
+        if model.showsNext {
             let graph = model.graph(board)
             if !graph.isEmpty {
                 Block(title: String(localized: .planOrder), note: model.todayNote(board)) {

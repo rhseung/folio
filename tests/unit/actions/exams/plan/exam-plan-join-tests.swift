@@ -65,6 +65,14 @@ struct ExamPlanJoinTests {
         #expect(row.title == "기말 01 Hall의 정리 외 1" && row.steps.count == 2 && row.shownSteps.count == 1)
         #expect(row.link(for: .solve) == .booklet(plan.hall, .solve))
         #expect(row.commands(today: day(12, 1)).suffix(6) == [.done(false), .moveUp, .moveDown, .join, .split, .remove])
+        // 묶은 문제풀이는 노트의 줄로 합칠 단계가 아니다. 메뉴에 합치기가 서지 않고, 액션도 막는다.
+        let notes = rows.filter { if case .note = $0.kind { true } else { false } }
+        #expect(notes.allSatisfy { $0.apart.isEmpty && !$0.commands(today: day(12, 1)).contains(.merge) })
+        let read = try #require(try plan.planned().plan.first { $0.target == .note(plan.hall, .read) })
+        #expect(throws: ActionError.self) {
+            try plan.run(ExamPlanMerge(course: course, exam: plan.exam, items: [read.id, try solve(plan.hall).id]), at: now)
+        }
+        #expect(try solve(plan.hall).day == late)
         // 정독은 노트마다의 줄에 남는다.
         #expect(rows.filter { if case .note = $0.kind { true } else { false } }.flatMap(\.steps).allSatisfy { $0.stage != .solve })
         // 다시 놓아도 묶은 날에 남는다.

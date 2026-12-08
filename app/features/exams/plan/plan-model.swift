@@ -77,6 +77,7 @@ final class PlanModel {
     }
 
     var showsCourse: Bool { scope == .today || scope == .term }
+    // 오늘 화면은 오늘의 줄만 카드로 보이고, 그 밖의 곳은 오늘과 다음 날들을 레일 그래프 하나로 보인다.
     var showsNext: Bool { scope != .today }
     var showsTimeline: Bool { scope == .term }
     var addsTasks: Bool { if case .exam = scope { true } else { false } }
@@ -100,15 +101,7 @@ final class PlanModel {
         return parts.joined(separator: ", ")
     }
 
-    func nextNote(_ board: PlanBoard) -> String {
-        guard let first = board.next.first else { return "" }
-        var parts = [String(localized: .planNoteFromDay(dayLabel(first.day)))]
-        if board.nextNotes > 0 { parts.append(String(localized: .planNoteLeftNotes(board.nextNotes))) }
-        if board.nextMocks > 0 { parts.append(String(localized: .planNoteMocks(board.nextMocks))) }
-        return parts.joined(separator: ", ")
-    }
-
-    // 접혀 있으면 설정한 날 수의 카드만 낸다.
+    // 접혀 있으면 설정한 날 수까지만 낸다.
     func days(_ board: PlanBoard) -> (shown: [PlanBoard.Day], folded: Int) {
         let limit = max(workspace.settings.study.planShownDays, 1)
         let shown = showsAll ? board.next : Array(board.next.prefix(limit))
@@ -117,14 +110,6 @@ final class PlanModel {
 
     func dayLabel(_ day: LocalDate) -> String {
         day.date(in: workspace.calendar).map { CourseFile.day($0, calendar: workspace.calendar) } ?? day.description
-    }
-
-    func daySummary(_ day: PlanBoard.Day) -> String {
-        let notes = day.rows.count(where: \.kind.isNote)
-        let mocks = day.rows.count { $0.kind == .mock }
-        return
-            ((notes > 0 ? [String(localized: .planNoteNotes(notes))] : []) + (mocks > 0 ? [String(localized: .planNoteMocks(mocks))] : []))
-            .joined(separator: ", ")
     }
 
     // MARK: A row
@@ -275,9 +260,6 @@ final class PlanModel {
     }
 
     // MARK: The graph
-
-    // 오늘 화면은 오늘의 줄만 카드로 보이고, 그 밖의 곳은 오늘과 다음 날들을 레일 그래프 하나로 보인다.
-    var showsGraph: Bool { scope != .today }
 
     private var graphCourses: [LoadedCourse] {
         switch scope {
