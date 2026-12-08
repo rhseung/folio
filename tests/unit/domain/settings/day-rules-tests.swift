@@ -139,6 +139,11 @@ struct DayRulesTests {
         #expect(
             DateTimeText.text(at(15, 0), from: at(14, 23, 30), as: .deadline, time: true, settings: Settings(), calendar: calendar)
                 == "30분 뒤")
+        // 하루 경계가 0시여도 목요일 0:00 마감은 수요일로 센다.
+        let atMidnight = Settings(dayBoundaryMinutes: 0)
+        #expect(DateTimeText.days(at(19, 0), from: now, as: .deadline, settings: atMidnight, calendar: calendar) == 4)
+        #expect(DateTimeText.text(at(19, 0), from: now, as: .deadline, time: true, settings: atMidnight, calendar: calendar) == "수요일 자정")
+        #expect(DateTimeText.text(at(15, 0), from: now, as: .deadline, time: true, settings: atMidnight, calendar: calendar) == "자정")
         // 일정의 자정은 그대로 그날이다.
         #expect(DateTimeText.text(at(19, 0), from: now, time: true, settings: Settings(), calendar: calendar) == "목요일")
     }

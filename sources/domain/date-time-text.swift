@@ -18,8 +18,13 @@ public enum DateTimeText {
 
     // 종일 일정의 자정을 공부일로 바꾸면 하루 경계 앞이라 전날이 된다. 그래서 시각이 없는 날짜는 달력 날짜 그대로 센다.
     public static func days(_ date: Date, from now: Date, as moment: Moment = .event, settings: Settings, calendar: Calendar) -> Int {
-        let timed = moment == .deadline || hasTime(date, calendar: calendar)
-        let day = timed ? settings.studyDay(of: date, calendar: calendar) : LocalDate(date, in: calendar)
+        let day =
+            if hasTime(date, calendar: calendar) {
+                settings.studyDay(of: date, calendar: calendar)
+            } else {
+                // 마감의 자정을 공부일로 바꾸면 하루 경계가 0시일 때 그날로 남는다. 그래서 하루 경계와 상관없이 전날로 센다.
+                LocalDate(moment == .deadline ? dayBefore(date, calendar: calendar) : date, in: calendar)
+            }
         return settings.studyDay(of: now, calendar: calendar).days(until: day)
     }
 
@@ -43,7 +48,7 @@ public enum DateTimeText {
         if timed, let soon = soon(date, from: now) { return Parts(day: nil, time: soon) }
         let days = days(date, from: now, as: moment, settings: settings, calendar: calendar)
         // 마감의 자정은 전날에 속하므로 요일과 날짜도 전날 것을 쓴다.
-        let named = midnight ? calendar.date(byAdding: .day, value: -1, to: date) ?? date : date
+        let named = midnight ? dayBefore(date, calendar: calendar) : date
         let day: String? =
             switch abs(days) {
             case 0 where timed: nil
@@ -56,6 +61,8 @@ public enum DateTimeText {
         let clock = midnight ? String(localized: .dateTimeMidnight) : clock(date, calendar: calendar, locale: locale)
         return Parts(day: day, time: timed ? clock : nil)
     }
+
+    private static func dayBefore(_ date: Date, calendar: Calendar) -> Date { calendar.date(byAdding: .day, value: -1, to: date) ?? date }
 
     // 날을 견주지 않고 날짜를 그대로 쓰는 곳(다가오는 시험)의 표기다. 시각 없이 만든 시험은 자정에 놓이므로 "오전 12:00"을 쓰지 않고 날짜만 쓴다.
     public static func date(_ date: Date, calendar: Calendar, locale: Locale = .autoupdatingCurrent) -> String {
