@@ -17,16 +17,13 @@ public struct StudySettings: Codable, Sendable, Equatable {
     // 크기를 정하지 않은 서술형 문제에 문제집의 반 쪽 칸을 주는 풀이 분량이다. 풀이집에서 세는 줄 수이고, 칸의 높이는 이 줄 수에
     // 비례한다(`ProblemSize.fallback`).
     public var halfPageLines: Int
-    // 계획의 레일 그래프에서 과목의 레일이 왼쪽부터 서는 차례다. 여기 없는 과목은 줄이 먼저 나오는 순서로 선다.
-    public var planRails: [UUID]
 
     public init(
         readyPercent: Int = SettingItem.studyReadyPercent.int, minProblems: Int = SettingItem.studyMinProblems.int,
         mockMinutes: Int = SettingItem.studyMockMinutes.int, planShownDays: Int = SettingItem.studyPlanShownDays.int,
         autoExtract: Bool = SettingItem.studyAutoExtract.bool, coverName: String = SettingItem.studyCoverName.text,
-        halfPageLines: Int = SettingItem.studyHalfPageLines.int, planRails: [UUID] = []
+        halfPageLines: Int = SettingItem.studyHalfPageLines.int
     ) {
-        self.planRails = planRails
         self.readyPercent = readyPercent
         self.minProblems = minProblems
         self.mockMinutes = mockMinutes
@@ -46,7 +43,6 @@ public struct StudySettings: Codable, Sendable, Equatable {
         autoExtract = try c.value(.autoExtract, or: d.autoExtract)
         coverName = try c.value(.coverName, or: d.coverName)
         halfPageLines = try c.value(.halfPageLines, or: d.halfPageLines)
-        planRails = try c.value(.planRails, or: d.planRails)
     }
 
     public var readyScore: Double { Double(readyPercent) / 100 }

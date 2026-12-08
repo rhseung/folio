@@ -47,21 +47,15 @@ public struct PlanGraph: Sendable, Equatable {
 
     public var isEmpty: Bool { !lines.contains { $0.mark != nil } }
 
-    // `rails`는 사용자가 정한 레일의 차례다. 거기 없는 과목의 레일은 줄이 먼저 나오는 과목부터 왼쪽에 선다. 시험이 가까운 순서로 세우면 며칠 뒤에야 줄이 나오는 과목의 빈 레일이
-    // 가운데에 끼었다(사용자, 2026-12-08). 지난 시험 날은 그리지 않는다.
-    public init(board: PlanBoard, today: LocalDate, exams: [ExamDay], rails: [UUID] = []) {
+    // 레일은 `courses`의 차례로 선다. 사이드바의 과목 차례다. 줄도 시험도 없는 과목은 레일을 받지 않는다. 지난 시험 날은
+    // 그리지 않는다.
+    public init(board: PlanBoard, today: LocalDate, courses: [UUID], exams: [ExamDay]) {
         let exams = exams.filter { $0.day >= today }
         var rows: [LocalDate: [PlanRow]] = Dictionary(uniqueKeysWithValues: board.next.map { ($0.day, $0.rows) })
         if !board.today.isEmpty { rows[today] = board.today }
         let days = Set(rows.keys).union(exams.map(\.day)).sorted()
-        var lanes: [UUID] = []
-        for day in days {
-            for course in (rows[day] ?? []).map(\.courseId) + exams.filter({ $0.day == day }).map(\.courseId) where !lanes.contains(course)
-            {
-                lanes.append(course)
-            }
-        }
-        lanes = SidebarOrder.arrange(lanes, by: rails)
+        let marked = Set(rows.values.flatMap { $0.map(\.courseId) } + exams.map(\.courseId))
+        let lanes = courses.filter(marked.contains) + marked.subtracting(courses).sorted { $0.uuidString < $1.uuidString }
         var lines: [Line] = []
         for day in days {
             lines.append(Line(id: "day-\(day)", day: day, mark: nil, lane: 0, upper: [], lower: []))
@@ -100,21 +94,6 @@ public struct PlanGraph: Sendable, Equatable {
             lines[i].upper = (0..<rails).map { lane in first[lane].map { $0 < i } ?? false && last[lane].map { i <= $0 } ?? false }
             lines[i].lower = (0..<rails).map { lane in first[lane].map { $0 <= i } ?? false && last[lane].map { i < $0 } ?? false }
         }
-    }
-
-    // `course`의 레일을 `target`의 레일 자리로 옮긴 차례다. 왼쪽에서 왔으면 그 오른쪽에, 오른쪽에서 왔으면 그 왼쪽에 선다.
-    // `stored`에 든 보이지 않는 과목은 차례를 지킨다.
-    public func rails(moving course: UUID, onto target: UUID, stored: [UUID]) -> [UUID]? {
-        guard let from = lanes.firstIndex(of: course), let to = lanes.firstIndex(of: target), from != to else { return nil }
-        var order = SidebarOrder(courses: stored)
-        order.move(lanes, from: from, to: from < to ? to + 1 : to)
-        return order.courses
-    }
-
-    // 레일을 한 칸 왼쪽이나 오른쪽으로 옮긴 차례다. 더 갈 데가 없으면 nil이다.
-    public func rails(moving course: UUID, left: Bool, stored: [UUID]) -> [UUID]? {
-        guard let from = lanes.firstIndex(of: course), lanes.indices.contains(left ? from - 1 : from + 1) else { return nil }
-        return rails(moving: course, onto: lanes[left ? from - 1 : from + 1], stored: stored)
     }
 
     // 그 날에 옮길 수 있는 줄이다. 어제 오답은 언제나 맨 앞이라 차례에 들지 않는다.

@@ -297,33 +297,14 @@ final class PlanModel {
         let through = days.folded > 0 && !showsAll ? board.next.last?.day ?? today : nil
         let exams = lanes.map { PlanGraph.ExamDay(courseId: $0.courseId, examId: $0.examId, title: $0.examTitle, day: $0.examDay) }
             .filter { exam in through.map { exam.day <= $0 } ?? true }
-        return PlanGraph(board: board, today: today, exams: exams, rails: workspace.settings.study.planRails)
+        // 레일은 사이드바의 과목 차례로 선다. 과목의 차례를 두 곳에서 따로 정하지 않으려는 것이다.
+        let courses = workspace.currentSemester.map { workspace.sidebarCourses(in: $0).map(\.id) } ?? []
+        return PlanGraph(board: board, today: today, courses: courses, exams: exams)
     }
 
     func accent(_ course: UUID) -> CourseAccent { workspace.accent(course) }
 
     func railTitle(_ course: UUID) -> String { workspace.course(course)?.title ?? "" }
-
-    private func saveRails(_ rails: [UUID]?) -> Bool {
-        guard let rails else { return false }
-        var settings = workspace.settings
-        settings.study.planRails = rails
-        workspace.saveSettings(settings)
-        return true
-    }
-
-    func canMoveRail(_ course: UUID, left: Bool, in graph: PlanGraph) -> Bool {
-        graph.rails(moving: course, left: left, stored: workspace.settings.study.planRails) != nil
-    }
-
-    func moveRail(_ course: UUID, left: Bool, in graph: PlanGraph) {
-        _ = saveRails(graph.rails(moving: course, left: left, stored: workspace.settings.study.planRails))
-    }
-
-    func dropRail(_ id: String, on target: UUID, in graph: PlanGraph) -> Bool {
-        guard let course = UUID(uuidString: id) else { return false }
-        return saveRails(graph.rails(moving: course, onto: target, stored: workspace.settings.study.planRails))
-    }
 
     // 레일의 색이다. 한 줄로 접은 그래프의 레일은 과목을 가리키지 않아 회색이다.
     func railColors(_ graph: PlanGraph, count: Int) -> [Color] {

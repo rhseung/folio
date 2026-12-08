@@ -25070,61 +25070,6 @@
         }
       }
     },
-    "plan.rail.left": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "왼쪽으로"
-          }
-        }
-      }
-    },
-    "plan.rail.right": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "오른쪽으로"
-          }
-        }
-      }
-    },
-    "plan.rail.left-of": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 레일을 왼쪽으로"
-          }
-        }
-      }
-    },
-    "plan.rail.right-of": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 레일을 오른쪽으로"
-          }
-        }
-      }
-    },
-    "plan.rail.order": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "레일 순서"
-          }
-        }
-      }
-    },
     "plan.menu.remove": {
       "extractionState": "manual",
       "localizations": {
