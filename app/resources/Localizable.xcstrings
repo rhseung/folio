@@ -25015,6 +25015,17 @@
         }
       }
     },
+    "plan.place-stage": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노트 단계 놓기"
+          }
+        }
+      }
+    },
     "plan.menu.remove": {
       "extractionState": "manual",
       "localizations": {

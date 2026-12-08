@@ -179,7 +179,7 @@ struct PlanModelTests {
         #expect(model.board.today.map(\.title) == ["정리 노트 만들기"])
     }
 
-    @Test func changingThePeriodPlacesTheNotesAgain() throws {
+    @Test func changingThePeriodKeepsThePlacedNotesWhereTheyAre() throws {
         let p = try planned()
         let model = PlanModel(workspace: p.workspace, scope: .course(graphTheory))
         let today = p.workspace.today
@@ -190,7 +190,8 @@ struct PlanModelTests {
         let end = try #require(today.adding(days: 1).date(in: p.workspace.calendar))
         model.setEnd(end, of: period)
         #expect(model.periods.first?.period.end == today.adding(days: 1))
-        #expect(model.board.next.map(\.day) == [today.adding(days: 1)])
+        // 기간을 줄여도 이미 놓인 줄은 제날에 남는다.
+        #expect(model.board.next.map(\.day) == [today.adding(days: 2)])
 
         // 끝낼 날이 시험 날이면 받지 않는다.
         let examDay = try #require(today.adding(days: 10).date(in: p.workspace.calendar))

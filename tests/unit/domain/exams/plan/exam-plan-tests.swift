@@ -203,12 +203,12 @@ struct ExamPlanTests {
                 course.study(now: PlanCourse.at(12, 8, 13)).place(
                     course.exam, proofs: [], settings: Settings(), calendar: PlanCourse.calendar))
         }
-        // 시험을 12/14에서 12/18로 늦추면 끝낼 날이 12/17로 따라간다. 열흘에 노트 둘이라 12/8과 12/13이다.
+        // 시험을 12/14에서 12/18로 늦추면 끝낼 날이 12/17로 따라간다. 이미 놓인 항목은 다시 펴지 않아 12/8과 12/11에 남는다.
         var later = course
         later.exam.start = PlanCourse.at(12, 18, 9)
         later.exam.end = nil
         #expect(try placed(later).period == ExamPlanPeriod(start: PlanCourse.day(12, 8), end: PlanCourse.day(12, 17)))
-        #expect(try placed(later).plan.filter { $0.target.kind == .note }.map(\.day.day) == [8, 8, 13, 13])
+        #expect(try placed(later).plan.filter { $0.target.kind == .note }.map(\.day.day) == [8, 8, 11, 11])
 
         // 시험 전날보다 일찍 끝내기로 한 기간은 시험을 늦춰도 그대로다.
         var early = later

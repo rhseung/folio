@@ -104,6 +104,18 @@ struct PlanBlock: View {
                     InlineField(String(localized: .planAddPrompt), text: $model.newTitle).onSubmit(model.add)
                     DateChip(selection: $model.newDay, showsTime: false, showsYear: false).fixedSize()
                     Button(.commonAdd, action: model.add).buttonStyle(.ghost).disabled(!model.canAdd)
+                    // 글로 쓰는 할 일 말고, 노트의 단계를 같은 날짜 칩의 날에 한 번 더 놓는다.
+                    let stages = model.stageOptions
+                    if !stages.isEmpty {
+                        CommandList(
+                            options: stages.map { SelectOption(id: $0.id, label: $0.stage.label, section: $0.title) }, onSelect: model.place
+                        ) {
+                            Text(.planPlaceStage).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary)
+                                .padding(Theme.Inset.tag)
+                                .background(Theme.Palette.fill, in: .capsule)
+                                .contentShape(.capsule)
+                        }
+                    }
                 }
             }
         }

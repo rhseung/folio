@@ -32,8 +32,12 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
         public var note: UUID?
         // 여러 노트를 묶은 줄에서 단계를 노트로 가르는 이름이다("08"). 노트가 하나인 줄은 nil이다.
         public var name: String?
+        // 같은 노트의 같은 단계를 한 번 더 놓은 것이다. 처음 놓은 것과 같은 기록을 세면 놓자마자 끝난 것으로 보이므로 손으로만
+        // 체크하고, 이름에 "다시"를 붙인다.
+        public var again = false
         public var id: UUID { item }
         public var isDone: Bool { progress.isDone }
+        public var label: String? { stage.map { again ? String(localized: .planStageAgain($0.label)) : $0.label } }
 
         public init(item: UUID, stage: PlanStage?, progress: PlanProgress, note: UUID? = nil, name: String? = nil) {
             self.item = item
@@ -145,7 +149,10 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
 
     // 노트 줄의 이름은 그날 할 단계다. 노트 이름을 앞에 두면 작은 카드에서 할 일이 잘린다.
     public static func task(note: String, stages: [PlanStage]) -> (title: String, topic: String) {
-        let labels = stages.map(\.label)
+        task(note: note, labels: stages.map(\.label))
+    }
+
+    public static func task(note: String, labels: [String]) -> (title: String, topic: String) {
         let work =
             switch labels.count {
             case 0: note

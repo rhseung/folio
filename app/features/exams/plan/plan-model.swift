@@ -158,8 +158,8 @@ final class PlanModel {
     // 단계가 없는 줄(모의고사, 직접 쓴 할 일, 끝낸 노트 만들기)의 칩에 쓰는 이름이다.
     func label(_ step: PlanRow.Step, in row: PlanRow) -> String {
         // 여러 노트를 묶은 줄의 단계는 어느 노트의 것인지 앞에 적는다("08 문제풀이").
-        if let stage = step.stage, let name = step.name { return String(localized: .planStepNamed(name, stage.label)) }
-        if let stage = step.stage { return stage.label }
+        if let label = step.label, let name = step.name { return String(localized: .planStepNamed(name, label)) }
+        if let label = step.label { return label }
         return switch row.kind {
         case .mock: String(localized: .planStepMock)
         case .makeNote: String(localized: .planStepMakeNote)
@@ -454,6 +454,31 @@ final class PlanModel {
     }
 
     var canAdd: Bool { adding.map(workspace.can) ?? false }
+
+    // 직접 놓을 수 있는 단계 하나다. 시험의 정리 노트마다 세 단계다.
+    struct StageOption: Identifiable {
+        var note: UUID
+        var stage: PlanStage
+        var title: String
+        var id: String { "\(note)-\(stage.rawValue)" }
+    }
+
+    var stageOptions: [StageOption] {
+        guard case .exam(let course, let id) = scope, let file = workspace.course(course)?.file,
+            let exam = file.exams.first(where: { $0.id == id })
+        else { return [] }
+        return file.examNotes(of: exam).flatMap { note in
+            PlanStage.allCases.map { StageOption(note: note.id, stage: $0, title: note.title) }
+        }
+    }
+
+    // 날짜 칩에서 고른 날에 놓는다.
+    func place(_ option: String) {
+        guard case .exam(let course, let exam) = scope, let picked = stageOptions.first(where: { $0.id == option }) else { return }
+        workspace.run(
+            ExamPlanPlace(
+                course: course, exam: exam, note: picked.note, stage: picked.stage, day: LocalDate(newDay, in: workspace.calendar)))
+    }
 
     func add() {
         guard let adding, workspace.run(adding) != nil else { return }

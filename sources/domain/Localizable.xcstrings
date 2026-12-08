@@ -3950,6 +3950,17 @@
         }
       }
     },
+    "plan-stage.again": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 다시"
+          }
+        }
+      }
+    },
     "plan-stage.read": {
       "extractionState": "manual",
       "localizations": {
