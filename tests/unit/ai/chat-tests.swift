@@ -145,8 +145,10 @@ struct ChatTests {
             ])
         _ = try await ClaudeClient(provider: fake).reply(to: chat, context: ContextBuilder.build([], budgetTokens: 10))
         let r = try #require(await fake.requests.first)
-        guard case .text(let sent, _)? = r.messages[1].content.first else { Issue.record("no answer text"); return }
-        #expect(sent.hasPrefix("제안했어요\n\n[Changes proposed in this answer]\n"))
+        // 상태 줄이 assistant 차례에 있으면 모델이 그 모양을 따라 도구 호출을 글로 쓴다.
+        #expect(r.messages[1].content == [.text("제안했어요", cache: true)])
+        guard case .text(let sent, _)? = r.messages[2].content.first else { Issue.record("no states"); return }
+        #expect(sent.hasPrefix("<proposal_states>\n") && sent.hasSuffix("\n</proposal_states>"))
         #expect(
             sent.contains(
                 "- note write {\"note\":\"Notes/a.md\",\"text\":\"\(String(repeating: "가", count: 80))… (500 characters)\"}: not applied; the user has not approved it"
@@ -154,13 +156,24 @@ struct ChatTests {
         #expect(sent.contains("- note link {\"note\":\"n\"}: applied"))
         #expect(sent.contains("- exam rm {\"exam\":\"e\"}: the user applied it and it failed: 시험 'e'을(를) 찾을 수 없습니다"))
         #expect(!sent.contains(long))
-        #expect(ClaudeClient.history(ChatMessage(role: .assistant, text: "그냥 답", at: now)) == "그냥 답")
+        #expect(r.messages[2].content.last == .text("됐어?"))
+        #expect(ClaudeClient.proposalStates(ChatMessage(role: .assistant, text: "그냥 답", at: now)) == nil)
     }
 
     @Test func historySaysWhenAProposalWasRejected() {
         let rejected = ActionProposal(command: "note add", input: .object([:]), dismissed: true)
         let message = ChatMessage(role: .assistant, text: "답", at: .now, proposals: [rejected])
-        #expect(ClaudeClient.history(message).contains("not applied; the user rejected it"))
+        #expect(ClaudeClient.proposalStates(message)?.contains("not applied; the user rejected it") == true)
+    }
+
+    @Test func historySendsAPlaceholderForAnAnswerWithoutText() {
+        let proposal = ActionProposal(command: "note add", input: .object([:]))
+        let past = ClaudeClient.history([
+            ChatMessage(role: .user, text: "써 줘", at: now),
+            ChatMessage(role: .assistant, text: "", at: now, proposals: [proposal]),
+        ])
+        #expect(past.messages[1].content == [.text(ClaudeClient.wordlessAnswer)])
+        #expect(past.states.count == 1)
     }
 
     @Test func historySaysWhichProposalsWereSuperseded() async throws {
@@ -183,8 +196,8 @@ struct ChatTests {
             targets: ["note write": ProposalTarget(arguments: ["course", "note"], effect: .replaces(covers: []))])
         let r = try #require(await fake.requests.first)
         func sent(_ i: Int) -> String { if case .text(let t, _)? = r.messages[i].content.first { t } else { "" } }
-        #expect(sent(1).hasSuffix(": not applied; superseded by a later proposal"))
-        #expect(sent(3).hasSuffix(": not applied; the user has not approved it"))
+        #expect(sent(2).contains(": not applied; superseded by a later proposal\n"))
+        #expect(sent(4).contains(": not applied; the user has not approved it\n"))
     }
 
     @Test func replyNeedsAQuestion() async {
