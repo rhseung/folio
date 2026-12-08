@@ -22,7 +22,7 @@ struct PlanGraphTests {
             today: [row("a1", a, 1, on: 8), row("b1", b, 2, on: 8), row("a2", a, 3, on: 8)],
             next: [.init(day: day(9), rows: [row("b2", b, 1, on: 9)])])
         return PlanGraph(
-            board: board, today: day(8), courses: [a, b],
+            board: board, today: day(8),
             exams: [
                 .init(courseId: a, examId: UUID(), title: "기말", day: day(9)), .init(courseId: b, examId: UUID(), title: "기말", day: day(10)),
                 // 지난 시험은 그리지 않는다.
@@ -64,11 +64,41 @@ struct PlanGraphTests {
         #expect(graph.lines.last?.lower == [false])
     }
 
+    @Test func railsStandInTheOrderTheirCoursesFirstAppear() {
+        // b의 줄이 먼저 나오고 a는 다음 날에야 나온다. 시험은 a가 먼저여도 b의 레일이 왼쪽이다.
+        let board = PlanBoard(
+            today: [Self.row("b1", Self.b, 1, on: 8)], next: [.init(day: Self.day(9), rows: [Self.row("a1", Self.a, 1, on: 9)])])
+        let graph = PlanGraph(
+            board: board, today: Self.day(8),
+            exams: [
+                .init(courseId: Self.a, examId: UUID(), title: "퀴즈", day: Self.day(10)),
+                .init(courseId: Self.b, examId: UUID(), title: "기말", day: Self.day(20)),
+            ])
+        #expect(graph.lanes == [Self.b, Self.a])
+    }
+
+    @Test func railsTheUserOrderedComeFirstAndMoveOneStepAtATime() throws {
+        let c = UUID()
+        let board = PlanBoard(today: [Self.row("a1", Self.a, 1, on: 8), Self.row("b1", Self.b, 2, on: 8), Self.row("c1", c, 3, on: 8)])
+        func graph(_ rails: [UUID]) -> PlanGraph { PlanGraph(board: board, today: Self.day(8), exams: [], rails: rails) }
+        #expect(graph([]).lanes == [Self.a, Self.b, c])
+        // 정한 차례를 지키고, 정한 적 없는 과목은 나오는 순서로 저보다 뒤에 나오는 첫 과목의 앞에 낀다.
+        #expect(graph([c, Self.a]).lanes == [Self.b, c, Self.a])
+        #expect(graph([Self.b, Self.a]).lanes == [Self.b, Self.a, c])
+        let hidden = UUID()
+        let moved = try #require(graph([]).rails(moving: Self.b, left: false, stored: [hidden]))
+        #expect(graph(moved).lanes == [Self.a, c, Self.b] && moved.first == hidden)
+        #expect(graph([]).rails(moving: Self.a, onto: c, stored: []) == [Self.b, c, Self.a])
+        #expect(graph([]).rails(moving: c, onto: Self.a, stored: []) == [c, Self.a, Self.b])
+        #expect(
+            graph([]).rails(moving: Self.a, left: true, stored: []) == nil && graph([]).rails(moving: c, left: false, stored: []) == nil)
+    }
+
     @Test func aCourseWithoutRowsOrExamsTakesNoRail() {
         let graph = PlanGraph(
-            board: PlanBoard(today: [Self.row("b1", Self.b, 1, on: 8)]), today: Self.day(8), courses: [Self.a, Self.b], exams: [])
+            board: PlanBoard(today: [Self.row("b1", Self.b, 1, on: 8)]), today: Self.day(8), exams: [])
         #expect(graph.lanes == [Self.b] && !graph.isEmpty)
-        #expect(PlanGraph(board: PlanBoard(), today: Self.day(8), courses: [Self.a], exams: []).isEmpty)
+        #expect(PlanGraph(board: PlanBoard(), today: Self.day(8), exams: []).isEmpty)
     }
 
     @Test func aRowMovesBetweenItsNewNeighboursEvenOfAnotherCourse() throws {
@@ -97,7 +127,7 @@ struct PlanGraphTests {
     @Test func yesterdaysWrongStaysOutOfTheOrder() throws {
         let wrong = Self.row("오답", Self.a, 0, on: 8, wrong: true), a1 = Self.row("a1", Self.a, 1, on: 8),
             a2 = Self.row("a2", Self.a, 2, on: 8)
-        let graph = PlanGraph(board: PlanBoard(today: [wrong, a1, a2]), today: Self.day(8), courses: [Self.a], exams: [])
+        let graph = PlanGraph(board: PlanBoard(today: [wrong, a1, a2]), today: Self.day(8), exams: [])
         #expect(graph.slot(moving: a1, up: true) == nil && graph.slot(moving: wrong, up: false) == nil)
         #expect(graph.slot(moving: a2, beside: wrong, after: true) == nil)
         #expect(graph.slot(moving: a2, beside: a1, after: false)?.order == 0)

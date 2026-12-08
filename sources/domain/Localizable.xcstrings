@@ -3862,6 +3862,17 @@
         }
       }
     },
+    "setting-item.study.plan-rails": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계획 레일의 과목 순서"
+          }
+        }
+      }
+    },
     "setting-item.study.plan-shown-days": {
       "extractionState": "manual",
       "localizations": {

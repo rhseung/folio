@@ -286,7 +286,7 @@ final class PlanModel {
         }
     }
 
-    // 레일은 시험이 가까운 과목부터 선다. 접혀 있으면 보이는 마지막 날까지만 그려, 레일이 그 날에서 끝난다.
+    // 접혀 있으면 보이는 마지막 날까지만 그려, 레일이 그 날에서 끝난다.
     func graph(_ board: PlanBoard) -> PlanGraph {
         var board = board
         let days = days(board)
@@ -297,12 +297,33 @@ final class PlanModel {
         let through = days.folded > 0 && !showsAll ? board.next.last?.day ?? today : nil
         let exams = lanes.map { PlanGraph.ExamDay(courseId: $0.courseId, examId: $0.examId, title: $0.examTitle, day: $0.examDay) }
             .filter { exam in through.map { exam.day <= $0 } ?? true }
-        var courses: [UUID] = []
-        for lane in lanes where !courses.contains(lane.courseId) { courses.append(lane.courseId) }
-        return PlanGraph(board: board, today: today, courses: courses, exams: exams)
+        return PlanGraph(board: board, today: today, exams: exams, rails: workspace.settings.study.planRails)
     }
 
     func accent(_ course: UUID) -> CourseAccent { workspace.accent(course) }
+
+    func railTitle(_ course: UUID) -> String { workspace.course(course)?.title ?? "" }
+
+    private func saveRails(_ rails: [UUID]?) -> Bool {
+        guard let rails else { return false }
+        var settings = workspace.settings
+        settings.study.planRails = rails
+        workspace.saveSettings(settings)
+        return true
+    }
+
+    func canMoveRail(_ course: UUID, left: Bool, in graph: PlanGraph) -> Bool {
+        graph.rails(moving: course, left: left, stored: workspace.settings.study.planRails) != nil
+    }
+
+    func moveRail(_ course: UUID, left: Bool, in graph: PlanGraph) {
+        _ = saveRails(graph.rails(moving: course, left: left, stored: workspace.settings.study.planRails))
+    }
+
+    func dropRail(_ id: String, on target: UUID, in graph: PlanGraph) -> Bool {
+        guard let course = UUID(uuidString: id) else { return false }
+        return saveRails(graph.rails(moving: course, onto: target, stored: workspace.settings.study.planRails))
+    }
 
     // 레일의 색이다. 한 줄로 접은 그래프의 레일은 과목을 가리키지 않아 회색이다.
     func railColors(_ graph: PlanGraph, count: Int) -> [Color] {

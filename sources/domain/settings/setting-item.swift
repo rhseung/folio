@@ -372,6 +372,7 @@ extension SettingItem {
     public static let classCourseOff = SettingItem(
         "classStart.courseOff", .custom, [:], place: .own(.classes), name: .settingItemClassStartCourseOff)
 
+    public static let studyPlanRails = SettingItem("study.planRails", .custom, [], place: .outside, name: .settingItemStudyPlanRails)
     public static let sidebar = SettingItem("sidebar", .custom, encoded(SidebarOrder()), place: .outside, name: .settingItemSidebar)
     public static let lmsKnown = SettingItem("lms.known", .custom, [], place: .outside, name: .settingItemLmsKnown)
     public static let lmsHandled = SettingItem("lms.handled", .custom, [], place: .outside, name: .settingItemLmsHandled)
@@ -401,6 +402,6 @@ extension SettingItem {
         classMinutes, classStartMinute, sessionStartMinute,
         classRecording, classRecordingOffset, classStopsRecording, classStopAfter, classRoughNote, classRoughNotePlace,
         classLecture, classLecturePlace, classOpenIn, classAllLectures, classResumesLecture, classScreen, classCourseOff,
-        sidebar, lmsKnown, lmsHandled, lmsRooms, lmsSyncMinutes, assignmentKinds,
+        sidebar, studyPlanRails, lmsKnown, lmsHandled, lmsRooms, lmsSyncMinutes, assignmentKinds,
     ]
 }

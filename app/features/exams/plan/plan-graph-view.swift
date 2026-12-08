@@ -21,6 +21,7 @@ struct PlanGraphView: View {
 
     func card(_ graph: PlanGraph) -> some View {
         Card {
+            if graph.lanes.count > 1 { PlanRailKeys(model: model, graph: graph) }
             ForEach(graph.lines) { line in PlanGraphLine(model: model, graph: graph, line: line) }
         }
     }
@@ -118,5 +119,47 @@ private struct PlanGraphLine: View {
                 lineWidth: Theme.Size.line)
         }
         .accessibilityHidden(true)
+    }
+}
+
+// 레일의 과목 이름이다. 레일이 선 차례대로 놓이고, 이름을 끌어 다른 이름에 놓거나 메뉴로 한 칸씩 옮겨 레일의 차례를 바꾼다.
+private struct PlanRailKeys: View {
+    let model: PlanModel
+    let graph: PlanGraph
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.s) {
+            FlowLayout(spacing: Theme.Space.m) {
+                ForEach(graph.lanes, id: \.self) { course in
+                    HStack(spacing: Theme.Space.xs) {
+                        Circle().fill(model.accent(course).color).frame(width: Theme.Size.dot, height: Theme.Size.dot)
+                        Text(model.railTitle(course)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary).lineLimit(1)
+                    }
+                    .contentShape(.rect)
+                    .draggable(course.uuidString)
+                    .dropDestination(for: String.self) { ids, _ in ids.first.map { model.dropRail($0, on: course, in: graph) } ?? false }
+                    .contextMenu {
+                        Button(.planRailLeft) { model.moveRail(course, left: true, in: graph) }
+                            .disabled(!model.canMoveRail(course, left: true, in: graph))
+                        Button(.planRailRight) { model.moveRail(course, left: false, in: graph) }
+                            .disabled(!model.canMoveRail(course, left: false, in: graph))
+                    }
+                }
+            }
+            Spacer(minLength: Theme.Space.s)
+            // 오른쪽 클릭과 끌기를 쓰지 않아도 같은 일을 한다.
+            PageMenuButton {
+                ForEach(graph.lanes, id: \.self) { course in
+                    Button(.planRailLeftOf(model.railTitle(course))) { model.moveRail(course, left: true, in: graph) }
+                        .disabled(!model.canMoveRail(course, left: true, in: graph))
+                    Button(.planRailRightOf(model.railTitle(course))) { model.moveRail(course, left: false, in: graph) }
+                        .disabled(!model.canMoveRail(course, left: false, in: graph))
+                }
+            }
+            .accessibilityLabel(Text(.planRailOrder))
+        }
+        .padding(.leading, Theme.Inset.row.leading)
+        .padding(.trailing, Theme.Space.s)
+        .padding(.top, Theme.Space.s)
     }
 }
