@@ -15,6 +15,9 @@ public struct ExamPlanItem: Codable, Sendable, Equatable, Identifiable {
     public var postponedFrom: LocalDate?
     // 사용자가 붙인 줄 이름이다. 같은 날 같은 이름을 붙인 노트 단계는 노트를 넘어 한 줄이 된다.
     public var rowTitle: String?
+    // 하루 안에서 서는 자리다(`PlanOrder`). 같은 날 같은 자리의 같은 노트 단계가 한 줄이고, 자리가 다르면 따로 선다. 사용자가
+    // 차례를 정한 적이 없으면 nil이다.
+    public var order: Double?
 
     public init(
         id: UUID = NewID.make("exam-plan-item"), day: LocalDate, target: ExamPlanTarget, title: String = "", edited: Bool? = nil,

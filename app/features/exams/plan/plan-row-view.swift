@@ -6,6 +6,8 @@ struct PlanRowView: View {
     let model: PlanModel
     let row: PlanRow
     var last = false
+    // 레일 그래프에서는 마디가 과목을 말하므로 과목 기호를 두지 않는다.
+    var marks = true
     @Environment(\.openLink) private var openLink
     @Environment(\.phoneShell) private var phone
     @State private var showing = false
@@ -17,7 +19,7 @@ struct PlanRowView: View {
     // 좁은 폭에서는 단계를 칩으로 펼치지 않고 시트에서 고른다.
     private var line: some View {
         CardRow(last: last) {
-            if model.showsCourse { CourseMark(model.workspace, row.courseId) }
+            if model.showsCourse, marks { CourseMark(model.workspace, row.courseId) }
             RowTitle(title: row.title, detail: model.detail(row).nilIfEmpty)
                 .foregroundStyle(row.isDone ? Theme.Palette.textTertiary : Theme.Palette.text)
             Spacer(minLength: Theme.Space.s)
@@ -38,7 +40,7 @@ struct PlanRowView: View {
     private var chips: some View {
         let detail = model.detail(row)
         return CardRow(last: last) {
-            if model.showsCourse { CourseMark(model.workspace, row.courseId) }
+            if model.showsCourse, marks { CourseMark(model.workspace, row.courseId) }
             FoldingRow {
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(row.title).font(Theme.Typeface.bodyStrong).lineLimit(1)

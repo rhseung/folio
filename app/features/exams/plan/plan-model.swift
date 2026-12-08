@@ -4,6 +4,7 @@ import FolioDomain
 import FolioStorage
 import Foundation
 import Observation
+import SwiftUI
 
 @MainActor @Observable
 final class PlanModel {
@@ -76,6 +77,7 @@ final class PlanModel {
     }
 
     var showsCourse: Bool { scope == .today || scope == .term }
+    // 오늘 화면은 오늘의 줄만 카드로 보이고, 그 밖의 곳은 오늘과 다음 날들을 레일 그래프 하나로 보인다.
     var showsNext: Bool { scope != .today }
     var showsTimeline: Bool { scope == .term }
     var addsTasks: Bool { if case .exam = scope { true } else { false } }
@@ -99,15 +101,7 @@ final class PlanModel {
         return parts.joined(separator: ", ")
     }
 
-    func nextNote(_ board: PlanBoard) -> String {
-        guard let first = board.next.first else { return "" }
-        var parts = [String(localized: .planNoteFromDay(dayLabel(first.day)))]
-        if board.nextNotes > 0 { parts.append(String(localized: .planNoteLeftNotes(board.nextNotes))) }
-        if board.nextMocks > 0 { parts.append(String(localized: .planNoteMocks(board.nextMocks))) }
-        return parts.joined(separator: ", ")
-    }
-
-    // 접혀 있으면 설정한 날 수의 카드만 낸다.
+    // 접혀 있으면 설정한 날 수까지만 낸다.
     func days(_ board: PlanBoard) -> (shown: [PlanBoard.Day], folded: Int) {
         let limit = max(workspace.settings.study.planShownDays, 1)
         let shown = showsAll ? board.next : Array(board.next.prefix(limit))
@@ -116,14 +110,6 @@ final class PlanModel {
 
     func dayLabel(_ day: LocalDate) -> String {
         day.date(in: workspace.calendar).map { CourseFile.day($0, calendar: workspace.calendar) } ?? day.description
-    }
-
-    func daySummary(_ day: PlanBoard.Day) -> String {
-        let notes = day.rows.count(where: \.kind.isNote)
-        let mocks = day.rows.count { $0.kind == .mock }
-        return
-            ((notes > 0 ? [String(localized: .planNoteNotes(notes))] : []) + (mocks > 0 ? [String(localized: .planNoteMocks(mocks))] : []))
-            .joined(separator: ", ")
     }
 
     // MARK: A row
@@ -271,6 +257,87 @@ final class PlanModel {
     func split(_ row: PlanRow) {
         guard let exam = row.examId, let item = row.steps.first?.item else { return }
         workspace.run(ExamPlanSplit(course: row.courseId, exam: exam, item: item))
+    }
+
+    // MARK: The graph
+
+    private var graphCourses: [LoadedCourse] {
+        switch scope {
+        case .today, .term: workspace.currentCourses
+        case .course(let id), .exam(let id, _): workspace.course(id).map { [$0] } ?? []
+        }
+    }
+
+    // 접혀 있으면 보이는 마지막 날까지만 그려, 레일이 그 날에서 끝난다.
+    func graph(_ board: PlanBoard) -> PlanGraph {
+        var board = board
+        let days = days(board)
+        board.next = days.shown
+        let lanes = workspace.planTimeline(graphCourses).lanes.filter { lane in
+            if case .exam(_, let only) = scope { lane.examId == only } else { true }
+        }
+        let through = days.folded > 0 && !showsAll ? board.next.last?.day ?? today : nil
+        let exams = lanes.map { PlanGraph.ExamDay(courseId: $0.courseId, examId: $0.examId, title: $0.examTitle, day: $0.examDay) }
+            .filter { exam in through.map { exam.day <= $0 } ?? true }
+        // 레일은 사이드바의 과목 차례로 선다. 과목의 차례를 두 곳에서 따로 정하지 않으려는 것이다.
+        let courses = workspace.currentSemester.map { workspace.sidebarCourses(in: $0).map(\.id) } ?? []
+        return PlanGraph(board: board, today: today, courses: courses, exams: exams)
+    }
+
+    func accent(_ course: UUID) -> CourseAccent { workspace.accent(course) }
+
+    func railTitle(_ course: UUID) -> String { workspace.course(course)?.title ?? "" }
+
+    // 레일의 색이다. 한 줄로 접은 그래프의 레일은 과목을 가리키지 않아 회색이다.
+    func railColors(_ graph: PlanGraph, count: Int) -> [Color] {
+        (0..<count).map { graph.lanes.indices.contains($0) ? accent(graph.lanes[$0]).color : Theme.Palette.lineStrong }
+    }
+
+    func graphDay(_ day: LocalDate) -> String { day == today ? String(localized: .planGraphToday(dayLabel(day))) : dayLabel(day) }
+
+    // 마디가 찬 정도다. 줄의 단계가 한 만큼의 평균이다.
+    func fraction(_ row: PlanRow) -> Double {
+        if case .wrong(let progress) = row.kind { return progress.fraction }
+        let steps = row.shownSteps
+        return steps.isEmpty ? 0 : steps.map(\.progress.fraction).reduce(0, +) / Double(steps.count)
+    }
+
+    func spoken(_ row: PlanRow) -> String { String(localized: .planGraphSpoken(row.title, Int((fraction(row) * 100).rounded()))) }
+
+    func examLabel(_ exam: PlanGraph.ExamDay) -> String {
+        showsCourse ? workspace.course(exam.courseId).map { "\($0.title) \(exam.title)" } ?? exam.title : exam.title
+    }
+
+    // MARK: Ordering a row
+
+    private func place(_ row: PlanRow, at slot: (day: LocalDate, order: Double)?) {
+        guard let exam = row.examId, let slot else { return }
+        workspace.run(
+            ExamPlanOrder(course: row.courseId, exam: exam, items: row.steps.map(\.item), position: slot.order, day: slot.day))
+    }
+
+    func canMove(_ row: PlanRow, up: Bool) -> Bool { graph(board).slot(moving: row, up: up) != nil }
+
+    func move(_ row: PlanRow, up: Bool) { place(row, at: graph(board).slot(moving: row, up: up)) }
+
+    // 끌어 놓은 줄은 위에서 왔으면 놓인 줄의 뒤에, 아래에서 왔으면 앞에 선다. 목록에서 줄을 끌어 옮길 때와 같다.
+    func drop(_ id: String, on target: PlanRow) -> Bool {
+        let graph = graph(board)
+        guard let from = graph.lines.firstIndex(where: { $0.id == id }), let to = graph.lines.firstIndex(where: { $0.id == target.id }),
+            case .row(let row) = graph.lines[from].mark, let slot = graph.slot(moving: row, beside: target, after: from < to)
+        else { return false }
+        place(row, at: slot)
+        return true
+    }
+
+    func merge(_ row: PlanRow) {
+        guard let exam = row.examId else { return }
+        workspace.run(ExamPlanMerge(course: row.courseId, exam: exam, items: row.steps.map(\.item) + row.apart))
+    }
+
+    func detach(_ step: PlanRow.Step, from row: PlanRow) {
+        guard let exam = row.examId else { return }
+        workspace.run(ExamPlanDetach(course: row.courseId, exam: exam, items: [step.item]))
     }
 
     // MARK: Periods

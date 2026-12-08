@@ -33,12 +33,17 @@ public struct PlanBoard: Sendable, Equatable {
     public var nextNotes: Int { next.reduce(0) { n, day in n + day.rows.count(where: \.kind.isNote) } }
     public var nextMocks: Int { next.reduce(0) { n, day in n + day.rows.count { $0.kind == .mock } } }
 
-    // 오늘 화면은 과목들의 계획을 한 블록에 모은다. 과목은 받은 차례를 지키고, 줄의 종류로만 다시 줄 세운다.
+    // 과목들의 계획을 한 블록에 모은다. 어제 오답이 맨 앞이고, 나머지는 과목을 넘어 줄의 자리(`PlanOrder`)대로 선다.
     public static func merged(_ boards: [PlanBoard]) -> PlanBoard {
-        let today = boards.flatMap(\.today).enumerated().sorted { ($0.element.kind.rank, $0.offset) < ($1.element.kind.rank, $1.offset) }
+        func sorted(_ rows: [PlanRow]) -> [PlanRow] {
+            rows.enumerated().sorted { a, b in
+                (a.element.kind.isWrong ? 0 : 1, a.element.order, a.offset) < (b.element.kind.isWrong ? 0 : 1, b.element.order, b.offset)
+            }
+            .map(\.element)
+        }
         let days = Set(boards.flatMap { $0.next.map(\.day) }).sorted()
         return PlanBoard(
-            today: today.map(\.element),
-            next: days.map { day in Day(day: day, rows: boards.flatMap { $0.next.first { $0.day == day }?.rows ?? [] }) })
+            today: sorted(boards.flatMap(\.today)),
+            next: days.map { day in Day(day: day, rows: sorted(boards.flatMap { $0.next.first { $0.day == day }?.rows ?? [] })) })
     }
 }

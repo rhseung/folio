@@ -41,6 +41,23 @@ struct PlanRowMenuSource: ItemMenuSource {
             } else {
                 MenuRow(command, .menuDone, "checkmark.circle", .check(on) { model.setDone(row.steps.map(\.item), $0, in: row) })
             }
+        case .moveUp:
+            MenuRow(command, .planMenuMoveUp, "chevron.up", disabled: !model.canMove(row, up: true), .action { model.move(row, up: true) })
+        case .moveDown:
+            MenuRow(
+                command, .planMenuMoveDown, "chevron.down", disabled: !model.canMove(row, up: false),
+                .action { model.move(row, up: false) })
+        case .merge:
+            MenuRow(command, .planMenuMerge, "arrow.triangle.merge", .action { model.merge(row) })
+        case .detach:
+            MenuRow(
+                command, .planMenuDetach, "arrow.triangle.branch",
+                .submenu(
+                    row.steps.map { step in
+                        MenuRow.Leaf(id: step.item, title: model.label(step, in: row), symbol: "arrow.triangle.branch") {
+                            model.detach(step, from: row)
+                        }
+                    }))
         case .rename:
             MenuRow(command, .planMenuRename, "pencil", .action { model.rename(row) })
         case .join:
