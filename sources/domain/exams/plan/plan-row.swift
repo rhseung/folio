@@ -21,17 +21,7 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
             }
         }
         public var isJoined: Bool { if case .joined = self { true } else { false } }
-
-        // 오늘의 차례다. 어제 오답을 고친 뒤에 새 것을 하고, 정리 노트가 있어야 그 노트를 공부한다.
-        var rank: Int {
-            switch self {
-            case .wrong: 0
-            case .makeNote: 1
-            case .note, .joined: 2
-            case .mock: 3
-            case .custom: 4
-            }
-        }
+        public var isWrong: Bool { if case .wrong = self { true } else { false } }
     }
 
     public struct Step: Sendable, Equatable, Identifiable {
@@ -67,11 +57,16 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
     // 밀린 줄이 원래 있던 날이다.
     public var lateFrom: LocalDate?
     public var steps: [Step]
+    // 하루 안에서 서는 자리다. 줄의 단계 가운데 가장 앞선 자리다.
+    public var order: Double
+    // 같은 노트의 단계 가운데 이 줄에 없는 것이다. 있으면 이 줄로 합칠 수 있다.
+    public var apart: [UUID] = []
 
     public init(
         id: String, courseId: UUID, examId: UUID?, kind: Kind, title: String, subject: String?, day: LocalDate, lateFrom: LocalDate?,
-        steps: [Step], topic: String? = nil
+        steps: [Step], topic: String? = nil, order: Double = 0
     ) {
+        self.order = order
         self.topic = topic
         self.id = id
         self.courseId = courseId
@@ -170,7 +165,14 @@ public struct PlanRow: Sendable, Equatable, Identifiable {
             commands += [.postpone, .pickDay]
         }
         // 끝낸 묶음을 풀면 노트마다의 진행으로 돌아가 끝낸 단계가 다시 남으므로, 남은 것이 있을 때만 고친다.
-        if case .note = kind { commands.append(.rename) }
+        commands += [.moveUp, .moveDown]
+        if case .note = kind {
+            commands.append(.rename)
+            if !spansNotes {
+                if !apart.isEmpty { commands.append(.merge) }
+                if steps.count > 1 { commands.append(.detach) }
+            }
+        }
         if steps.contains(where: { $0.stage == .solve && !$0.isDone }) { commands += kind.isJoined ? [.join, .split] : [.join] }
         commands += [.done(isDone), .remove]
         return commands.inMenuOrder()

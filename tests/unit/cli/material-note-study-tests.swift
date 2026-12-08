@@ -741,6 +741,31 @@ struct MaterialNoteStudyTests {
         ) { _ in
             ExamPlanRename(course: course, exam: Self.exam, items: items, title: "퀴즈 대비")
         }
+        try h.expectSame(
+            ["exam", "plan", "order", "EC4207/Midterm", "기말 02 채색 문제풀이", "--before", "기말 01 매칭 문제풀이"], prepare: planned
+        ) { _ in
+            ExamPlanOrder(course: course, exam: Self.exam, items: [items[1]], before: items[0])
+        }
+        // 한 노트의 두 단계가 같은 날에 있다.
+        let read = uuid("A0000000-0000-4000-8000-0000000000E7")
+        let staged: (URL) throws -> Void = { gist in
+            try planned(gist)
+            let ctx = ActionContext(gist: GISTStore(url: gist), device: h.device, now: h.now)
+            try ctx.edit(course) { f in
+                guard let i = f.exams.firstIndex(where: { $0.id == Self.exam }) else { return }
+                f.exams[i].plan.append(ExamPlanItem(id: read, day: ymd("2026-10-30"), target: .note(notes[0].0, .read), edited: true))
+            }
+        }
+        try h.expectSame(["exam", "plan", "detach", "EC4207/Midterm", "기말 01 매칭 문제풀이"], prepare: staged) { _ in
+            ExamPlanDetach(course: course, exam: Self.exam, items: [items[0]])
+        }
+        let detached: (URL) throws -> Void = { gist in
+            try staged(gist)
+            try h.direct(ExamPlanDetach(course: course, exam: Self.exam, items: [items[0]]), gist: gist)
+        }
+        try h.expectSame(["exam", "plan", "merge", "EC4207/Midterm", "기말 01 매칭 정독", "기말 01 매칭 문제풀이"], prepare: detached) { _ in
+            ExamPlanMerge(course: course, exam: Self.exam, items: [read, items[0]])
+        }
     }
 
     @Test func examPlanMakeWithAPeriod() throws {

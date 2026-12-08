@@ -431,12 +431,21 @@ struct ExamPlanTests {
         #expect(board.today.map(\.examId) == [quiz.id, course.exam.id, course.exam.id, quiz.id])
     }
 
-    @Test func boardsOfSeveralCoursesMergeByKindOfRow() {
+    @Test func boardsOfSeveralCoursesMergeByPlace() {
         let day = PlanCourse.day(12, 1)
+        // 차례를 정한 적이 없는 줄은 종류의 차례를 자리로 받는다(`CourseStudy.planOrders`).
         func row(_ kind: PlanRow.Kind, _ title: String, late: Bool = false) -> PlanRow {
-            PlanRow(
+            let order: Double =
+                switch kind {
+                case .wrong: 0
+                case .makeNote: 1
+                case .note, .joined: 2
+                case .mock: 3
+                case .custom: 4
+                }
+            return PlanRow(
                 id: title, courseId: UUID(), examId: UUID(), kind: kind, title: title, subject: nil, day: day,
-                lateFrom: late ? day.adding(days: -1) : nil, steps: [])
+                lateFrom: late ? day.adding(days: -1) : nil, steps: [], order: order)
         }
         let graph = PlanBoard(
             today: [
