@@ -2069,6 +2069,17 @@
         }
       }
     },
+    "error.plan-place-no-proof": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정리류 블록이 없는 노트에는 증명 단계를 놓을 수 없습니다"
+          }
+        }
+      }
+    },
     "error.plan-place-note": {
       "extractionState": "manual",
       "localizations": {

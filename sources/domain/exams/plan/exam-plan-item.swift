@@ -18,6 +18,9 @@ public struct ExamPlanItem: Codable, Sendable, Equatable, Identifiable {
     // 하루 안에서 서는 자리다(`PlanOrder`). 같은 날 같은 자리의 같은 노트 단계가 한 줄이고, 자리가 다르면 따로 선다. 사용자가
     // 차례를 정한 적이 없으면 nil이다.
     public var order: Double?
+    // 같은 노트의 같은 단계가 이미 계획에 있을 때 사용자가 한 번 더 놓은 항목이다. 처음 놓은 항목과 같은 기록을 세지 않도록
+    // 놓을 때 적어 둔다. 계획의 차례에서 끌어내면 다시 놓을 때 날짜순으로 줄을 세우며 처음 것과 뒤바뀐다.
+    public var again: Bool?
 
     public init(
         id: UUID = NewID.make("exam-plan-item"), day: LocalDate, target: ExamPlanTarget, title: String = "", edited: Bool? = nil,

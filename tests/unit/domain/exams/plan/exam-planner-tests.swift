@@ -76,6 +76,42 @@ struct ExamPlannerTests {
         #expect(!Self.plan(notes: Self.notes(1), end: 2, exam: 7, mocks: 3).contains { $0.target == .mock })
     }
 
+    // 한 번 놓은 계획을 다시 놓는다.
+    static func replaced(
+        _ current: [ExamPlanItem], notes: ExamPlanNotes, end: Int, exam: Int, after: ExamPlanPeriod.After = .empty, mocks: Int = 0
+    ) -> [ExamPlanItem] {
+        ExamPlanner.plan(
+            current: current, notes: notes, period: ExamPlanPeriod(start: today, end: today.adding(days: end), after: after),
+            mocks: mocks, today: today, examDay: today.adding(days: exam), placed: true, isDone: { _ in false })
+    }
+
+    @Test func aPlacedPlanStaysPutButLeavesTheDaysFromTheExamOn() {
+        // 여드레에 노트 넷이라 0, 2, 4, 6번째 날이다. 시험을 닷새 뒤로 당기면 5번째 날부터는 옮길 수 없는 날이다.
+        let notes = Self.notes(4)
+        let first = Self.plan(notes: notes, end: 7, exam: 8)
+        #expect(Self.offsets(first) == [0, 0, 2, 2, 4, 4, 6, 6])
+        let pulled = Self.replaced(first, notes: notes, end: 4, exam: 5)
+        // 시험 날 뒤에 남았던 마지막 노트만 놓는 날인 오늘로 오고, 나머지는 제날이다. id는 그대로다.
+        #expect(Self.offsets(pulled).sorted() == [0, 0, 0, 0, 2, 2, 4, 4])
+        #expect(Set(pulled.map(\.id)) == Set(first.map(\.id)))
+        #expect(pulled.filter { $0.target.id == Self.ids[3] }.allSatisfy { $0.day == Self.today })
+    }
+
+    @Test func turningTheDaysAfterThePeriodOffDropsTheMocksTheAppPlaced() throws {
+        let notes = Self.notes(1)
+        var first = Self.plan(notes: notes, end: 2, exam: 7, after: .mock, mocks: 3)
+        #expect(Self.offsets(first.filter { $0.target == .mock }) == [3, 4, 5])
+        // 사용자가 옮긴 모의고사는 남는다.
+        let moved = try #require(first.firstIndex { $0.target == .mock })
+        first[moved].day = Self.today.adding(days: 6)
+        first[moved].edited = true
+        let off = Self.replaced(first, notes: notes, end: 2, exam: 7, after: .empty, mocks: 3)
+        #expect(Self.offsets(off.filter { $0.target == .mock }) == [6])
+        // 기간 뒤가 모의고사 그대로면 놓인 모의고사는 제날에 남는다.
+        let kept = Self.replaced(first, notes: notes, end: 2, exam: 7, after: .mock, mocks: 3)
+        #expect(Self.offsets(kept.filter { $0.target == .mock }) == [4, 5, 6])
+    }
+
     @Test func mockExamsStartTodayWhenThePeriodIsOver() {
         let plan = Self.plan(notes: Self.notes(0), start: -4, end: -2, exam: 2, after: .mock, mocks: 5)
         #expect(Self.offsets(plan) == [0, 1])

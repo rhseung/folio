@@ -467,8 +467,10 @@ final class PlanModel {
         guard case .exam(let course, let id) = scope, let file = workspace.course(course)?.file,
             let exam = file.exams.first(where: { $0.id == id })
         else { return [] }
+        // 증명은 정리류 블록이 있는 노트에만 있는 단계다. 계획을 놓을 때 읽어 둔 값을 쓴다.
+        let proofs = Set((exam.planBasis?.notes.notes ?? []).filter(\.proof).map(\.id))
         return file.examNotes(of: exam).flatMap { note in
-            PlanStage.allCases.map { StageOption(note: note.id, stage: $0, title: note.title) }
+            PlanStage.stages(proof: proofs.contains(note.id)).map { StageOption(note: note.id, stage: $0, title: note.title) }
         }
     }
 

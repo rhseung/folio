@@ -11,7 +11,7 @@ extension GeneratedCommands {
             앱이 놓은 단계와 별개로 한 번 더 놓는다. 같은 노트의 같은 단계가 이미 계획에 있으면 새 항목은 \"다시\"로 보이고, 카드나 채점으로 세지 않아 손으로 체크한다. 놓을 수 있는 날은 오늘부터 시험 전날까지다.
 
             예시:
-              folio exam plan place EC4207/기말고사 --note \"기말 01 Hall의 정리\" --stage proof --day 2026-12-05
+              folio exam plan place EC4207/기말고사 --note \"기말 01 Hall의 정리\" --stage solve --day 2026-12-05
             """)
         @OptionGroup var g: GlobalOptions
         @Option(name: .customLong("id"), help: .hidden) var id: UUID?

@@ -158,11 +158,7 @@ extension CourseStudy {
 
     public func isDone(_ item: ExamPlanItem) -> Bool { progress(of: item).isDone }
 
-    // 같은 노트의 같은 단계를 계획에 먼저 놓은 항목이 있다. 뺀 항목은 세지 않는다.
-    public func isRepeat(_ item: ExamPlanItem) -> Bool {
-        guard item.target.kind == .note, let exam = file.exams.first(where: { $0.plan.contains { $0.id == item.id } }) else { return false }
-        return exam.plan.prefix { $0.id != item.id }.contains { $0.target == item.target && !$0.isRemoved }
-    }
+    public func isRepeat(_ item: ExamPlanItem) -> Bool { item.again ?? false }
 
     // 과목에 남은 오답 문제 수다.
     public var wrongLeft: Int { allProblems.count { $0.status.needsWork } }

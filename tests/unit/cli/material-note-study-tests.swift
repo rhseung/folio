@@ -766,11 +766,11 @@ struct MaterialNoteStudyTests {
         let placed = uuid("A0000000-0000-4000-8000-0000000000E8")
         try h.expectSame(
             [
-                "exam", "plan", "place", "EC4207/Midterm", "--note", "기말 01 매칭", "--stage", "proof", "--day", "2026-10-30", "--id",
+                "exam", "plan", "place", "EC4207/Midterm", "--note", "기말 01 매칭", "--stage", "read", "--day", "2026-10-30", "--id",
                 placed.uuidString,
             ], prepare: planned
         ) { _ in
-            ExamPlanPlace(id: placed, course: course, exam: Self.exam, note: notes[0].0, stage: .proof, day: ymd("2026-10-30"))
+            ExamPlanPlace(id: placed, course: course, exam: Self.exam, note: notes[0].0, stage: .read, day: ymd("2026-10-30"))
         }
         try h.expectSame(["exam", "plan", "merge", "EC4207/Midterm", "기말 01 매칭 정독", "기말 01 매칭 문제풀이"], prepare: detached) { _ in
             ExamPlanMerge(course: course, exam: Self.exam, items: [read, items[0]])

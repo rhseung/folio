@@ -25,8 +25,23 @@ public enum ExamPlanner {
         // 만들지 않는다.
         // 한 번 놓은 계획은 사용자가 손으로 잇는 브랜치다. 기간이나 노트 목록이 바뀌어도 이미 놓인 항목은 제자리에 두고, 새로
         // 생긴 노트의 단계만 더한다(#696).
-        let kept = current.filter {
+        var kept = current.filter {
             $0.target.kind == .custom || isDone($0) || ((placed || $0.isEdited || $0.isRemoved) && !stale($0))
+        }
+        let first = max(period.start, today)
+        let days = period.end >= first ? first.days(until: period.end) + 1 : 0
+        // 기간이 이미 지났으면 끝낼 날에 놓는다. 지난 날의 항목이라 오늘에 밀림으로 얹힌다.
+        let anchor = days > 0 ? first : period.end
+        // 놓은 뒤에 생긴 노트는 기간에 다시 펴지 않고 오늘(기간이 아직 시작하지 않았으면 그 첫날)에 한 줄로 놓는다.
+        let landing = first < examDay ? first : anchor
+        if placed {
+            // 제자리에 두는 것은 여전히 맞는 자리일 때뿐이다. 기간 뒤를 비우면 앱이 놓은 모의고사는 빠지고, 시험을 당겨 시험 날이나
+            // 그 뒤에 남은 항목은 옮길 수 있는 날이 아니라 사용자가 꺼내지 못하므로 놓는 날로 데려온다.
+            kept.removeAll { $0.target.kind == .mock && period.after != .mock && !$0.isEdited && !$0.isRemoved && !isDone($0) }
+            for i in kept.indices where kept[i].day >= examDay && !kept[i].isRemoved && !isDone(kept[i]) {
+                kept[i].day = landing
+                kept[i].postponedFrom = nil
+            }
         }
         let held = Set(kept.map(\.target))
         // 다시 놓는 항목도 id를 지킨다. 화면의 줄이 다시 놓을 때마다 새 줄로 바뀌지 않는다.
@@ -37,12 +52,6 @@ public enum ExamPlanner {
         }
 
         var out = kept
-        let first = max(period.start, today)
-        let days = period.end >= first ? first.days(until: period.end) + 1 : 0
-        // 기간이 이미 지났으면 끝낼 날에 놓는다. 지난 날의 항목이라 오늘에 밀림으로 얹힌다.
-        let anchor = days > 0 ? first : period.end
-        // 놓은 뒤에 생긴 노트는 기간에 다시 펴지 않고 오늘(기간이 아직 시작하지 않았으면 그 첫날)에 한 줄로 놓는다.
-        let landing = first < examDay ? first : anchor
 
         for unit in notes.missing where !held.contains(.makeNote(unit)) { out.append(item(placed ? landing : anchor, .makeNote(unit))) }
 
