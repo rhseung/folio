@@ -118,6 +118,36 @@ struct DayRulesTests {
         #expect(DateTimeText.text(at(14, 0), from: now, time: true, settings: Settings(), calendar: calendar) == "오늘")
     }
 
+    @Test func aDeadlineAtMidnightBelongsToTheDayBefore() {
+        let now = at(14, 12)
+        let read = { (date: Date, time: Bool) in
+            DateTimeText.text(date, from: now, as: .deadline, time: time, settings: Settings(), calendar: calendar)
+        }
+        #expect(DateTimeText.days(at(15, 0), from: now, as: .deadline, settings: Settings(), calendar: calendar) == 0)
+        #expect(read(at(15, 0), true) == "자정")
+        #expect(read(at(15, 0), false) == "오늘")
+        #expect(read(at(16, 0), true) == "내일 자정")
+        // 19일은 목요일이다. 그 자정에 끝나는 마감은 수요일까지 내야 한다.
+        #expect(read(at(19, 0), true) == "수요일 자정")
+        #expect(read(at(19, 0), false) == "수요일")
+        #expect(read(at(30, 0), true) == "11/29(일) 자정")
+        #expect(read(at(13, 0), true) == "11/12(목) 자정")
+        #expect(read(at(14, 0), true) == "어제 자정")
+        #expect(
+            DateTimeText.text(at(14, 11, 30), from: at(14, 11), as: .deadline, time: true, settings: Settings(), calendar: calendar)
+                == "30분 뒤")
+        #expect(
+            DateTimeText.text(at(15, 0), from: at(14, 23, 30), as: .deadline, time: true, settings: Settings(), calendar: calendar)
+                == "30분 뒤")
+        // 하루 경계가 0시여도 목요일 0:00 마감은 수요일로 센다.
+        let atMidnight = Settings(dayBoundaryMinutes: 0)
+        #expect(DateTimeText.days(at(19, 0), from: now, as: .deadline, settings: atMidnight, calendar: calendar) == 4)
+        #expect(DateTimeText.text(at(19, 0), from: now, as: .deadline, time: true, settings: atMidnight, calendar: calendar) == "수요일 자정")
+        #expect(DateTimeText.text(at(15, 0), from: now, as: .deadline, time: true, settings: atMidnight, calendar: calendar) == "자정")
+        // 일정의 자정은 그대로 그날이다.
+        #expect(DateTimeText.text(at(19, 0), from: now, time: true, settings: Settings(), calendar: calendar) == "목요일")
+    }
+
     @Test func anExamWithoutATimeShowsOnlyItsDate() {
         let ko = Locale(identifier: "ko_KR@hours=h12")
         let dateOnly = DateTimeText.date(at(15, 0), calendar: calendar, locale: ko)

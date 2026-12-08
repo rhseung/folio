@@ -217,7 +217,7 @@ final class LMSModel {
     }
 
     private func dueTime(_ date: Date) -> String {
-        DateTimeText.text(date, from: workspace.now, time: true, settings: workspace.settings, calendar: workspace.calendar)
+        DateTimeText.text(date, from: workspace.now, as: .deadline, time: true, settings: workspace.settings, calendar: workspace.calendar)
     }
 
     private func attachmentSummary(_ attachments: [LMSAttachment]) -> String? {
@@ -257,7 +257,7 @@ final class LMSModel {
     }
 
     private func due(_ date: Date) -> Due {
-        let days = DateTimeText.days(date, from: workspace.now, settings: workspace.settings, calendar: workspace.calendar)
+        let days = DateTimeText.days(date, from: workspace.now, as: .deadline, settings: workspace.settings, calendar: workspace.calendar)
         let tone: Tone? =
             switch DueUrgency(studyDays: days, settings: workspace.settings.urgency) {
             case .urgent: .danger

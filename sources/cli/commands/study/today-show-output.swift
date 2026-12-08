@@ -11,14 +11,15 @@ extension TodayShow: QueryOutput {
                 .dateTime.month().day().weekday(.wide).locale(Locale(identifier: "ko_KR"))
             ).styled(.bold)
                 + "  " + (out.semester.folder?.name ?? "").styled(.dim))
-        func section(_ title: String, _ items: [Item], time: Bool = true) {
+        func section(_ title: String, _ items: [Item], as moment: DateTimeText.Moment = .event, time: Bool = true) {
             guard !items.isEmpty else { return }
             FolioCLI.say("")
             FolioCLI.say(title.styled(.bold, .cyan))
             let t = Table(
                 header: ["", "", "", ""],
                 rows: items.map { i in
-                    let at = i.at.map { time ? when($0, now: now, time: true, calendar: calendar, settings: r.settings) : "" } ?? ""
+                    let at =
+                        i.at.map { time ? when($0, now: now, as: moment, time: true, calendar: calendar, settings: r.settings) : "" } ?? ""
                     let detail = i.detail.map { at.plain.hasPrefix($0) ? "" : $0 } ?? ""
                     return [tag(i.courseId) ?? i.course, i.title, at, detail.styled(.dim)]
                 }, shrink: [1, 3])
@@ -28,7 +29,7 @@ extension TodayShow: QueryOutput {
         section(String(localized: .todaySectionExams), out.exams)
         section(String(localized: .todaySectionClasses), out.classes)
         section(String(localized: .todaySectionReviewNotes), out.reviewNotes)
-        section(String(localized: .todaySectionDeadlines), out.deadlines)
+        section(String(localized: .todaySectionDeadlines), out.deadlines, as: .deadline)
         section(String(localized: .todaySectionPlan), out.plan, time: false)
         section(String(localized: .todaySectionWrong), out.wrong, time: false)
         section(String(localized: .todaySectionAttendance), out.attendance, time: false)

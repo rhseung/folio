@@ -155,8 +155,8 @@ final class CourseModel {
     func dueText(_ a: Assignment) -> (text: String, color: Color)? {
         guard let due = a.due else { return nil }
         let now = workspace.liveNow
-        let days = DateTimeText.days(due, from: now, settings: workspace.settings, calendar: workspace.calendar)
-        let text = DateTimeText.text(due, from: now, time: true, settings: workspace.settings, calendar: workspace.calendar)
+        let days = DateTimeText.days(due, from: now, as: .deadline, settings: workspace.settings, calendar: workspace.calendar)
+        let text = DateTimeText.text(due, from: now, as: .deadline, time: true, settings: workspace.settings, calendar: workspace.calendar)
         return (text, days <= 0 ? Theme.Palette.danger : days == 1 ? Theme.Palette.warning : Theme.Palette.textTertiary)
     }
 

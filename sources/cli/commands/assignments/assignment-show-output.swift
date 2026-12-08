@@ -9,7 +9,7 @@ extension AssignmentShow: QueryOutput {
         courseHeader(c, catalog: try? r.ctx.catalog())
         FolioCLI.say(a.title.styled(.bold))
         if let due = a.due {
-            FolioCLI.say(String(localized: .assignmentShowDue(when(due, now: r.ctx.now, time: true, settings: r.settings))))
+            FolioCLI.say(String(localized: .assignmentShowDue(when(due, now: r.ctx.now, as: .deadline, time: true, settings: r.settings))))
         }
         FolioCLI.say(String(localized: .assignmentShowStatus(a.status.rawValue.toned(a.status.tone))))
         if let at = a.submittedAt {

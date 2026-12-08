@@ -46,7 +46,8 @@ final class QuickAddModel {
     func due(_ parsed: QuickAdd) -> String? {
         parsed.due.map {
             DateTimeText.text(
-                $0, from: workspace.now, time: true, settings: workspace.settings, calendar: workspace.calendar, locale: locale)
+                $0, from: workspace.now, as: .deadline, time: true, settings: workspace.settings, calendar: workspace.calendar,
+                locale: locale)
         }
     }
 
