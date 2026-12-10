@@ -27,6 +27,11 @@ struct GradeWhatIfTests {
         let fine = try #require(rows.first { $0.grade.symbol == "B+" })
         #expect(fine.semester.gpa == 3.5 && fine.failing.isEmpty && !fine.canRetake)
         #expect(rows.first { $0.grade.symbol == "C0" }?.canRetake == true)
+        // 재수강 과목은 상한인 B+ 위의 평어를 넣어 보지 않는다.
+        var again = f.course("재수강", in: fall)
+        again.retakeOf = courses[0].id
+        let capped = GradeWhatIf.rows(course: again.id, courses: courses + [again], transcript: transcript, catalog: f.catalog)
+        #expect(capped.first?.grade.symbol == "B+" && !capped.contains { $0.grade.symbol == "A0" })
         // 없는 과목은 줄이 없다.
         #expect(GradeWhatIf.rows(course: UUID(), courses: courses, transcript: transcript, catalog: f.catalog).isEmpty)
     }

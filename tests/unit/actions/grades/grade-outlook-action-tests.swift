@@ -65,6 +65,16 @@ struct GradeOutlookActionTests {
         #expect(rows.first { $0.courseId == again }?.replaced == false)
     }
 
+    // 예정을 적은 뒤에 처음 성적이 재수강할 수 없는 성적으로 나오면 그 학기에 만든 과목을 잇지 않는다.
+    @Test func aPlannedRetakeIsNotLinkedOnceTheFirstGradeIsTooHigh() throws {
+        try run(CourseSet(course: Self.graphTheory, [.retake(RetakePlan(year: 2029, term: .fall, code: "MM4402"))]))
+        try run(CourseSet(course: Self.graphTheory, [.finalGrade(grades["B+"])]))
+        let later = try #require(try run(SemesterAdd(year: 2029, term: .fall)).made)
+        let again = try #require(try run(CourseAdd(code: math, number: "4402-01", title: "그래프 이론", semester: later)).made)
+        #expect(try course(again).retakeOf == nil)
+        try run(CourseSet(course: again, [.finalGrade(grades["A0"])]))
+    }
+
     @Test func linkingARetakeNeedsAnEligibleFirstGrade() throws {
         let later = try #require(try run(SemesterAdd(year: 2029, term: .fall)).made)
         let again = try #require(try run(CourseAdd(code: math, number: "4402-01", title: "그래프 이론", semester: later)).made)

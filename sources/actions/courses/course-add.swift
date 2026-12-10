@@ -35,10 +35,11 @@ public struct CourseAdd {
         var course = Course(
             id: id, device: ctx.device, at: ctx.now, semesterId: semester, title: title, codes: [code], number: number,
             credits: credits, gradingMode: mode)
-        // 재수강하기로 적어 둔 학기와 코드의 과목이면 처음 과목에 잇는다. 표기 방식이 다르면 규정에 어긋나므로 잇지 않는다.
+        // 재수강하기로 적어 둔 학기와 코드의 과목이면 처음 과목에 잇는다. 예정을 적은 뒤에 처음 성적이 재수강할 수 없는 성적으로
+        // 나왔거나 표기 방식이 다르면 규정에 어긋나므로 잇지 않는다. 이으면 두 과목 모두 저장이 거절된다.
         if let term = try ctx.transcript().semesters.first(where: { $0.id == semester }),
             let original = RetakePlan.original(for: course, in: term, among: try ctx.gist.allCourses(), catalog: try ctx.catalog()),
-            original.gradingMode == mode
+            try ctx.transcript().retake.refusal(retake: course, original: original, catalog: try ctx.catalog()) == nil
         {
             course.retakeOf = original.id
         }

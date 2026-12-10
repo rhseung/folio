@@ -34,15 +34,18 @@ public struct ScholarshipStanding: Sendable, Equatable, Identifiable {
     public static func standings(
         _ scholarships: [Scholarship], semesters: [Semester], courses: [Course], catalog: Catalog, percentile rule: PercentileRule
     ) -> [ScholarshipStanding] {
-        let confirmed = GPACalculator.settled(courses, catalog: catalog)
-        let expected = GPACalculator.settled(courses, catalog: catalog, expected: true)
+        let order = Dictionary(semesters.map { ($0.id, $0.order) }, uniquingKeysWith: { a, _ in a })
         let regular = semesters.filter(\.isRegular).sorted { $0.order < $1.order }
         return scholarships.map { scholarship in
             let terms = regular.compactMap { semester -> Term? in
                 let members = courses.filter { $0.semesterId == semester.id }
                 guard !members.isEmpty else { return nil }
                 let open = members.contains { $0.finalGrade == nil }
-                let summary = GPACalculator.semester(semester, courses: open ? expected : confirmed, catalog: catalog)
+                // 심사는 그 학기 성적이 나온 때에 끝난다. 뒤 학기의 재수강이 지난 학기의 과목을 R로 바꿔 이미 통과한 학기를
+                // 미달로 만들거나 지난 미달을 지우지 않도록, 그 학기까지의 과목만으로 센다.
+                let upTo = courses.filter { c in c.semesterId.flatMap { order[$0] }.map { $0 <= semester.order } ?? false }
+                let summary = GPACalculator.semester(
+                    semester, courses: GPACalculator.settled(upTo, catalog: catalog, expected: open), catalog: catalog)
                 guard summary.gpa != nil || !open else { return nil }
                 return Term(
                     semester: semester, summary: summary, percentile: summary.gpa.map(rule.percentile),

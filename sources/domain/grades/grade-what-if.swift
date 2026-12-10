@@ -16,7 +16,8 @@ public struct GradeWhatIf: Sendable, Equatable, Identifiable {
         guard let course = courses.first(where: { $0.id == id }),
             let semester = transcript.semesters.first(where: { $0.id == course.semesterId })
         else { return [] }
-        return catalog.grades(for: course.gradingMode).map { grade in
+        // 재수강 과목은 받을 수 없는 상한 위의 평어를 넣어 보지 않는다.
+        return catalog.grades(for: course, retake: transcript.retake).map { grade in
             var tried = courses
             for i in tried.indices where tried[i].id == id {
                 tried[i].finalGrade = grade.id

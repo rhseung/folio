@@ -4302,28 +4302,6 @@
         }
       }
     },
-    "rule.course.retake-original": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "과목 '{name}'이(가) 다시 듣는 과목의 성적은 재수강할 수 있는 성적(기본 C0 이하나 U)이 아닙니다"
-          }
-        }
-      }
-    },
-    "rule.course.retake-mode": {
-      "extractionState": "manual",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "과목 '{name}'은(는) 재수강 과목이라 처음 과목과 성적 표기 방식이 같아야 합니다"
-          }
-        }
-      }
-    },
     "rule.course.retake-self": {
       "extractionState": "manual",
       "localizations": {

@@ -59,6 +59,21 @@ struct ScholarshipStandingTests {
         #expect(standing([fall], term(fall, [nil, nil]))?.terms.isEmpty == true)
     }
 
+    // 2026 봄에 D0 하나를 포함해 12학점을 받아 이수학점을 채웠다. 뒤에 그 과목을 재수강해도 지난 학기의 심사는 그대로다.
+    @Test func aLaterRetakeDoesNotChangeATermAlreadyJudged() throws {
+        let spring = f.semester(2026, .spring), later = f.semester(2027, .fall)
+        var courses = term(spring, ["A0", "A0", "A0", "D0"])
+        var again = f.course("재수강", in: later, "B0")
+        again.retakeOf = courses[3].id
+        courses += [again] + term(later, ["A0", "A0", "A0"])
+        let standing = try #require(standing([spring, later], courses))
+        let first = try #require(standing.terms.first)
+        // (12 × 3 + 3) / 12 = 3.25, 백분위 87.5라 통과였고 받은 학점도 12 그대로다.
+        #expect(first.summary.totalCredits == 12 && first.summary.gpa == 3.25 && first.passes)
+        // 재수강 학기에는 재수강 성적이 든다. (9 + 12 × 3) / 12 = 3.75다.
+        #expect(standing.terms.last?.summary.gpa == 3.75 && standing.failures == 0)
+    }
+
     @Test func theReturnTermIsJudgedByTheLastRegularTermBeforeTheLeave() {
         let fall = f.semester(2026, .fall)
         let away = [f.semester(2027, .spring, leave: "군휴학"), f.semester(2027, .fall, leave: "군휴학")]
