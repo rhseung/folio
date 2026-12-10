@@ -14,7 +14,10 @@ extension SemesterList: QueryLines {
             String(localized: .semesterListHeaderSpan),
         ])
         for s in semesters {
-            let cells = [s.folder?.name ?? s.source ?? String(localized: .semesterRecognized), "\(s.year) \(s.term.rawValue)", span(s)]
+            let cells = [
+                s.folder?.name ?? s.source ?? String(localized: .semesterRecognized), "\(s.year) \(s.term.rawValue)",
+                s.leave.map { String(localized: .semesterListLeave($0)) } ?? span(s),
+            ]
             t.rows.append(s.id == current ? cells.map { $0.styled(.bold) } : cells)
         }
         t.print()

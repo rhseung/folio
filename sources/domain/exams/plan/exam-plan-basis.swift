@@ -18,7 +18,7 @@ public struct ExamPlanBasis: Codable, Sendable, Equatable, Hashable {
 extension CourseFile {
     // 범위가 있고 시험 날이 오지 않은 시험만 놓는다. 계획이 아직 없는 시험은 기준이 없으므로 놓는다.
     public func needsPlan(_ exam: Exam, proofs: Set<UUID>, today: LocalDate, settings: Settings, calendar: Calendar) -> Bool {
-        guard !scope(of: exam).isEmpty, let start = exam.start else { return false }
+        guard !exam.isSkipped, !scope(of: exam).isEmpty, let start = exam.start else { return false }
         let examDay = settings.studyDay(of: start, calendar: calendar)
         guard examDay > today else { return false }
         guard let basis = exam.planBasis, let period = exam.planPeriod else { return true }

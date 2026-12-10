@@ -79,6 +79,7 @@ extension CourseCommand {
         GeneratedCommands.CourseList.self,
         GeneratedCommands.CourseRename.self,
         GeneratedCommands.CourseShow.self,
+        GeneratedCommands.CourseWhatIf.self,
     ])
 }
 
@@ -250,6 +251,15 @@ extension RequirementCommand {
         GeneratedCommands.RequirementShow.self,
         RequirementCommand.Accept.self,
         RequirementCommand.Check.self,
+    ])
+}
+
+extension ScholarshipCommand {
+    static let subcommandTypes: [any ParsableCommand.Type] = alphabetical([
+        GeneratedCommands.ScholarshipAdd.self,
+        GeneratedCommands.ScholarshipList.self,
+        GeneratedCommands.ScholarshipRemove.self,
+        GeneratedCommands.ScholarshipSet.self,
     ])
 }
 

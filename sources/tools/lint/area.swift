@@ -13,7 +13,7 @@ public enum Area {
             "grades",
             [
                 "score", "component", "policy", "gpa", "grade", "transcript", "requirement", "graduation", "handbook", "catalog",
-                "category",
+                "category", "scholarship", "retake", "percentile",
             ]
         ),
         ("study", ["today", "review", "quiz", "card", "problem-set", "problem", "booklet", "study", "notification", "day-ribbon"]),

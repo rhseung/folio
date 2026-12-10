@@ -7,7 +7,7 @@ import Foundation
 
 extension GeneratedCommands {
     struct SemesterSet: ParsableCommand {
-        static let configuration = CommandConfiguration(commandName: "set", abstract: "학기의 기간, 시험 주차, 인정 학점 바꾸기. 준 것만 바꾼다", discussion: """
+        static let configuration = CommandConfiguration(commandName: "set", abstract: "학기의 기간, 시험 주차, 인정 학점, 휴학 바꾸기. 준 것만 바꾼다", discussion: """
             예시:
               folio semester set 2026-3 --end 2026-12-18
               folio semester set 2026-3 --midterm-week 8 --final-week 16
@@ -20,9 +20,10 @@ extension GeneratedCommands {
         @Option(help: "중간고사 주차. none이면 지운다") var midtermWeek: Clearable<Int>?
         @Option(help: "기말고사 주차. none이면 지운다") var finalWeek: Clearable<Int>?
         @Option(help: "인정학기의 인정 학점. none이면 지운다") var creditedHours: Clearable<Double>?
+        @Option(help: "휴학 사유. 군휴학. none이면 휴학 학기가 아니다. none이면 지운다") var leave: Clearable<String>?
 
         func run() throws {
-            guard start != nil || end != nil || midtermWeek != nil || finalWeek != nil || creditedHours != nil else { throw CLIError(exit: .usage, message: "바꿀 것을 하나 이상 주세요: --start, --end, --midterm-week, --final-week, --credited-hours") }
+            guard start != nil || end != nil || midtermWeek != nil || finalWeek != nil || creditedHours != nil || leave != nil else { throw CLIError(exit: .usage, message: "바꿀 것을 하나 이상 주세요: --start, --end, --midterm-week, --final-week, --credited-hours, --leave") }
             let ctx = try CLI.context(g)
             let r = Resolver(ctx)
             let action = FolioActions.SemesterSet(
@@ -31,7 +32,8 @@ extension GeneratedCommands {
                 end: end.map { p in Patch.set(p.value) } ?? .keep,
                 midtermWeek: midtermWeek.map { p in Patch.set(p.value) } ?? .keep,
                 finalWeek: finalWeek.map { p in Patch.set(p.value) } ?? .keep,
-                creditedHours: creditedHours.map { p in Patch.set(p.value) } ?? .keep
+                creditedHours: creditedHours.map { p in Patch.set(p.value) } ?? .keep,
+                leave: leave.map { p in Patch.set(p.value) } ?? .keep
             )
             try perform(spec: action, g, ctx: ctx)
         }

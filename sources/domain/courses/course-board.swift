@@ -3,7 +3,9 @@ import Foundation
 
 extension Exam {
     // 날이 바뀔 때가 아니라 시험이 끝났을 때 지난 것으로 본다. 오늘 아침에 끝난 시험은 다가오는 시험이 아니다.
+    // 응시하지 않는 시험도 지난 시험으로 본다. 다가오는 시험, 계획, 알림이 모두 이 판단 하나로 그 시험을 뺀다.
     public func isOver(now: Date, today: LocalDate, calendar: Calendar) -> Bool {
+        if isSkipped { return true }
         if let end { return end < now }
         return start.map { LocalDate($0, in: calendar) < today } ?? false
     }

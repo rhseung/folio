@@ -27,7 +27,8 @@ public struct TranscriptShow {
         } else {
             s = try ctx.currentSemester()
         }
-        let summary = GPACalculator.semester(s, courses: try ctx.allCourses(), catalog: try ctx.catalog())
+        let catalog = try ctx.catalog()
+        let summary = GPACalculator.semester(s, courses: GPACalculator.settled(try ctx.allCourses(), catalog: catalog), catalog: catalog)
         return Shown(
             courses: try TranscriptRow.rows(ctx, in: [s]), totalCredits: summary.totalCredits, effectiveCredits: summary.effectiveCredits,
             gpa: summary.gpa, name: GPAShow.name(of: s))

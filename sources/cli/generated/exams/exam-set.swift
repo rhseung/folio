@@ -7,11 +7,14 @@ import Foundation
 
 extension GeneratedCommands {
     struct ExamSet: ParsableCommand {
-        static let configuration = CommandConfiguration(commandName: "set", abstract: "시험의 제목, 일시, 장소, 성적 항목, 범위 바꾸기. 준 것만 바뀐다. 제목을 바꿔도 시험 폴더는 그대로다", discussion: """
+        static let configuration = CommandConfiguration(commandName: "set", abstract: "시험의 제목, 일시, 장소, 성적 항목, 범위, 응시 여부 바꾸기. 준 것만 바뀐다. 제목을 바꿔도 시험 폴더는 그대로다", discussion: """
+            --skipped true는 응시하지 않는 시험이다. 다가오는 시험과 공부 계획에서 빠지고, 계획 항목은 지우지 않아 false로 되돌리면 그대로 돌아온다.
+
             예시:
               folio exam set EC4207/중간고사 --start \"2026-10-22 10:00\" --end \"2026-10-22 12:00\"
               folio exam set EC4207/Quiz1 --location B203
               folio exam set EC4207/Quiz1 --end none --component none --dry-run
+              folio exam set EC4207/기말고사 --skipped true
             """)
         @OptionGroup var g: GlobalOptions
         @Argument(help: ArgumentHelp("<과목>/<시험>", valueName: "exam"), completion: Complete.ref(.exam)) var exam: String = ""
@@ -24,9 +27,10 @@ extension GeneratedCommands {
         @Option(help: "범위 설명") var scopeText: String?
         @Option(help: "허용 자료") var allowed: String?
         @Option(help: "메모") var memo: String?
+        @Option(help: "응시하지 않는 시험인지") var skipped: Toggle?
 
         func run() throws {
-            guard title != nil || start != nil || end != nil || location != nil || component != nil || !scope.isEmpty || scopeText != nil || allowed != nil || memo != nil else { throw CLIError(exit: .usage, message: "바꿀 것을 하나 이상 주세요: --title, --start, --end, --location, --component, --scope, --scope-text, --allowed, --memo") }
+            guard title != nil || start != nil || end != nil || location != nil || component != nil || !scope.isEmpty || scopeText != nil || allowed != nil || memo != nil || skipped != nil else { throw CLIError(exit: .usage, message: "바꿀 것을 하나 이상 주세요: --title, --start, --end, --location, --component, --scope, --scope-text, --allowed, --memo, --skipped") }
             let ctx = try CLI.context(g)
             let r = Resolver(ctx)
             let (c, examName) = try r.split(exam)
@@ -41,7 +45,8 @@ extension GeneratedCommands {
                 scope: scope.isEmpty ? .keep : .set(try scope.clearing.map { try r.id(.unit, $0, in: c) }),
                 scopeText: scopeText.map { Patch.set($0) } ?? .keep,
                 allowed: allowed.map { Patch.set($0) } ?? .keep,
-                memo: memo.map { Patch.set($0) } ?? .keep
+                memo: memo.map { Patch.set($0) } ?? .keep,
+                skipped: skipped.map { Patch.set($0.value) } ?? .keep
             )
             try perform(spec: action, g, ctx: ctx)
         }

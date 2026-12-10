@@ -7,13 +7,14 @@ import Foundation
 
 extension GeneratedCommands {
     struct GraduationSet: ParsableCommand {
-        static let configuration = CommandConfiguration(commandName: "set", abstract: "졸업 요건과 학생 정보 바꾸기. 준 것만 바꾼다", discussion: """
-            과정은 major, doubleMajor, minor, intensive.
+        static let configuration = CommandConfiguration(commandName: "set", abstract: "졸업 요건, 재수강 규정, 백분위 식, 학생 정보 바꾸기. 준 것만 바꾼다", discussion: """
+            과정은 major, doubleMajor, minor, intensive. 재수강 규정의 기본값은 GIST 학사편람이다. 평점 2.0(C0) 이하나 학점을 주지 않는 성적(U)만 다시 들을 수 있고, 다시 받은 성적은 평점 3.5(B+)를 넘지 못한다. 백분위는 기준 + 평점 × 배수이고 기본값은 55 + 평점 × 10이다.
 
             예시:
               folio requirement set --admission-year 2023
               folio requirement set --total-credits 130 --min-gpa 2.0
               folio requirement set --program major:EC --program minor:GS --dry-run
+              folio requirement set --retake-cap 3.5 --retake-eligible 2.0 --percentile-base 55 --percentile-per-point 10
             """)
         @OptionGroup var g: GlobalOptions
         @Option(help: "졸업 학점") var totalCredits: Double?
@@ -21,9 +22,13 @@ extension GeneratedCommands {
         @Option(help: "입학 연도(학번). none이면 지운다") var admissionYear: Clearable<Int>?
         @Option(help: "교수에게 메일을 보낼 계정") var email: String?
         @Option(name: .customLong("program"), help: ArgumentHelp("선언한 과정과 그 학과의 강의 코드. 주면 목록 전체를 바꾼다. 과정:강의 코드 앞부분. major:EC. 여러 번 줄 수 있다. none이면 비운다", valueName: "program")) var programs: [String] = []
+        @Option(help: "재수강할 수 있는 성적의 최고 평점") var retakeEligible: Double?
+        @Option(help: "재수강 성적의 상한 평점") var retakeCap: Double?
+        @Option(help: "백분위 식의 기준") var percentileBase: Double?
+        @Option(help: "백분위 식에서 평점에 곱하는 수") var percentilePerPoint: Double?
 
         func run() throws {
-            guard totalCredits != nil || minGPA != nil || admissionYear != nil || email != nil || !programs.isEmpty else { throw CLIError(exit: .usage, message: "바꿀 것을 하나 이상 주세요: --total-credits, --min-gpa, --admission-year, --email, --program") }
+            guard totalCredits != nil || minGPA != nil || admissionYear != nil || email != nil || !programs.isEmpty || retakeEligible != nil || retakeCap != nil || percentileBase != nil || percentilePerPoint != nil else { throw CLIError(exit: .usage, message: "바꿀 것을 하나 이상 주세요: --total-credits, --min-gpa, --admission-year, --email, --program, --retake-eligible, --retake-cap, --percentile-base, --percentile-per-point") }
             let ctx = try CLI.context(g)
             let r = Resolver(ctx)
             let action = FolioActions.GraduationSet(
@@ -31,7 +36,11 @@ extension GeneratedCommands {
                 minGPA: minGPA.map { Patch.set($0) } ?? .keep,
                 admissionYear: admissionYear.map { p in Patch.set(p.value) } ?? .keep,
                 email: email.map { Patch.set($0) } ?? .keep,
-                programs: programs.isEmpty ? .keep : .set(try programs.clearing.map { try r.parse($0, in: nil) })
+                programs: programs.isEmpty ? .keep : .set(try programs.clearing.map { try r.parse($0, in: nil) }),
+                retakeEligible: retakeEligible.map { Patch.set($0) } ?? .keep,
+                retakeCap: retakeCap.map { Patch.set($0) } ?? .keep,
+                percentileBase: percentileBase.map { Patch.set($0) } ?? .keep,
+                percentilePerPoint: percentilePerPoint.map { Patch.set($0) } ?? .keep
             )
             try perform(spec: action, g, ctx: ctx)
         }

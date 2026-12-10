@@ -2772,6 +2772,28 @@
           }
         }
       }
+    },
+    "error.scholarship-exists": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금 '%@'은(는) 이름이 비었거나 이미 있습니다"
+          }
+        }
+      }
+    },
+    "error.not-found.scholarship": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금 '%@'을(를) 찾지 못했습니다"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

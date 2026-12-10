@@ -19,6 +19,7 @@ struct Folio: ParsableCommand {
                 name: String(localized: .folioGroupGrades),
                 subcommands: [
                     ScoreCommand.self, ComponentCommand.self, TranscriptCommand.self, RequirementCommand.self,
+                    ScholarshipCommand.self,
                     GeneratedCommands.GPAShow.self,
                     UnlockCommand.self, LockCommand.self,
                 ]),

@@ -21,7 +21,12 @@ public struct Course: Entity {
     public var targetGrade: UUID?
     public var countsTowardMajor: Bool?
     public var sharingApproved: Bool?
+    // 성적이 나오기 전에 넣어 보는 가정 성적이다. 확정 성적과 따로 두어야 가정으로 계산한 평점이 확정 평점과 구분된다.
+    public var expectedGrade: UUID?
+    // 이 과목이 다시 듣는 처음 과목이다.
     public var retakeOf: UUID?
+    // 이 과목을 다시 들을 계획이다.
+    public var retake: RetakePlan?
     public var reviews: Bool?
     public var schedule: [ClassTime]
     public var color: String

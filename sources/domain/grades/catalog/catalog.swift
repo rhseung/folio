@@ -33,7 +33,7 @@ public struct Catalog: Codable, Sendable, Equatable {
     public var maxPoints: Double { letterGrades.compactMap(\.points).max() ?? Self.defaultMaxPoints }
 
     public func grade(_ id: UUID?) -> LetterGrade? {
-        id.flatMap { id in letterGrades.first { $0.id == id } }
+        id.flatMap { id in id == LetterGrade.replaced.id ? .replaced : letterGrades.first { $0.id == id } }
     }
 
     public func scoped(to programs: [StudentProgram]) -> Catalog {

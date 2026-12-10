@@ -8,8 +8,9 @@ import Foundation
     examples: [
         "folio semester add 2027 spring --start 2027-03-02 --end 2027-06-18",
         #"folio semester add 2024 credited --source "군 복무" --credited-hours 9 --dry-run  인정학기"#,
+        "folio semester add 2027 spring --leave 군휴학  휴학 학기",
     ],
-    phrases: ["학기 추가", "새 학기", "학기 만들기", "인정학기 추가"])
+    phrases: ["학기 추가", "새 학기", "학기 만들기", "인정학기 추가", "휴학", "군휴학"])
 public struct SemesterAdd {
     @New var id: Semester.ID
     /// 연도
@@ -24,11 +25,14 @@ public struct SemesterAdd {
     var creditedHours: Double?
     /// 인정학기의 출처. 영재고 AP. 폴더 이름이 된다
     var source: String?
+    /// 휴학 학기의 사유. 군휴학. 주면 휴학 학기가 되고 학기 폴더를 만들지 않는다
+    var leave: String?
 
     public func run(_ ctx: ActionContext) throws {
         var semester = Semester(id: id, device: ctx.device, at: ctx.now, year: year, term: term, start: start, end: end)
         semester.creditedHours = creditedHours
         semester.source = source
+        semester.leave = leave.map { $0.trimmingCharacters(in: .whitespaces) }
         guard term != .credited || source != nil else {
             throw ActionError.rule(String(localized: .errorCreditedNeedsSource(semester.name)))
         }
@@ -41,7 +45,7 @@ public struct SemesterAdd {
             }
             t.semesters.append(semester)
         }
-        if let folder = semester.coursesFolder {
+        if !semester.isLeave, let folder = semester.coursesFolder {
             try ctx.io(Change(.added, folder + "/")) {
                 try FileManager.default.createDirectory(at: ctx.gist.url.appending(path: folder), withIntermediateDirectories: true)
             }
