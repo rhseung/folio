@@ -5,7 +5,8 @@ import Foundation
 
 @Action(
     "course add", "과목 추가. 과목 폴더와 course.json을 만든다",
-    discussion: "강의 코드는 catalog.json에 있어야 한다. 폴더 이름은 `<코드><번호> <과목 이름>`이다.",
+    discussion:
+        "강의 코드는 catalog.json에 있어야 한다. 폴더 이름은 `<코드><번호> <과목 이름>`이다. 재수강하기로 적어 둔 학기(folio course set --retake)에 그 코드나 대체 과목 코드로 만든 과목은 처음 과목에 저절로 이어진다.",
     effect: .creates, done: "과목 '{title}'을(를) 추가했습니다",
     examples: [
         #"folio course add EC 3101 "자료 구조" --credits 3"#,
@@ -31,10 +32,17 @@ public struct CourseAdd {
         guard let semester = try semester ?? ctx.transcript().semesters.current(on: LocalDate(ctx.now, in: ctx.calendar))?.id else {
             throw ActionError.notFound(String(localized: .errorNotFoundSemester))
         }
-        try Self.create(
-            Course(
-                id: id, device: ctx.device, at: ctx.now, semesterId: semester, title: title, codes: [code], number: number,
-                credits: credits, gradingMode: mode), ctx)
+        var course = Course(
+            id: id, device: ctx.device, at: ctx.now, semesterId: semester, title: title, codes: [code], number: number,
+            credits: credits, gradingMode: mode)
+        // 재수강하기로 적어 둔 학기와 코드의 과목이면 처음 과목에 잇는다. 표기 방식이 다르면 규정에 어긋나므로 잇지 않는다.
+        if let term = try ctx.transcript().semesters.first(where: { $0.id == semester }),
+            let original = RetakePlan.original(for: course, in: term, among: try ctx.gist.allCourses(), catalog: try ctx.catalog()),
+            original.gradingMode == mode
+        {
+            course.retakeOf = original.id
+        }
+        try Self.create(course, ctx)
         ctx.made(id)
     }
 

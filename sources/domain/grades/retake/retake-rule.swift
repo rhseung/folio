@@ -47,3 +47,11 @@ public struct RetakeRule: Codable, Sendable, Equatable {
         return nil
     }
 }
+
+extension Catalog {
+    // 과목에 줄 수 있는 평어다. 재수강 과목은 상한을 넘는 평어를 내놓지 않아, 성적을 고르는 곳이 저장하기 전에 막는다.
+    public func grades(for course: Course, retake rule: RetakeRule) -> [LetterGrade] {
+        let all = grades(for: course.gradingMode)
+        return course.retakeOf == nil ? all : all.filter(rule.allows)
+    }
+}

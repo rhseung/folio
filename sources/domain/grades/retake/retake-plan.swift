@@ -23,3 +23,27 @@ public struct RetakePlan: Codable, Sendable, Equatable, Hashable {
         self.init(year: folder.year, term: folder.term, code: code.isEmpty ? nil : code)
     }
 }
+
+extension Course {
+    // 강의 코드마다의 짧은 이름이다(`EC4207`). 교차 개설 과목은 코드마다 하나씩이다.
+    public func codeTags(in catalog: Catalog) -> [String] {
+        let head = number.split(separator: "-").first.map(String.init) ?? ""
+        return codes.compactMap { id in catalog.code(id).map { $0.prefix + head } }
+    }
+}
+
+extension RetakePlan {
+    // 새로 만드는 과목 `course`가 이어질 처음 과목이다. 재수강하기로 한 학기에 그 코드(대체 과목을 적었으면 그 코드, 아니면
+    // 처음 과목의 코드)로 만든 과목이면 처음 과목에 저절로 이어서, 몇 해 뒤에 연결을 기억해 손으로 잇지 않아도 된다.
+    public static func original(for course: Course, in semester: Semester, among courses: [Course], catalog: Catalog) -> Course? {
+        let tags = Set(course.codeTags(in: catalog).map { $0.uppercased() })
+        guard !tags.isEmpty else { return nil }
+        return courses.first { original in
+            guard let plan = original.retake, plan.year == semester.year, plan.term == semester.term, original.id != course.id,
+                !courses.contains(where: { $0.retakeOf == original.id })
+            else { return false }
+            let wanted = plan.code.map { [$0.uppercased()] } ?? original.codeTags(in: catalog).map { $0.uppercased() }
+            return !tags.isDisjoint(with: wanted)
+        }
+    }
+}

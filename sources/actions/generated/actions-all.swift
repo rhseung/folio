@@ -8,6 +8,7 @@ extension Actions {
         AssignmentSave.self,
         AssignmentStatusSet.self,
         CourseAdd.self,
+        CourseExpectedReset.self,
         CourseRename.self,
         CourseSet.self,
         SemesterAdd.self,
