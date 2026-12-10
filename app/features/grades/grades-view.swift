@@ -161,7 +161,11 @@ struct GradesView: View {
                         if confirmed {
                             Text(model.confirmedGrade(c)).font(Theme.Typeface.bodyStrong)
                         } else {
-                            GradeSteps(selection: pick, grades: grades.map { ($0.id, $0.symbol, $0.points != nil) })
+                            GradePicker(
+                                selection: pick,
+                                grades: grades.map {
+                                    .init(id: $0.id, symbol: $0.symbol, scored: $0.points != nil, earns: $0.countsInCredits)
+                                })
                         }
                     }
                     .contextMenu {

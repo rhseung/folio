@@ -201,23 +201,13 @@ struct SemesterView: View {
         }
     }
 
-    @ViewBuilder func gradeMenu(_ course: Course) -> some View {
+    func gradeMenu(_ course: Course) -> some View {
         let grades = model.grades(for: course)
         let selection = Binding(get: { course.finalGrade }, set: { model.setFinalGrade($0, of: course) })
-        if grades.contains(where: { $0.points != nil }) {
-            GradeSteps(selection: selection, grades: grades.map { ($0.id, $0.symbol, $0.points != nil) })
-                .sensitive(.control)
-        } else {
-            StepToggle(
-                selection: selection,
-                options: [.init(value: nil, label: String(localized: .semesterGradeNone), tint: Theme.Palette.textTertiary)]
-                    + grades.map {
-                        .init(
-                            value: $0.id, label: $0.symbol, tint: $0.countsInCredits ? Theme.Palette.success : Theme.Palette.textSecondary)
-                    },
-                ordered: false
-            )
-            .sensitive()
-        }
+        return GradePicker(
+            selection: selection,
+            grades: grades.map { .init(id: $0.id, symbol: $0.symbol, scored: $0.points != nil, earns: $0.countsInCredits) }
+        )
+        .sensitive(.control)
     }
 }
