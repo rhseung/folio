@@ -9,6 +9,13 @@ public enum SemesterAgenda: Sendable, Equatable, Identifiable {
     // 휴학 뒤 첫 학기에는 휴학 직전 정규학기의 성적으로 장학금을 심사한다.
     case scholarshipReview(Scholarship, graded: Semester)
 
+    // 할 일이 있는 앞으로의 학기 하나다.
+    public struct Upcoming: Sendable, Equatable {
+        public var year: Int
+        public var term: Term
+        public var items: [SemesterAgenda]
+    }
+
     public var id: String {
         switch self {
         case .retake(let course, _): "retake-\(course.id)"
@@ -16,9 +23,18 @@ public enum SemesterAgenda: Sendable, Equatable, Identifiable {
         }
     }
 
+    // 화면과 CLI가 함께 쓰는 한 줄이다.
+    public var text: String {
+        switch self {
+        case .retake(let course, let code):
+            code.map { String(localized: .agendaRetakeAs(course.title, $0)) } ?? String(localized: .agendaRetake(course.title))
+        case .scholarshipReview(let scholarship, let graded): String(localized: .agendaScholarshipReview(scholarship.name, graded.name))
+        }
+    }
+
     // `year`와 `term`의 학기에 할 일이다. 아직 학기 목록에 없는 학기도 물을 수 있다.
     public static func items(year: Int, term: Term, courses: [Course], transcript: Transcript) -> [SemesterAgenda] {
-        var items: [SemesterAgenda] = courses.filter { $0.retake?.year == year && $0.retake?.term == term }
+        let items: [SemesterAgenda] = courses.filter { $0.retake?.year == year && $0.retake?.term == term }
             .sorted { $0.title < $1.title }.map { .retake(course: $0, code: $0.retake?.code) }
         guard term == .spring || term == .fall else { return items }
         let order = year * 10 + (term.folderNumber ?? 0)
@@ -33,9 +49,7 @@ public enum SemesterAgenda: Sendable, Equatable, Identifiable {
     }
 
     // 앞으로 할 일이 있는 학기를 이른 순서로 모은다. 재수강 예정 학기와 휴학 뒤 첫 정규학기다.
-    public static func upcoming(courses: [Course], transcript: Transcript, after today: LocalDate) -> [(
-        year: Int, term: Term, items: [SemesterAgenda]
-    )] {
+    public static func upcoming(courses: [Course], transcript: Transcript, after today: LocalDate) -> [Upcoming] {
         var keys = Set(courses.compactMap { c in c.retake.map { $0.year * 10 + ($0.term.folderNumber ?? 0) } })
         let terms = transcript.semesters.filter { $0.term == .spring || $0.term == .fall }.sorted { $0.order < $1.order }
         for (i, s) in terms.enumerated() where s.isLeave {
@@ -48,7 +62,7 @@ public enum SemesterAgenda: Sendable, Equatable, Identifiable {
         return keys.filter { $0 >= current }.sorted().compactMap { key in
             guard let term = Term.ordered.first(where: { $0.folderNumber == key % 10 }) else { return nil }
             let items = items(year: key / 10, term: term, courses: courses, transcript: transcript)
-            return items.isEmpty ? nil : (key / 10, term, items)
+            return items.isEmpty ? nil : Upcoming(year: key / 10, term: term, items: items)
         }
     }
 }

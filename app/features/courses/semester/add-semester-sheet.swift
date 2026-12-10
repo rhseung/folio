@@ -14,7 +14,8 @@ struct AddSemesterSheet: View {
 
     var body: some View {
         SheetForm(
-            title: String(localized: .semesterAddTitle), confirm: String(localized: .commonAdd), isDisabled: model.exists, note: model.note
+            title: String(localized: .semesterAddTitle), confirm: String(localized: .commonAdd), isDisabled: model.disabled,
+            note: model.note
         ) {
             FormRow(label: String(localized: .semesterAddYear)) {
                 NumberField(value: $model.year, in: 2000...2100, width: 88)
@@ -22,8 +23,17 @@ struct AddSemesterSheet: View {
             FormRow(label: String(localized: .semesterAddTerm)) {
                 Select(selection: $model.term, options: Term.ordered.map { ($0, $0.label) })
             }
-            FormRow(label: String(localized: .semesterStart)) { DateChip(selection: $model.start, showsTime: false) }
-            FormRow(label: String(localized: .semesterEnd), last: true) { DateChip(selection: $model.end, showsTime: false) }
+            FormRow(label: String(localized: .semesterAddLeave), detail: String(localized: .semesterAddLeaveDetail), last: false) {
+                Switch(isOn: $model.isLeave).accessibilityLabel(Text(.semesterAddLeave))
+            }
+            if model.isLeave {
+                FormRow(label: String(localized: .semesterAddLeaveReason), last: true) {
+                    InlineField(String(localized: .semesterAddLeaveReasonExample), text: $model.leaveReason)
+                }
+            } else {
+                FormRow(label: String(localized: .semesterStart)) { DateChip(selection: $model.start, showsTime: false) }
+                FormRow(label: String(localized: .semesterEnd), last: true) { DateChip(selection: $model.end, showsTime: false) }
+            }
         } onConfirm: {
             created(model.add())
             dismiss()

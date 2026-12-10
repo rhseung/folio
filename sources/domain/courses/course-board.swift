@@ -12,6 +12,9 @@ extension Exam {
 }
 
 extension CourseFile {
+    // 응시하는 시험이다. 다가오는 시험을 날짜로 고르는 곳은 이 목록에서 고른다.
+    public var sittingExams: [Exam] { exams.filter { !$0.isSkipped } }
+
     public func sessions(pointingAt note: UUID?) -> [Session] {
         guard let note else { return [] }
         return sessions.filter { $0.roughNoteId == note || $0.reviewNoteId == note }.sorted(by: Session.inOrder)

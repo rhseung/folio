@@ -1448,7 +1448,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "예시:\n  folio course set EC4207 --color teal --credits 3\n  folio course set EC4207 --icon point.3.filled.connected.trianglepath.dotted\n  folio course set EC4207 --grade A+ --instructor 김교수\n  folio course set EC4207 --reviews false\n  folio course set EC4207 --sharing-approved true\n  folio course set EC4207 --expected-grade F          성적이 나오기 전의 가정 성적\n  folio course set EC4207 --retake 2029-3:MM4402      재수강 예정 학기와 대체 과목\n  folio course set MM4402 --retake-of EC4207          재수강 과목을 처음 과목에 잇기"
+            "value": "예시:\n  folio course set EC4207 --color teal --credits 3\n  folio course set EC4207 --icon point.3.filled.connected.trianglepath.dotted\n  folio course set EC4207 --grade A+ --instructor 김교수\n  folio course set EC4207 --reviews false\n  folio course set EC4207 --sharing-approved true\n  folio course set EC4207 --expected-grade F          성적이 나오기 전의 가정 성적\n  folio course set EC4207 --retake 2029-3:MM4402      재수강 예정 학기와 대체 과목\n  folio course set EC4207 --retake-of MA2001           재수강 과목을 처음 과목에 잇기"
           }
         }
       }

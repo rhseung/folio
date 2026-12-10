@@ -29,6 +29,8 @@ struct SemesterView: View {
 
                 if let audio = model.audio { AudioTrimNotice(model: model, audio: audio) }
 
+                agenda(model.agenda(semester))
+
                 Block(
                     title: String(localized: .semesterCourses), note: String(localized: .semesterCoursesNote),
                     trailing: { Button(.semesterCoursesAdd) { addingCourse = true }.buttonStyle(.ghost) }
@@ -148,6 +150,19 @@ struct SemesterView: View {
 
     func showExams(_ course: UUID) {
         openLink(.course(course, page: .exams), course: course)
+    }
+
+    // 이 학기에 할 학사 일이다. 재수강하기로 한 과목의 수강신청과 휴학 뒤의 장학금 심사다.
+    @ViewBuilder func agenda(_ lines: [String]) -> some View {
+        if !lines.isEmpty {
+            Block(String(localized: .gradesAgenda)) {
+                Card {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
+                        CardRow(last: i == lines.count - 1) { Text(line).frame(maxWidth: .infinity, alignment: .leading) }
+                    }
+                }
+            }
+        }
     }
 
     func examsBlock(_ courses: [LoadedCourse]) -> some View {

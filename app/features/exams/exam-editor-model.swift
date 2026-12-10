@@ -35,6 +35,10 @@ final class ExamEditorModel {
         guard isNew, !draft.title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         return String(localized: .examsEditorFolderNote(MaterialIntake.examFolder(title: draft.title, among: course.file.exams)))
     }
+    var skipped: Bool {
+        get { draft.isSkipped }
+        set { draft.skipped = newValue ? true : nil }
+    }
     var namePrompt: String { String(localized: .examsEditorName) }
     var units: [(unit: FolioDomain.Unit, depth: Int)] { UnitTree.outline(course.file.units) }
 
@@ -80,7 +84,7 @@ final class ExamEditorModel {
                 ExamSet(
                     course: course.id, exam: d.id, title: .set(d.title), start: .set(d.start), end: .set(d.end),
                     location: .set(d.location), component: .set(d.componentId), scope: editedScope.map { .set($0) } ?? .keep,
-                    scopeText: .set(d.scopeText), allowed: .set(d.allowed), memo: .set(d.memo)))
+                    scopeText: .set(d.scopeText), allowed: .set(d.allowed), memo: .set(d.memo), skipped: .set(d.isSkipped)))
         return saved != nil
     }
 }

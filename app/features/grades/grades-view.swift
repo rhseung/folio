@@ -76,14 +76,24 @@ struct GradesView: View {
                                         .font(Theme.Glyph.small)
                                         .foregroundStyle(Theme.Palette.textTertiary)
                                         .rotationEffect(.degrees(open ? 90 : 0))
-                                    ViewThatFits(in: .horizontal) {
-                                        HStack(spacing: Theme.Space.s) {
-                                            Text(s.title).fontWeight(.semibold)
-                                            if inProgress { Badge(String(localized: .gradesEnrolled)) }
+                                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                                        ViewThatFits(in: .horizontal) {
+                                            HStack(spacing: Theme.Space.s) {
+                                                Text(s.title).fontWeight(.semibold)
+                                                if inProgress { Badge(String(localized: .gradesEnrolled)) }
+                                                if let leave = row.leave { Badge(leave, truncates: true) }
+                                                if let expected = row.expected { Badge(expected, tone: .info, truncates: true) }
+                                            }
+                                            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                                                Text(s.title).fontWeight(.semibold)
+                                                if inProgress { Badge(String(localized: .gradesEnrolled)) }
+                                                if let leave = row.leave { Badge(leave, truncates: true) }
+                                                if let expected = row.expected { Badge(expected, tone: .info, truncates: true) }
+                                            }
                                         }
-                                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                                            Text(s.title).fontWeight(.semibold)
-                                            if inProgress { Badge(String(localized: .gradesEnrolled)) }
+                                        if let percentile = row.percentile {
+                                            Text(percentile).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                                                .monospacedDigit()
                                         }
                                     }
                                 }
@@ -100,17 +110,17 @@ struct GradesView: View {
                         }
                         if open {
                             ForEach(row.members) { c in
-                                let grade = model.catalog.grade(c.finalGrade)
+                                let grade = model.gradeText(c)
                                 CardRow {
                                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                                         Text(c.title)
-                                        Text(c.gradingMode.label).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
+                                        Text(model.memberDetail(c)).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
                                     }
                                     .padding(.leading, Theme.Space.l + 2)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     column(c.credits.formatted(), muted: true)
-                                    column(grade?.countsInGpa == true ? c.credits.formatted() : "-", muted: true)
-                                    column(grade?.symbol ?? String(localized: .gradesInProgress), strong: grade != nil, muted: grade == nil)
+                                    column(model.countsInGpa(c) ? c.credits.formatted() : "-", muted: true)
+                                    column(grade.text, strong: grade.known, muted: !grade.known)
                                 }
                                 .transition(.opacity)
                             }
@@ -128,6 +138,8 @@ struct GradesView: View {
             }
 
             simulation(cumulative: cumulative)
+
+            GradeOutlookView(workspace: model.workspace)
         }
         .navigationTitle(.gradesTitle)
         .onChange(of: requests.expanded, initial: true) { _, id in if let id { model.expanded = id } }
@@ -140,31 +152,46 @@ struct GradesView: View {
         return Block(
             title: String(localized: .gradesSimulation), note: model.workspace.currentSemester?.title,
             trailing: {
-                if !model.expected.isEmpty { Button(.gradesSimulationReset) { model.resetPicks() }.buttonStyle(.ghost) }
+                if model.hasPicks { Button(.gradesSimulationReset) { model.resetPicks() }.buttonStyle(.ghost) }
             }
         ) {
             Card {
                 if members.isEmpty { CardRow { EmptyLine(String(localized: .gradesSimulationEmpty)) } }
                 ForEach(members) { c in
                     let pick = Binding(get: { model.pick(c) }, set: { model.setPick($0, for: c) })
-                    let grades = model.catalog.grades(for: c.gradingMode)
+                    let grades = model.gradeOptions(c)
+                    let confirmed = model.isConfirmed(c)
                     FormRow(label: c.title, detail: model.courseDetail(c)) {
-                        GradeSteps(selection: pick, grades: grades.map { ($0.id, $0.symbol, $0.points != nil) })
+                        if confirmed {
+                            Badge(model.confirmedGrade(c))
+                        } else {
+                            GradeSteps(selection: pick, grades: grades.map { ($0.id, $0.symbol, $0.points != nil) })
+                        }
                     }
                     .contextMenu {
-                        Picker(String(localized: .gradesSimulationExpectedGrade), selection: pick) {
-                            ForEach(grades) { Text($0.symbol).tag(Optional($0.id)) }
-                            Text(.gradesSimulationUndecided).tag(UUID?.none)
+                        if !confirmed {
+                            Picker(String(localized: .gradesSimulationExpectedGrade), selection: pick) {
+                                ForEach(grades) { Text($0.symbol).tag(Optional($0.id)) }
+                                Text(.gradesSimulationUndecided).tag(UUID?.none)
+                            }
+                            .pickerStyle(.inline)
                         }
-                        .pickerStyle(.inline)
-                        if !model.expected.isEmpty {
+                        if model.hasPicks {
                             Divider()
                             Button(.gradesSimulationResetAll) { model.resetPicks() }
                         }
                     }
                 }
                 FormRow(label: String(localized: .gradesSimulationTermGpa), detail: model.simulatedTermDetail) {
-                    Text(term.map(GradesModel.gpa) ?? "-").font(Theme.Typeface.figureSmall).rolling(term.map(GradesModel.gpa) ?? "-")
+                    HStack(spacing: Theme.Space.s) {
+                        if let percentile = model.simulatedPercentile {
+                            Text(.gradesPercentileValue(percentile)).font(Theme.Typeface.caption).foregroundStyle(
+                                Theme.Palette.textSecondary
+                            )
+                            .monospacedDigit()
+                        }
+                        Text(term.map(GradesModel.gpa) ?? "-").font(Theme.Typeface.figureSmall).rolling(term.map(GradesModel.gpa) ?? "-")
+                    }
                 }
                 FormRow(
                     label: String(localized: .gradesSimulationCumulativeGpa),

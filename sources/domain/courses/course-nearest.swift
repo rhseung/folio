@@ -19,7 +19,7 @@ public enum CourseNearest: Equatable, Sendable {
         let overdue = open.filter { $0 < now }.count
         let due = { (day: Int) in open.filter { $0 >= now && dueDays($0) == day }.count }
         let next = file.nextClass(after: now, suggested: planned)?.date
-        let exam = file.exams.compactMap(\.start).filter { days($0) >= 0 && ($0 > now || days($0) > 0) }.min().map(days)
+        let exam = file.sittingExams.compactMap(\.start).filter { days($0) >= 0 && ($0 > now || days($0) > 0) }.min().map(days)
 
         if ongoing {
             self = .ongoing

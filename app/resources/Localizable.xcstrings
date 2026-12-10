@@ -27533,6 +27533,853 @@
           }
         }
       }
+    },
+    "grades.outlook.term": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "grades.retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강"
+          }
+        }
+      }
+    },
+    "grades.retake.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 전과 후의 누적 평점"
+          }
+        }
+      }
+    },
+    "grades.retake.first-grade": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 성적 %@"
+          }
+        }
+      }
+    },
+    "grades.retake.linked": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@(으)로 재수강"
+          }
+        }
+      }
+    },
+    "grades.retake.planned": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 예정 %@"
+          }
+        }
+      }
+    },
+    "grades.retake.planned-as": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 예정 %1$@, 대체 과목 %2$@"
+          }
+        }
+      }
+    },
+    "grades.retake.after-known": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 성적 %@"
+          }
+        }
+      }
+    },
+    "grades.retake.after-assumed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@를 받는다고 본 예상"
+          }
+        }
+      }
+    },
+    "grades.retake.becomes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 뒤"
+          }
+        }
+      }
+    },
+    "grades.retake.too-high": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 성적이 재수강할 수 있는 성적(C0 이하나 U)이 아닙니다"
+          }
+        }
+      }
+    },
+    "grades.retake.over-cap": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 성적은 B+를 넘을 수 없습니다"
+          }
+        }
+      }
+    },
+    "grades.retake.mode-differs": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 과목과 성적 표기 방식이 달라 재수강으로 인정되지 않습니다"
+          }
+        }
+      }
+    },
+    "grades.retake-of": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 재수강"
+          }
+        }
+      }
+    },
+    "grades.replaced-by": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 성적 %1$@, %2$@의 성적으로 계산"
+          }
+        }
+      }
+    },
+    "grades.what-if": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성적별 비교"
+          }
+        }
+      }
+    },
+    "grades.what-if.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 과목의 성적에 따른 이번 학기와 누적 평점"
+          }
+        }
+      }
+    },
+    "grades.what-if.grade": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성적"
+          }
+        }
+      }
+    },
+    "grades.what-if.term": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "학기"
+          }
+        }
+      }
+    },
+    "grades.what-if.total": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "누적"
+          }
+        }
+      }
+    },
+    "grades.percentile": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백분위"
+          }
+        }
+      }
+    },
+    "grades.what-if.now": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금"
+          }
+        }
+      }
+    },
+    "grades.what-if.failing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 미달"
+          }
+        }
+      }
+    },
+    "grades.what-if.can-retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 가능"
+          }
+        }
+      }
+    },
+    "grades.percentile-value": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백분위 %@"
+          }
+        }
+      }
+    },
+    "grades.expected-gpa": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예상 %@"
+          }
+        }
+      }
+    },
+    "grades.expected-grade": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예상 %@"
+          }
+        }
+      }
+    },
+    "grades.leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴학, %@"
+          }
+        }
+      }
+    },
+    "grades.simulation.confirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확정 %@"
+          }
+        }
+      }
+    },
+    "grades.scholarships": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금"
+          }
+        }
+      }
+    },
+    "grades.scholarships.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "받는 장학금과 유지 조건을 적어 두면 학기마다 기준을 채웠는지 보입니다"
+          }
+        }
+      }
+    },
+    "grades.scholarship.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금 추가"
+          }
+        }
+      }
+    },
+    "grades.scholarship.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금 지우기"
+          }
+        }
+      }
+    },
+    "grades.scholarship.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름"
+          }
+        }
+      }
+    },
+    "grades.scholarship.name-example": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "국가우수장학금(이공계)"
+          }
+        }
+      }
+    },
+    "grades.scholarship.min-gpa": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "학기 평점 기준"
+          }
+        }
+      }
+    },
+    "grades.scholarship.either-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "평점과 백분위를 둘 다 켜면 하나만 채워도 됩니다"
+          }
+        }
+      }
+    },
+    "grades.scholarship.min-percentile": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "학기 백분위 기준"
+          }
+        }
+      }
+    },
+    "grades.scholarship.min-credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최소 이수학점"
+          }
+        }
+      }
+    },
+    "grades.scholarship.min-credits-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "학점을 받은 과목만 셉니다"
+          }
+        }
+      }
+    },
+    "grades.scholarship.max-failures": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미달 한도"
+          }
+        }
+      }
+    },
+    "grades.scholarship.max-failures-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미달이 이 횟수에 이르면 자격을 잃습니다"
+          }
+        }
+      }
+    },
+    "grades.scholarship.failures-of": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미달 %1$lld/%2$lld회"
+          }
+        }
+      }
+    },
+    "grades.scholarship.failures": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미달 %lld회"
+          }
+        }
+      }
+    },
+    "grades.scholarship.lost": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자격 상실, %@"
+          }
+        }
+      }
+    },
+    "grades.scholarship.at-risk": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, 예상대로면 자격 상실"
+          }
+        }
+      }
+    },
+    "grades.scholarship.short-grade": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "평점 미달"
+          }
+        }
+      }
+    },
+    "grades.scholarship.short-credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이수학점 미달"
+          }
+        }
+      }
+    },
+    "grades.scholarship.pass": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "충족"
+          }
+        }
+      }
+    },
+    "grades.scholarship.expected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예상: %@"
+          }
+        }
+      }
+    },
+    "grades.scholarship.term-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "평점 %1$@, 백분위 %2$@, %3$@학점"
+          }
+        }
+      }
+    },
+    "grades.scholarship.rule-gpa": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "평점 %@ 이상"
+          }
+        }
+      }
+    },
+    "grades.scholarship.rule-percentile": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백분위 %@ 이상"
+          }
+        }
+      }
+    },
+    "grades.scholarship.rule-or": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " 또는 "
+          }
+        }
+      }
+    },
+    "grades.scholarship.rule-credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@학점 이상"
+          }
+        }
+      }
+    },
+    "grades.scholarship.rule-none": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "조건 없음"
+          }
+        }
+      }
+    },
+    "grades.agenda": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞으로 할 일"
+          }
+        }
+      }
+    },
+    "grades.agenda.leave-one": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴학 %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "grades.agenda.leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴학 %1$@부터 %2$@까지, %3$@"
+          }
+        }
+      }
+    },
+    "course.edit.retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강"
+          }
+        }
+      }
+    },
+    "course.edit.retake-none": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "없음"
+          }
+        }
+      }
+    },
+    "course.edit.retake-option": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "course.edit.retake-of": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 듣는 과목"
+          }
+        }
+      }
+    },
+    "course.edit.retake-of-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 과목이 재수강이면 처음 과목을 고릅니다. 성적은 B+까지 받습니다"
+          }
+        }
+      }
+    },
+    "course.edit.retake-plan": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 예정"
+          }
+        }
+      }
+    },
+    "course.edit.retake-plan-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 과목을 나중에 다시 듣기로 했으면 켭니다. 그 학기에 할 일로 보입니다"
+          }
+        }
+      }
+    },
+    "course.edit.retake-term": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예정 학기"
+          }
+        }
+      }
+    },
+    "course.edit.retake-code": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대체 과목 코드"
+          }
+        }
+      }
+    },
+    "course.edit.retake-code-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "같은 과목이 열리지 않을 때만 적습니다"
+          }
+        }
+      }
+    },
+    "semester.add.leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴학 학기"
+          }
+        }
+      }
+    },
+    "semester.add.leave-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과목과 평점이 없는 학기로 적어 둡니다"
+          }
+        }
+      }
+    },
+    "semester.add.leave-reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사유"
+          }
+        }
+      }
+    },
+    "semester.add.leave-reason-example": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "군휴학"
+          }
+        }
+      }
+    },
+    "semester.add.leave-note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴학 학기는 폴더를 만들지 않습니다"
+          }
+        }
+      }
+    },
+    "exams.editor.skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응시하지 않음"
+          }
+        }
+      }
+    },
+    "exams.editor.skipped-detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다가오는 시험과 공부 계획에서 뺍니다. 끄면 계획이 그대로 돌아옵니다"
+          }
+        }
+      }
+    },
+    "exams.skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응시하지 않음"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

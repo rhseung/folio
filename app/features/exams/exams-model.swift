@@ -62,7 +62,9 @@ final class ExamsModel {
     }
 
     func pastLine(_ exam: Exam) -> String {
-        ([exam.start.map { CourseFile.day($0, calendar: workspace.calendar) }].compactMap(\.self) + [pastFacts(exam)].filter { !$0.isEmpty })
+        ((exam.isSkipped ? [String(localized: .examsSkipped)] : [])
+            + [exam.start.map { CourseFile.day($0, calendar: workspace.calendar) }].compactMap(\.self)
+            + [pastFacts(exam)].filter { !$0.isEmpty })
             .joined(separator: ", ")
     }
 

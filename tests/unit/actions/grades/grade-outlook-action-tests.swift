@@ -8,8 +8,8 @@ import Testing
 
 // 재수강, 가정 성적, 장학금, 휴학 학기, 응시하지 않는 시험의 액션이다. 성적은 모두 지어낸 것이다.
 struct GradeOutlookActionTests {
-    static let graphTheory = UUID(uuidString: "C0000000-0000-4000-8000-000000000002")!
-    static let fall = UUID(uuidString: "5E4F1A00-0000-4000-8000-000000000003")!
+    static let graphTheory = ActionTests.graphTheory
+    static let fall = UUID(uuidString: "5E4F1A00-0000-4000-8000-000000000003") ?? UUID()
     let device = UUID()
     let now = Date(timeIntervalSince1970: 1_790_000_000)
     let gist: GISTStore
@@ -21,11 +21,9 @@ struct GradeOutlookActionTests {
         let (device, now) = (device, now)
         let setup = ActionContext(gist: gist, device: device, now: now)
         var catalog = try setup.catalog()
-        let points: [(String, Double?, Bool)] = [
-            ("A0", 4, true), ("B+", 3.5, true), ("B0", 3, true), ("C+", 2.5, true), ("C0", 2, true), ("F", 0, false),
-        ]
+        let points: [(String, Double)] = [("A0", 4), ("B+", 3.5), ("B0", 3), ("C+", 2.5), ("C0", 2), ("F", 0)]
         let added = points.map {
-            LetterGrade(device: device, at: now, symbol: $0.0, points: $0.1, countsInGpa: $0.1 != nil, countsInCredits: $0.2)
+            LetterGrade(device: device, at: now, symbol: $0.0, points: $0.1, countsInGpa: true, countsInCredits: $0.0 != "F")
         }
         catalog.letterGrades = added
         let code = CourseCode(device: device, at: now, prefix: "MM")
@@ -46,7 +44,8 @@ struct GradeOutlookActionTests {
     func course(_ id: UUID) throws -> Course { try ActionContext(gist: gist, device: device).file(id).course }
 
     @Test func aPlannedRetakeLinksTheCourseMadeInThatTermAndCapsItsGrade() throws {
-        try run(CourseSet(course: Self.graphTheory, [.finalGrade(grades["F"]), .retake(RetakePlan(year: 2029, term: .fall, code: "MM4402"))]))
+        try run(
+            CourseSet(course: Self.graphTheory, [.finalGrade(grades["F"]), .retake(RetakePlan(year: 2029, term: .fall, code: "MM4402"))]))
         let later = try #require(try run(SemesterAdd(year: 2029, term: .fall)).made)
         // 대체 과목의 코드로 그 학기에 만든 과목은 처음 과목에 이어진다. 다른 코드의 과목은 이어지지 않는다.
         let again = try #require(try run(CourseAdd(code: math, number: "4402-01", title: "그래프 이론", semester: later)).made)

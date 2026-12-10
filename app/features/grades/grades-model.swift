@@ -27,8 +27,6 @@ final class GradesModel {
     var targetProgram: UUID? { didSet { if targetProgram != oldValue { remainingCredits = nil } } }
     var remainingCredits: Double?
     var expanded: UUID?
-    // nil 값은 "미정"을 뜻하며 고르지 않은 것과 다르다.
-    var expected: [UUID: UUID?] = [:]
 
     init(workspace: Workspace) { self.workspace = workspace }
 
@@ -49,10 +47,17 @@ final class GradesModel {
         let members: [Course]
         let enrolled: Double
         let inProgress: Bool
+        // 가정 성적까지 넣은 평점이다. 확정 평점과 같으면 nil이다.
+        var expected: String?
+        var percentile: String?
+        var leave: String?
     }
 
     var catalog: Catalog { workspace.catalog }
-    var courses: [Course] { workspace.allCourses }
+    // 평점은 재수강으로 밀려난 성적을 뺀 목록으로 센다. 과목을 늘어놓을 때는 파일의 성적 그대로인 `listed`를 쓴다.
+    var courses: [Course] { workspace.settledCourses }
+    var listed: [Course] { workspace.allCourses }
+    var expectedCourses: [Course] { workspace.expectedCourses }
     var semesters: [Semester] { workspace.transcript.semesters.sorted { $0.order < $1.order } }
     var programs: [StudentProgram] { workspace.transcript.graduation.programs }
     var cumulative: GPACalculator.Summary { GPACalculator.cumulative(semesters: semesters, courses: courses, catalog: catalog) }
@@ -129,39 +134,87 @@ final class GradesModel {
     // MARK: Semesters
 
     var semesterRows: [SemesterRow] {
-        semesters.reversed().map { s in
+        let (courses, expected, rule) = (courses, expectedCourses, workspace.transcript.percentile)
+        return semesters.reversed().map { s in
             let sum = GPACalculator.semester(s, courses: courses, catalog: catalog)
-            let members = courses.filter { $0.semesterId == s.id }.sorted { $0.title < $1.title }
+            let guess = GPACalculator.semester(s, courses: expected, catalog: catalog)
+            let members = listed.filter { $0.semesterId == s.id }.sorted { $0.title < $1.title }
             let enrolled = members.map(\.credits).reduce(0, +)
             return SemesterRow(
                 semester: s, summary: sum, members: members, enrolled: enrolled,
-                inProgress: s.term != .credited && sum.gpa == nil && sum.totalCredits == 0 && enrolled > 0)
+                inProgress: s.term != .credited && sum.gpa == nil && sum.totalCredits == 0 && enrolled > 0,
+                expected: guess.gpa != sum.gpa ? guess.gpa.map { String(localized: .gradesExpectedGpa(GPACalculator.label($0))) } : nil,
+                percentile: s.term == .credited
+                    ? nil
+                    : (sum.gpa ?? guess.gpa).map {
+                        String(localized: .gradesPercentileValue(PercentileRule.label(rule.percentile(gpa: $0))))
+                    },
+                leave: s.leave.map { String(localized: .gradesLeave($0)) })
         }
     }
+
+    // 과목 줄의 성적 칸이다. 재수강으로 밀려난 성적은 R이고, 성적이 없는 과목은 가정 성적을 예상으로 적는다.
+    func gradeText(_ c: Course) -> (text: String, known: Bool) {
+        if let standing = standings[c.id], case .replaced = standing { return (LetterGrade.replaced.symbol, true) }
+        if let grade = catalog.grade(c.finalGrade) { return (grade.symbol, true) }
+        if let guess = catalog.grade(c.expectedGrade) { return (String(localized: .gradesExpectedGrade(guess.symbol)), false) }
+        return (String(localized: .gradesInProgress), false)
+    }
+
+    private var standings: [UUID: RetakeStanding] { RetakeStanding.standings(of: listed, catalog: catalog) }
+
+    // 과목 이름 아래의 줄이다. 평가 방식에 재수강 사정을 잇는다.
+    func memberDetail(_ c: Course) -> String {
+        var parts = [c.gradingMode.label]
+        if case .replaced(let by) = standings[c.id], let other = listed.first(where: { $0.id == by }) {
+            let first = catalog.grade(c.finalGrade)?.symbol ?? "-"
+            parts.append(String(localized: .gradesReplacedBy(first, other.title)))
+        } else if let original = c.retakeOf.flatMap({ id in listed.first { $0.id == id } }) {
+            parts.append(String(localized: .gradesRetakeOf(original.title)))
+        } else if let plan = c.retake {
+            parts.append(String(localized: .gradesRetakePlanned(GradeOutlookModel.term(plan.year, plan.term))))
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    func countsInGpa(_ c: Course) -> Bool { standings[c.id] == nil && catalog.grade(c.finalGrade)?.countsInGpa == true }
 
     func toggle(_ semester: UUID) { expanded = expanded == semester ? nil : semester }
 
     // MARK: Simulation
 
     var currentMembers: [Course] {
-        workspace.currentSemester.map { s in courses.filter { $0.semesterId == s.id }.sorted { $0.title < $1.title } } ?? []
+        workspace.currentSemester.map { s in listed.filter { $0.semesterId == s.id }.sorted { $0.title < $1.title } } ?? []
     }
 
-    func pick(_ course: Course) -> UUID? { expected[course.id] ?? course.finalGrade }
+    // 가정 성적은 과목에 저장한다. 다른 기기와 CLI의 평점도 같은 가정으로 계산되고, 확정 성적과 섞이지 않는다.
+    func pick(_ course: Course) -> UUID? { course.finalGrade ?? course.expectedGrade }
 
-    // `.some`으로 넣어야 고른 "미정"이 남는다. 그냥 nil을 넣으면 고른 것이 지워진다.
-    func setPick(_ grade: UUID?, for course: Course) { expected[course.id] = .some(grade) }
+    // 성적이 나온 과목은 가정할 것이 없다.
+    func isConfirmed(_ course: Course) -> Bool { course.finalGrade != nil }
 
-    func resetPicks() { expected = [:] }
+    func setPick(_ grade: UUID?, for course: Course) {
+        guard course.finalGrade == nil, grade != course.expectedGrade else { return }
+        workspace.run(CourseSet(course: course.id, [.expectedGrade(grade)]))
+    }
+
+    var hasPicks: Bool { currentMembers.contains { $0.finalGrade == nil && $0.expectedGrade != nil } }
+
+    func resetPicks() { if let s = workspace.currentSemester { workspace.run(CourseExpectedReset(semester: s.id)) } }
+
+    // 재수강 과목은 상한을 넘는 평어를 내놓지 않는다.
+    func gradeOptions(_ course: Course) -> [LetterGrade] { catalog.grades(for: course, retake: workspace.transcript.retake) }
+
+    func confirmedGrade(_ course: Course) -> String {
+        String(localized: .gradesSimulationConfirmed(catalog.grade(course.finalGrade)?.symbol ?? "-"))
+    }
 
     func courseDetail(_ c: Course) -> String {
         String(localized: .gradesSimulationCourseDetail(c.credits.formatted(), c.gradingMode.label))
     }
 
     var simulatedTerm: GPACalculator.Summary? {
-        workspace.currentSemester.map {
-            GPACalculator.semester($0, courses: GPACalculator.simulate(expected, courses: courses), catalog: catalog)
-        }
+        workspace.currentSemester.map { GPACalculator.semester($0, courses: expectedCourses, catalog: catalog) }
     }
 
     var simulatedTermDetail: String? {
@@ -173,7 +226,11 @@ final class GradesModel {
     }
 
     var simulatedTotal: GPACalculator.Summary {
-        GPACalculator.cumulative(semesters: semesters, courses: GPACalculator.simulate(expected, courses: courses), catalog: catalog)
+        GPACalculator.cumulative(semesters: semesters, courses: expectedCourses, catalog: catalog)
+    }
+
+    var simulatedPercentile: String? {
+        simulatedTerm?.gpa.map { PercentileRule.label(workspace.transcript.percentile.percentile(gpa: $0)) }
     }
 
     var simulatedChange: Double? {
@@ -185,11 +242,10 @@ final class GradesModel {
 
     var points: [Point] {
         let recorded = Self.points(GPACalculator.trend(semesters: semesters, courses: courses, catalog: catalog))
-        guard !expected.isEmpty else { return recorded }
+        let expected = expectedCourses
+        guard expected != courses else { return recorded }
         let known = Dictionary(keepingFirst: recorded.map { ($0.id, $0.gpa) })
-        return Self.points(
-            GPACalculator.trend(semesters: semesters, courses: GPACalculator.simulate(expected, courses: courses), catalog: catalog)
-        ).map { p in
+        return Self.points(GPACalculator.trend(semesters: semesters, courses: expected, catalog: catalog)).map { p in
             var p = p
             p.simulated = known[p.id].map { abs($0 - p.gpa) >= 0.0005 } ?? true
             return p

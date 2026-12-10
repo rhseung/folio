@@ -165,7 +165,7 @@ final class CourseModel {
     }
 
     func nextExam(_ file: CourseFile) -> (exam: Exam, start: Date)? {
-        let coming = file.exams.compactMap { exam in exam.start.map { (exam, $0) } }.filter { $0.1 > workspace.now }
+        let coming = file.sittingExams.compactMap { exam in exam.start.map { (exam, $0) } }.filter { $0.1 > workspace.now }
         return coming.min { $0.1 < $1.1 }.map { (exam: $0.0, start: $0.1) }
     }
 
@@ -267,7 +267,7 @@ final class CourseModel {
         let nextClass = file.nextClass(after: now, suggested: suggested.map { [$0.suggestion.date] } ?? []).map {
             (date: $0.date, subject: $0.session.flatMap { file.subject(of: $0) })
         }
-        let nextExam = file.exams.compactMap { e in e.start.map { (e, $0) } }.filter { $0.1 > now }.min { $0.1 < $1.1 }
+        let nextExam = file.sittingExams.compactMap { e in e.start.map { (e, $0) } }.filter { $0.1 > now }.min { $0.1 < $1.1 }
         let nextDue = file.assignments.compactMap { a in a.due.map { (a, $0) } }
             .filter { $0.1 > now && $0.0.status.isOpen }.min { $0.1 < $1.1 }
         let ready = study.flatMap { s in s.nextExam(now: now, calendar: workspace.calendar).map { s.readiness(for: $0) } }

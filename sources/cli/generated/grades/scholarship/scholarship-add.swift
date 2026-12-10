@@ -11,7 +11,7 @@ extension GeneratedCommands {
             정규학기(봄, 가을)마다 조건을 심사한다. 평점 기준과 백분위 기준을 둘 다 주면 하나만 채워도 된다. 이수학점은 학점을 받은 과목만 센다. 미달 한도에 이르면 자격을 잃는다.
 
             예시:
-              folio scholarship add \"국가우수장학금(이공계)\" --min-gpa 3.5 --min-percentile 87 --min-credits 12 --max-failures 2
+              folio scholarship add \"성적 우수 장학금\" --min-gpa 3.5 --min-percentile 87 --min-credits 12 --max-failures 2
             """)
         @OptionGroup var g: GlobalOptions
         @Argument(help: "장학금 이름") var name: String

@@ -29,7 +29,7 @@ public enum NotificationPlan {
                 }
             }
 
-            for exam in file.exams {
+            for exam in file.sittingExams {
                 guard let start = exam.start else { continue }
                 if eve.on, let minute = eve.minute {
                     out.append(

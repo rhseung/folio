@@ -236,6 +236,13 @@ private struct Builder {
             try run(CourseSet(course: course, fields: [.instructors(instructors), .categories([category.id])]), at: setup)
         }
         try run(CourseSet(course: linearAlgebra, fields: [.finalGrade(grades[1].id)]), at: at(6, 30, 12))
+        // 지어낸 장학금, 휴학 학기, 가정 성적, 재수강 예정이다. 성적 화면의 성적별 비교, 재수강, 장학금, 할 일 블록이 비지 않는다.
+        try run(ScholarshipAdd(name: "성적 우수 장학금", minGPA: 3.5, minPercentile: 87, minCredits: 3, maxFailures: 2), at: setup)
+        try run(SemesterAdd(year: 2027, term: .spring, leave: "군휴학"), at: setup)
+        try run(
+            CourseSet(
+                course: physics, fields: [.expectedGrade(grades[8].id), .retake(RetakePlan(year: 2027, term: .fall, code: "PS1103"))]),
+            at: setup)
         try gradeBook(graph, at: setup)
 
         var held: [UUID: [Date: UUID]] = [:]

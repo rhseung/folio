@@ -4367,6 +4367,39 @@
           }
         }
       }
+    },
+    "agenda.retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 수강신청: %@"
+          }
+        }
+      }
+    },
+    "agenda.retake-as": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 수강신청: %1$@, 대체 과목 %2$@"
+          }
+        }
+      }
+    },
+    "agenda.scholarship-review": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금 심사: %1$@, %2$@ 성적으로"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

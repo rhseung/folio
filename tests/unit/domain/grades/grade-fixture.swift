@@ -19,7 +19,10 @@ struct GradeFixture {
         ])
     }()
 
-    func grade(_ symbol: String) -> UUID { catalog.letterGrades.first { $0.symbol == symbol }!.id }
+    func grade(_ symbol: String) -> UUID {
+        guard let grade = catalog.letterGrades.first(where: { $0.symbol == symbol }) else { preconditionFailure("평어 \(symbol)") }
+        return grade.id
+    }
 
     func semester(_ year: Int, _ term: Term, leave: String? = nil) -> Semester {
         var s = Semester(device: device, at: now, year: year, term: term)

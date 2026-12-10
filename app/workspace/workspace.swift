@@ -234,6 +234,9 @@ final class Workspace {
     }
 
     var allCourses: [Course] { courses.map(\.file.course) }
+    // 평점을 세는 과목 목록이다. 재수강으로 밀려난 성적은 R이고, `expected`는 가정 성적까지 넣는다.
+    var settledCourses: [Course] { GPACalculator.settled(allCourses, catalog: catalog) }
+    var expectedCourses: [Course] { GPACalculator.settled(allCourses, catalog: catalog, expected: true) }
 
     func ongoingClass(at now: Date) -> TodaySummary.OngoingClass? {
         TodaySummary.ongoingClass(in: currentCourses.map(\.file), at: now, calendar: calendar)
