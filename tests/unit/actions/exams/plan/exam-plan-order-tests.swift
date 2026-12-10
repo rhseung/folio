@@ -142,12 +142,12 @@ struct ExamPlanOrderTests {
         try plan.run(ExamPlanMake(course: course, exam: plan.exam, end: day(12, 8)), at: now)
         #expect(try plan.planned().plan.contains { $0.id == again && $0.day == day(12, 3) })
 
-        // 다른 과목의 노트나 시험 날은 받지 않는다.
+        // 다른 과목의 노트나 시험 날 뒤는 받지 않는다.
         #expect(throws: ActionError.self) {
             try plan.run(ExamPlanPlace(course: course, exam: plan.exam, note: UUID(), stage: .read, day: day(12, 3)), at: now)
         }
         #expect(throws: ActionError.self) {
-            try plan.run(ExamPlanPlace(course: course, exam: plan.exam, note: plan.hall, stage: .read, day: day(12, 14)), at: now)
+            try plan.run(ExamPlanPlace(course: course, exam: plan.exam, note: plan.hall, stage: .read, day: day(12, 15)), at: now)
         }
     }
 
@@ -156,8 +156,8 @@ struct ExamPlanOrderTests {
         #expect(throws: ActionError.self) { try order([solve.id]) }
         #expect(throws: ActionError.self) { try order([solve.id], after: read.id, before: read.id) }
         #expect(throws: ActionError.self) { try order([solve.id], after: solve.id) }
-        // 시험 날과 그 뒤로는 옮기지 못한다.
-        #expect(throws: ActionError.self) { try order([solve.id], position: 1, day: day(12, 14)) }
+        // 시험 날 뒤로는 옮기지 못한다.
+        #expect(throws: ActionError.self) { try order([solve.id], position: 1, day: day(12, 15)) }
         #expect(try stage(plan.hall, .solve).order == nil)
     }
 }

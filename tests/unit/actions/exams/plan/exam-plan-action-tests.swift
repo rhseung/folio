@@ -168,7 +168,7 @@ struct ExamPlanActionTests {
         #expect(try planned().planPeriod == ExamPlanPeriod(start: Self.day(12, 8), end: Self.day(12, 12)))
     }
 
-    @Test func itemsMoveOnlyToDaysFromTodayToTheExamEve() throws {
+    @Test func itemsMoveOnlyToDaysFromTodayToTheExamDay() throws {
         try run(ExamPlanMake(course: Self.course, exam: exam), at: Self.at(12, 8))
         let solve = try item(.note(hall, .solve))
         func move(to day: LocalDate, at now: Date) throws {
@@ -176,8 +176,12 @@ struct ExamPlanActionTests {
         }
         try move(to: Self.day(12, 13), at: Self.at(12, 9))
         #expect(try item(.note(hall, .solve)).day == Self.day(12, 13))
-        // 시험 날과 그 뒤, 지난 날로는 옮기지 못하고 항목은 제자리에 있다.
-        #expect(throws: ActionError.self) { try move(to: Self.day(12, 14), at: Self.at(12, 9)) }
+        // 시험 날에도 둘 수 있다. 저녁 시험은 그날 낮에 공부한다.
+        try move(to: Self.day(12, 14), at: Self.at(12, 9))
+        #expect(try item(.note(hall, .solve)).day == Self.day(12, 14))
+        try move(to: Self.day(12, 13), at: Self.at(12, 9))
+        // 시험 날 뒤와 지난 날로는 옮기지 못하고 항목은 제자리에 있다.
+        #expect(throws: ActionError.self) { try move(to: Self.day(12, 15), at: Self.at(12, 9)) }
         #expect(throws: ActionError.self) { try move(to: Self.day(12, 20), at: Self.at(12, 9)) }
         #expect(throws: ActionError.self) { try move(to: Self.day(12, 8), at: Self.at(12, 9)) }
         #expect(try item(.note(hall, .solve)).day == Self.day(12, 13))
@@ -208,9 +212,11 @@ struct ExamPlanActionTests {
             try run(ExamPlanAdvance(course: Self.course, exam: exam, items: [read.id]), at: Self.at(12, 10, 3))
         }
 
-        // 시험 전날의 항목은 더 미룰 수 없다.
+        // 시험 전날의 항목은 시험 날로 미뤄지고, 시험 날의 항목은 더 미룰 수 없다.
         try run(ExamPlanMove(course: Self.course, exam: exam, items: [solve.id], day: Self.day(12, 13)), at: Self.at(12, 9))
         #expect(try item(.note(hall, .solve)).postponedFrom == nil)
+        try run(ExamPlanPostpone(course: Self.course, exam: exam, items: [solve.id]), at: Self.at(12, 9))
+        #expect(try item(.note(hall, .solve)).day == Self.day(12, 14))
         #expect(throws: ActionError.self) {
             try run(ExamPlanPostpone(course: Self.course, exam: exam, items: [solve.id]), at: Self.at(12, 9))
         }
@@ -261,7 +267,7 @@ struct ExamPlanActionTests {
             try run(ExamPlanRestore(course: Self.course, exam: exam, items: [read.id]), at: Self.at(12, 8))
         }
         #expect(throws: ActionError.self) {
-            try run(ExamPlanRestore(course: Self.course, exam: exam, items: [solve.id], day: Self.day(12, 14)), at: Self.at(12, 8))
+            try run(ExamPlanRestore(course: Self.course, exam: exam, items: [solve.id], day: Self.day(12, 15)), at: Self.at(12, 8))
         }
         try run(ExamPlanRestore(course: Self.course, exam: exam, items: [solve.id], day: Self.day(12, 11)), at: Self.at(12, 8))
         var restored = try planned().plan.first { $0.id == solve.id }

@@ -60,9 +60,17 @@ private struct PlanGraphLine: View {
                 }
                 .accessibilityValue(Text(model.spoken(row)))
         case .exam(let exam):
-            HStack(spacing: Theme.Space.s) {
-                Text(model.examLabel(exam)).font(Theme.Typeface.bodyStrong).lineLimit(1)
-                Badge(String(localized: .planGraphExam), tone: .danger)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                HStack(spacing: Theme.Space.s) {
+                    Text(model.examLabel(exam)).font(Theme.Typeface.bodyStrong).lineLimit(1)
+                    Badge(String(localized: .planGraphExam), tone: .danger)
+                    if let time = model.examTime(exam) {
+                        Text(time).font(Theme.Typeface.caption).monospacedDigit().foregroundStyle(Theme.Palette.textSecondary)
+                    }
+                }
+                if let free = model.examFree(exam) {
+                    Text(free).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary)
+                }
             }
             .padding(.vertical, Theme.Space.m)
             .padding(.leading, Theme.Inset.row.leading)

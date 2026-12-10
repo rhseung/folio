@@ -231,11 +231,11 @@ struct ExamPlanTests {
         #expect(period.fitted(before: day(12, 4), from: day(12, 10)) == ExamPlanPeriod(start: day(12, 3), end: day(12, 3), after: .mock))
     }
 
-    @Test func itemsCanSitFromTodayToTheDayBeforeTheExam() {
+    @Test func itemsCanSitFromTodayToTheExamDay() {
         let day = PlanCourse.day
-        #expect(Exam.planDays(today: day(12, 11), examDay: day(12, 14)) == [day(12, 11), day(12, 12), day(12, 13)])
-        // 시험 날과 그 뒤에는 옮길 날이 없다.
-        #expect(Exam.planDays(today: day(12, 14), examDay: day(12, 14)).isEmpty)
+        #expect(Exam.planDays(today: day(12, 11), examDay: day(12, 14)) == [day(12, 11), day(12, 12), day(12, 13), day(12, 14)])
+        // 시험 날에는 그날만 남고, 그 뒤에는 옮길 날이 없다.
+        #expect(Exam.planDays(today: day(12, 14), examDay: day(12, 14)) == [day(12, 14)])
         #expect(Exam.planDays(today: day(12, 20), examDay: day(12, 14)).isEmpty)
 
         // 새벽 3:59는 아직 12/11의 공부일이고 4:00부터 12/12다.
@@ -244,7 +244,7 @@ struct ExamPlanTests {
             course.study(now: now).planDays(of: exam, settings: Settings(), calendar: PlanCourse.calendar)
         }
         #expect(days(course.exam, at: PlanCourse.at(12, 12, 3, 59)).first == day(12, 11))
-        #expect(days(course.exam, at: PlanCourse.at(12, 12, 4, 0)) == [day(12, 12), day(12, 13)])
+        #expect(days(course.exam, at: PlanCourse.at(12, 12, 4, 0)) == [day(12, 12), day(12, 13), day(12, 14)])
         var undated = course.exam
         undated.start = nil
         #expect(days(undated, at: PlanCourse.at(12, 12)).isEmpty)
