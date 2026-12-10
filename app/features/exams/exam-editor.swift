@@ -50,8 +50,15 @@ struct ExamEditor: View {
                         TextField(String(localized: .examsEditorLocationExample), text: $model.draft.location).pill(
                             width: Theme.Size.textField)
                     }
-                    FormRow(label: String(localized: .examsEditorAllowed), last: true) {
+                    FormRow(label: String(localized: .examsEditorAllowed), last: model.isNew) {
                         InlineField(String(localized: .examsEditorAllowedExample), text: $model.draft.allowed)
+                    }
+                    if !model.isNew {
+                        FormRow(
+                            label: String(localized: .examsEditorSkipped), detail: String(localized: .examsEditorSkippedDetail), last: true
+                        ) {
+                            Switch(isOn: $model.skipped).accessibilityLabel(Text(.examsEditorSkipped))
+                        }
                     }
                 }
             }

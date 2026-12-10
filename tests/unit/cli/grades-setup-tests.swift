@@ -385,4 +385,34 @@ struct GradesSetupTests {
         #expect(h.cli(["course", "list"], gist: gist).out.contains("EC4207"))
         #expect(h.cli(["component", "list", "EC4207"], gist: gist).out.contains("███░░░░░░░ 30%"))
     }
+
+    // 장학금과 가정 성적의 명령을 액션과 견준다. 같은 폴더의 두 사본에 돌려 같은 파일이 나오는지 본다.
+    func agree(_ args: [String], _ action: some Action, after setup: [any Action] = []) throws {
+        let copies = try (0..<2).map { _ in try Harness.fixtureCopy() }
+        for gist in copies { for step in setup { try h.direct(step, gist: gist) } }
+        let r = h.cli(args + ["--yes"], gist: copies[0])
+        #expect(r.code == 0, "\(args): \(r.err)")
+        try h.direct(action, gist: copies[1])
+        let files = try copies.map { try Harness.files($0) }
+        #expect(files[0].keys.sorted() == files[1].keys.sorted())
+        for (path, data) in files[0] where Harness.canonical(files[1][path]) != Harness.canonical(data) {
+            Issue.record("\(args): \(path) differs")
+        }
+    }
+
+    @Test func settingAndRemovingAScholarshipMatchTheActions() throws {
+        let added = ScholarshipAdd(name: "이공계", minGPA: 3.5, minCredits: 12, maxFailures: 2)
+        try agree(
+            ["scholarship", "set", "이공계", "--min-percentile", "87", "--max-failures", "none", "--rename", "국가우수"],
+            ScholarshipSet(name: "이공계", rename: .set("국가우수"), minPercentile: .set(87), maxFailures: .set(nil)), after: [added])
+        try agree(["scholarship", "rm", "이공계"], ScholarshipRemove(name: "이공계"), after: [added])
+    }
+
+    @Test func resettingExpectedGradesMatchesTheAction() throws {
+        let grade = LetterGrade(device: h.device, at: h.now, symbol: "B0", points: 3, countsInGpa: true, countsInCredits: true)
+        let setup: [any Action] = [
+            CatalogSet(catalog: Catalog(letterGrades: [grade])), CourseSet(course: Harness.graphTheory, [.expectedGrade(grade.id)]),
+        ]
+        try agree(["course", "expected-reset", "2026-3"], CourseExpectedReset(semester: nil), after: setup)
+    }
 }

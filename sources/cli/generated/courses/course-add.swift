@@ -8,7 +8,7 @@ import Foundation
 extension GeneratedCommands {
     struct CourseAdd: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "add", abstract: "과목 추가. 과목 폴더와 course.json을 만든다", discussion: """
-            강의 코드는 catalog.json에 있어야 한다. 폴더 이름은 `<코드><번호> <과목 이름>`이다.
+            강의 코드는 catalog.json에 있어야 한다. 폴더 이름은 `<코드><번호> <과목 이름>`이다. 재수강하기로 적어 둔 학기(folio course set --retake)에 그 코드나 대체 과목 코드로 만든 과목은 처음 과목에 저절로 이어진다.
 
             예시:
               folio course add EC 3101 \"자료 구조\" --credits 3

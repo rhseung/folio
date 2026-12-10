@@ -36,6 +36,17 @@ extension Course {
                 guard let cat = w.catalog, let g = c.finalGrade else { return true }
                 return cat.grades(for: c.gradingMode).contains { $0.id == g }
             },
+            Check("Course.expectedGrade", String(localized: .ruleCourseExpectedGrade)) { c, _, w in
+                guard let cat = w.catalog, let g = c.expectedGrade else { return true }
+                return cat.grades(for: c.gradingMode).contains { $0.id == g }
+            },
+            // 처음 과목과 견주는 검사(처음 성적, 표기 방식)는 다른 과목 파일이 있어야 해서 `CourseSet`이 한다.
+            Check("Course.retakeCap", String(localized: .ruleCourseRetakeCap)) { c, _, w in
+                guard c.retakeOf != nil, let catalog = w.catalog else { return true }
+                let rule = w.transcript?.retake ?? RetakeRule()
+                return rule.allows(catalog.grade(c.finalGrade)) && rule.allows(catalog.grade(c.expectedGrade))
+            },
+            Check("Course.retakeSelf", String(localized: .ruleCourseRetakeSelf)) { c, _ in c.retakeOf != c.id },
             Check("Course.targetGrade", String(localized: .ruleCourseTargetGrade)) { c, _, w in
                 guard let cat = w.catalog, let g = c.targetGrade else { return true }
                 return cat.grades(for: c.gradingMode).contains { $0.id == g }
@@ -280,6 +291,9 @@ extension Transcript: Document {
                 let last = s.weekCount ?? Int.max
                 return [s.midtermWeek, s.finalWeek].compactMap { $0 }.allSatisfy { (1...last).contains($0) }
             }
+            Check("Semester.leave", String(localized: .ruleSemesterLeave)) { s, _ in
+                s.leave.map { s.term != .credited && !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? true
+            }
             Check("Semester.creditedHours", String(localized: .ruleSemesterCreditedHours)) { s, _ in (s.creditedHours ?? 0) >= 0 }
             Check("Semester.source", String(localized: .ruleSemesterSource)) { s, _ in
                 s.source.map { s.term == .credited && StandardLayout.isCreditedSourceName($0) } ?? true
@@ -290,6 +304,15 @@ extension Transcript: Document {
             let credited = t.semesters.filter { $0.term == .credited && $0.source != nil }
             return credited.filter { s in credited.contains { $0.id != s.id && $0.source == s.source } }
                 .map { ($0.id, String(localized: .ruleTranscriptCreditedSources($0.source ?? ""))) }
+        }
+        Rule("Transcript.scholarships", String(localized: .ruleTranscriptScholarships)) { t, _ in
+            Set(t.scholarships.map(\.name)).count == t.scholarships.count
+                && t.scholarships.allSatisfy { s in
+                    !s.name.isEmpty && s.minCredits >= 0 && (s.minGPA ?? 0) >= 0 && (s.minPercentile ?? 0) >= 0 && (s.maxFailures ?? 1) >= 1
+                }
+        }
+        Rule("Transcript.retake", String(localized: .ruleTranscriptRetake)) { t, _ in
+            t.retake.eligibleMaxPoints >= 0 && t.retake.capPoints >= 0 && t.percentile.perPoint >= 0
         }
         Rule("Transcript.targetGPA", String(localized: .ruleTranscriptTargetGpa)) { t, w in
             t.targetGPA.map { $0 >= 0 && $0 <= (w.catalog?.maxPoints ?? Catalog.defaultMaxPoints) } ?? true

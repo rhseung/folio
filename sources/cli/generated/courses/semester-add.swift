@@ -11,6 +11,7 @@ extension GeneratedCommands {
             예시:
               folio semester add 2027 spring --start 2027-03-02 --end 2027-06-18
               folio semester add 2024 credited --source \"군 복무\" --credited-hours 9 --dry-run  인정학기
+              folio semester add 2027 spring --leave 군휴학  휴학 학기
             """)
         @OptionGroup var g: GlobalOptions
         @Option(name: .customLong("id"), help: .hidden) var id: UUID?
@@ -20,6 +21,7 @@ extension GeneratedCommands {
         @Option(help: ArgumentHelp("종강일", valueName: "date")) var end: LocalDate?
         @Option(help: "인정학기의 인정 학점") var creditedHours: Double?
         @Option(help: "인정학기의 출처. 영재고 AP. 폴더 이름이 된다") var source: String?
+        @Option(help: "휴학 학기의 사유. 군휴학. 주면 휴학 학기가 되고 학기 폴더를 만들지 않는다") var leave: String?
 
         func run() throws {
             let ctx = try CLI.context(g)
@@ -30,7 +32,8 @@ extension GeneratedCommands {
                 start: start,
                 end: end,
                 creditedHours: creditedHours,
-                source: source
+                source: source,
+                leave: leave
             )
             try perform(spec: action, g, ctx: ctx)
         }

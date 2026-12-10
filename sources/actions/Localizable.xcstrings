@@ -2772,6 +2772,72 @@
           }
         }
       }
+    },
+    "error.scholarship-exists": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금 '%@'은(는) 이름이 비었거나 이미 있습니다"
+          }
+        }
+      }
+    },
+    "error.not-found.scholarship": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금 '%@'을(를) 찾지 못했습니다"
+          }
+        }
+      }
+    },
+    "error.retake-not-found": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 듣는 처음 과목을 찾지 못했습니다"
+          }
+        }
+      }
+    },
+    "error.retake-original-too-high": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과목 '%@'의 성적은 재수강할 수 있는 성적(기본 C0 이하나 U)이 아닙니다"
+          }
+        }
+      }
+    },
+    "error.retake-over-cap": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과목 '%@'은(는) 재수강 과목이라 성적이 재수강 상한(기본 B+)을 넘을 수 없습니다"
+          }
+        }
+      }
+    },
+    "error.retake-mode-differs": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "과목 '%@'은(는) 재수강 과목이라 처음 과목과 성적 표기 방식이 같아야 합니다"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

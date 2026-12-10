@@ -71,7 +71,9 @@ final class SemesterModel {
 
     func examLine(_ item: ExamItem) -> String { item.course.title + ", " + DateTimeText.date(item.start, calendar: workspace.calendar) }
 
-    func daysLeft(_ item: ExamItem) -> Int? { item.start > workspace.now ? workspace.days(to: item.start) : nil }
+    func daysLeft(_ item: ExamItem) -> Int? {
+        item.start > workspace.now && !item.exam.isSkipped ? workspace.days(to: item.start) : nil
+    }
 
     var urgency: UrgencySettings { workspace.settings.urgency }
 
@@ -188,7 +190,7 @@ final class SemesterModel {
 
     func stats(_ s: Semester) -> [StatGroup.Item] {
         let courses = courses(in: s)
-        let summary = GPACalculator.semester(s, courses: workspace.allCourses, catalog: workspace.catalog)
+        let summary = GPACalculator.semester(s, courses: workspace.settledCourses, catalog: workspace.catalog)
         let credits = courses.map(\.file.course.credits).reduce(0, +)
         return [
             .init(title: String(localized: .semesterStatCourses), value: String(localized: .semesterStatCourseCount(courses.count))),
@@ -205,6 +207,12 @@ final class SemesterModel {
         ]
     }
 
+    func agenda(_ s: Semester) -> [String] {
+        (s.leave.map { [String(localized: .gradesLeave($0))] } ?? [])
+            + SemesterAgenda.items(year: s.year, term: s.term, courses: workspace.allCourses, transcript: workspace.transcript)
+            .map(\.text)
+    }
+
     func detail(_ course: LoadedCourse) -> String {
         ([course.codeLine(workspace)] + course.factChips(workspace)).filter { !$0.isEmpty }.joined(separator: ", ")
     }
@@ -219,7 +227,8 @@ final class SemesterModel {
 
     func adminFiles(_ s: Semester) -> [URL] { workspace.gist?.adminFiles(of: s) ?? [] }
 
-    func grades(for course: Course) -> [LetterGrade] { workspace.catalog.grades(for: course.gradingMode) }
+    // 재수강 과목은 상한을 넘는 평어를 내놓지 않는다.
+    func grades(for course: Course) -> [LetterGrade] { workspace.catalog.grades(for: course, retake: workspace.transcript.retake) }
 
     func setFinalGrade(_ grade: UUID?, of course: Course) {
         workspace.run(CourseSet(course: course.id, [.finalGrade(grade)]))

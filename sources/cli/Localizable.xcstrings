@@ -1448,7 +1448,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "예시:\n  folio course set EC4207 --color teal --credits 3\n  folio course set EC4207 --icon point.3.filled.connected.trianglepath.dotted\n  folio course set EC4207 --grade A+ --instructor 김교수\n  folio course set EC4207 --reviews false\n  folio course set EC4207 --sharing-approved true"
+            "value": "예시:\n  folio course set EC4207 --color teal --credits 3\n  folio course set EC4207 --icon point.3.filled.connected.trianglepath.dotted\n  folio course set EC4207 --grade A+ --instructor 김교수\n  folio course set EC4207 --reviews false\n  folio course set EC4207 --sharing-approved true\n  folio course set EC4207 --expected-grade F          성적이 나오기 전의 가정 성적\n  folio course set EC4207 --retake 2029-3:MM4402      재수강 예정 학기와 대체 과목\n  folio course set EC4207 --retake-of MA2001           재수강 과목을 처음 과목에 잇기"
           }
         }
       }
@@ -6388,6 +6388,336 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld번 %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "scholarship.abstract": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금: 유지 조건, 학기마다의 기준 충족 여부, 미달 횟수"
+          }
+        }
+      }
+    },
+    "course.set.help-expected-grade": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성적이 나오기 전에 넣어 보는 가정 성적. none이면 지운다"
+          }
+        }
+      }
+    },
+    "course.set.help-retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 예정 학기와 대체 과목 코드. 2029-3 또는 2029-3:MM4402. none이면 지운다"
+          }
+        }
+      }
+    },
+    "course.set.help-retake-of": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 과목이 다시 듣는 처음 과목. none이면 지운다"
+          }
+        }
+      }
+    },
+    "course.set.retake-unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 학기 '%@'을(를) 읽지 못했습니다. 2029-3이나 2029-3:MM4402처럼 씁니다"
+          }
+        }
+      }
+    },
+    "transcript.grade-expected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예상 %@"
+          }
+        }
+      }
+    },
+    "transcript.grade-replaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ → R"
+          }
+        }
+      }
+    },
+    "transcript.retake-planned": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 예정 %@"
+          }
+        }
+      }
+    },
+    "gpa.header.percentile": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백분위"
+          }
+        }
+      }
+    },
+    "gpa.header.expected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예상 GPA"
+          }
+        }
+      }
+    },
+    "semester.list.leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴학(%@)"
+          }
+        }
+      }
+    },
+    "semester.show.agenda": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "  할 일"
+          }
+        }
+      }
+    },
+    "semester.show.retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 수강신청: %@"
+          }
+        }
+      }
+    },
+    "semester.show.retake-as": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강 수강신청: %1$@ (대체 과목 %2$@)"
+          }
+        }
+      }
+    },
+    "semester.show.scholarship-review": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금 심사: %1$@, %2$@ 성적으로"
+          }
+        }
+      }
+    },
+    "scholarship.list.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "적어 둔 장학금이 없습니다"
+          }
+        }
+      }
+    },
+    "scholarship.list.failures-of": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미달 %1$lld/%2$lld회"
+          }
+        }
+      }
+    },
+    "scholarship.list.failures": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미달 %lld회"
+          }
+        }
+      }
+    },
+    "scholarship.list.header.verdict": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "심사"
+          }
+        }
+      }
+    },
+    "scholarship.list.pass": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "충족"
+          }
+        }
+      }
+    },
+    "scholarship.list.short-grade": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "평점 미달"
+          }
+        }
+      }
+    },
+    "scholarship.list.short-credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이수학점 미달"
+          }
+        }
+      }
+    },
+    "scholarship.list.expected": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(예상)"
+          }
+        }
+      }
+    },
+    "course.what-if.header.grade": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성적"
+          }
+        }
+      }
+    },
+    "course.what-if.header.semester": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "학기 GPA"
+          }
+        }
+      }
+    },
+    "course.what-if.header.cumulative": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "누적 GPA"
+          }
+        }
+      }
+    },
+    "course.what-if.header.scholarship": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장학금"
+          }
+        }
+      }
+    },
+    "course.what-if.header.retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재수강"
+          }
+        }
+      }
+    },
+    "course.what-if.failing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미달: %@"
+          }
+        }
+      }
+    },
+    "course.what-if.can-retake": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가능"
           }
         }
       }

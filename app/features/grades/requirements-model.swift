@@ -20,7 +20,8 @@ final class RequirementsModel {
     typealias GroupCard = (group: String, rows: [CategoryTreeRow])
 
     var catalog: Catalog { workspace.requirementCatalog }
-    var courses: [Course] { workspace.allCourses }
+    // 재수강으로 밀려난 성적은 학점으로 세지 않는다.
+    var courses: [Course] { workspace.settledCourses }
     var rule: GraduationRule { workspace.transcript.graduation }
     var audit: RequirementAudit { RequirementAudit(courses: courses, semesters: workspace.transcript.semesters, catalog: catalog) }
     var credits: [UUID: CategoryCredits] { GPACalculator.categoryCredits(courses: courses, catalog: catalog) }

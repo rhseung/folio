@@ -60,6 +60,9 @@ struct HelpExampleTests {
             people: [Person(device: h.device, at: h.now, name: "김교수")])
         try h.direct(CatalogSet(catalog: catalog), gist: gist)
 
+        try h.direct(
+            ScholarshipAdd(name: "국가우수장학금(이공계)", minGPA: 3.5, minPercentile: 87, minCredits: 12, maxFailures: 2), gist: gist)
+
         try Harness.unfile(
             Course(
                 device: h.device, at: h.now, semesterId: UUID(uuidString: "5E4F1A00-0000-4000-8000-000000000003")!,

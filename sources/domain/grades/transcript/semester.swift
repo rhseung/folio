@@ -17,6 +17,8 @@ public struct Semester: Entity {
     public var memo: String
     public var midtermWeek: Int?
     public var finalWeek: Int?
+    // 휴학한 학기의 사유다("군휴학"). 값이 있으면 휴학 학기이고 과목과 평점이 없다.
+    public var leave: String?
 
     public init(
         id: UUID = NewID.make("semester"), device: DeviceID, at date: Date,
@@ -44,6 +46,11 @@ public struct Semester: Entity {
     public var examWeeks: Set<Int> {
         Set([midtermWeek ?? defaultExamWeeks?.midterm, finalWeek ?? defaultExamWeeks?.final].compactMap { $0 })
     }
+
+    public var isLeave: Bool { leave != nil }
+
+    // 장학금과 평점 기준을 심사하는 학기다. 계절학기, 인정학기, 휴학 학기는 아니다.
+    public var isRegular: Bool { (term == .spring || term == .fall) && !isLeave }
 
     public var folder: SemesterFolder? {
         SemesterFolder(year: year, term: term)

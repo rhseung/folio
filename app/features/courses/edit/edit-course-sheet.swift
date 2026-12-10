@@ -38,6 +38,33 @@ struct EditCourseSheet: View {
                 }
             }
             ClassTimesBlock(schedule: $model.schedule, newTime: model.workspace.settings.newClassTime)
+            Block(String(localized: .courseEditRetake)) {
+                Card {
+                    if model.showsRetakeOf {
+                        FormRow(label: String(localized: .courseEditRetakeOf), detail: String(localized: .courseEditRetakeOfDetail)) {
+                            Select(selection: $model.retakeOf, options: model.retakeOptions)
+                        }
+                    }
+                    FormRow(
+                        label: String(localized: .courseEditRetakePlan), detail: String(localized: .courseEditRetakePlanDetail),
+                        last: !model.plansRetake
+                    ) {
+                        Switch(isOn: $model.plansRetake).accessibilityLabel(Text(.courseEditRetakePlan))
+                    }
+                    if model.plansRetake {
+                        FormRow(label: String(localized: .courseEditRetakeTerm)) {
+                            NumberField(value: $model.retakeYear, in: 2000...2100, width: 88)
+                            Select(selection: $model.retakeTerm, options: model.retakeTerms)
+                        }
+                        FormRow(
+                            label: String(localized: .courseEditRetakeCode), detail: String(localized: .courseEditRetakeCodeDetail),
+                            last: true
+                        ) {
+                            TextField("MM4402", text: $model.retakeCode).pill(width: Theme.Size.codeField)  // strings: data, 과목 코드의 예시
+                        }
+                    }
+                }
+            }
             Block(String(localized: .courseEditManage)) {
                 Card {
                     FormRow(label: String(localized: .courseInfoPeople)) {

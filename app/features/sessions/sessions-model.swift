@@ -36,7 +36,10 @@ final class SessionsModel {
 
     func nextExam(_ file: CourseFile, now: Date? = nil) -> String? {
         let now = now ?? workspace.now
-        guard let exam = file.exams.filter({ ($0.start ?? .distantPast) > now }).min(by: { $0.start! < $1.start! }),
+        guard
+            let exam = file.sittingExams.filter({ ($0.start ?? .distantPast) > now }).min(by: {
+                ($0.start ?? .distantFuture) < ($1.start ?? .distantFuture)
+            }),
             let days = examDays(exam, now: now)
         else { return nil }
         return String(localized: .sessionsNextExam(exam.title, DateTimeText.dday(days: days)))

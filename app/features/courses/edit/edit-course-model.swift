@@ -19,6 +19,11 @@ final class EditCourseModel {
     var reviews: Bool
     var sharingApproved: Bool
     var schedule: [ClassTime]
+    var retakeOf: UUID?
+    var plansRetake: Bool
+    var retakeYear: Int
+    var retakeTerm: Term
+    var retakeCode: String
 
     init(workspace: Workspace, course: LoadedCourse) {
         self.workspace = workspace
@@ -36,7 +41,31 @@ final class EditCourseModel {
         reviews = c.reviews != false
         sharingApproved = c.sharingApproved == true
         schedule = c.schedule
+        retakeOf = c.retakeOf
+        plansRetake = c.retake != nil
+        retakeYear = c.retake?.year ?? workspace.calendar.component(.year, from: workspace.now) + 1
+        retakeTerm = c.retake?.term ?? workspace.semesters.first { $0.id == c.semesterId }?.term ?? .fall
+        retakeCode = c.retake?.code ?? ""
     }
+
+    private var retake: RetakePlan? {
+        let code = retakeCode.trimmingCharacters(in: .whitespaces)
+        return plansRetake ? RetakePlan(year: retakeYear, term: retakeTerm, code: code.isEmpty ? nil : code) : nil
+    }
+
+    // 이 과목이 다시 듣는 처음 과목으로 고를 수 있는 과목이다. 다른 학기의 과목만 내놓는다.
+    var retakeOptions: [(UUID?, String)] {
+        let own = course.file.course.semesterId
+        let others = workspace.allCourses.filter { $0.id != course.id && $0.semesterId != own }.sorted { $0.title < $1.title }
+        return [(UUID?.none, String(localized: .courseEditRetakeNone))]
+            + others.map { c in
+                let term = workspace.semesters.first { $0.id == c.semesterId }?.title
+                return (Optional(c.id), term.map { String(localized: .courseEditRetakeOption(c.title, $0)) } ?? c.title)
+            }
+    }
+
+    var showsRetakeOf: Bool { retakeOptions.count > 1 }
+    var retakeTerms: [(Term, String)] { Term.ordered.map { ($0, $0.label) } }
 
     var draft: Course {
         var c = course.file.course
@@ -54,6 +83,7 @@ final class EditCourseModel {
                 [
                     .credits($0), .gradingMode(mode), .instructors(people), .categories(categories),
                     .color(color), .icon(icon), .schedule(schedule), .reviews(reviews), .sharingApproved(sharingApproved),
+                    .retakeOf(retakeOf), .retake(retake),
                 ])
         }
     }

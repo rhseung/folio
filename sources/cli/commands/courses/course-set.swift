@@ -20,6 +20,11 @@ extension CourseCommand {
         @Option(help: ArgumentHelp(String(localized: .courseSetHelpReviews))) var reviews: Toggle?
         @Option(help: ArgumentHelp(String(localized: .courseSetHelpSharingApproved))) var sharingApproved: Toggle?
         @Option(help: ArgumentHelp(String(localized: .courseSetHelpGrade), valueName: "grade")) var grade: String?
+        @Option(help: ArgumentHelp(String(localized: .courseSetHelpExpectedGrade), valueName: "grade")) var expectedGrade: String?
+        @Option(help: ArgumentHelp(String(localized: .courseSetHelpRetake), valueName: "semester[:code]")) var retake: String?
+        @Option(
+            help: ArgumentHelp(String(localized: .courseSetHelpRetakeOf), valueName: "course"), completion: .custom(Complete.courses))
+        var retakeOf: String?
         @Option(help: ArgumentHelp(String(localized: .courseSetHelpInstructor), valueName: "name")) var instructor: [String] = []
         @Option(help: ArgumentHelp(String(localized: .courseSetHelpCategory), valueName: "category")) var category: [String] = []
 
@@ -43,6 +48,16 @@ extension CourseCommand {
             if let reviews { fields.append(.reviews(reviews.value)) }
             if let sharingApproved { fields.append(.sharingApproved(sharingApproved.value)) }
             if let grade { fields.append(.finalGrade(grade == "none" ? nil : try r.letterGrade(grade).id)) }
+            if let expectedGrade {
+                fields.append(.expectedGrade(expectedGrade == "none" ? nil : try r.letterGrade(expectedGrade).id))
+            }
+            if let retake {
+                guard retake == "none" || RetakePlan(retake) != nil else {
+                    throw CLIError(exit: .usage, message: String(localized: .courseSetRetakeUnknown(retake)))
+                }
+                fields.append(.retake(RetakePlan(retake)))
+            }
+            if let retakeOf { fields.append(.retakeOf(retakeOf == "none" ? nil : try r.course(retakeOf).id)) }
             if !instructor.isEmpty { fields.append(.instructors(try instructor.clearing.map { try r.person($0).id })) }
             if !category.isEmpty { fields.append(.categories(try category.clearing.map { try r.category($0).id })) }
             guard !fields.isEmpty else { throw CLIError(exit: .usage, message: String(localized: .courseSetNothingToChange)) }

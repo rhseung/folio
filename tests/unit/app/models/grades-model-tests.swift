@@ -50,19 +50,88 @@ struct GradesModelTests {
         #expect(rows.contains { $0.semester.id == creditedTerm && $0.enrolled == 3 && !$0.inProgress })
     }
 
-    @Test func aPickedUndecidedGradeStaysAPick() throws {
+    // 가정 성적은 과목에 저장되고 확정 성적과 따로 센다.
+    @Test func anExpectedGradeIsStoredOnTheCourseAndKeptApartFromTheFinalGrade() throws {
         let model = GradesModel(workspace: try workspace())
-        let course = try #require(model.currentMembers.first)
+        var course = try #require(model.currentMembers.first)
         let a = try #require(model.catalog.letterGrades.first { $0.symbol == "A0" })
-        #expect(model.simulatedTermDetail == "성적을 고르면 계산합니다")
+        #expect(model.simulatedTermDetail == "성적을 고르면 계산합니다" && !model.hasPicks)
         model.setPick(a.id, for: course)
-        #expect(model.pick(course) == a.id)
+        course = try #require(model.currentMembers.first { $0.id == course.id })
+        #expect(course.expectedGrade == a.id && course.finalGrade == nil && model.pick(course) == a.id && model.hasPicks)
         #expect(model.simulatedTerm?.gpa == 4)
         #expect(model.simulatedTermDetail == "유효 \(course.credits.formatted())학점")
-        model.setPick(nil, for: course)
-        #expect(model.expected.count == 1 && model.pick(course) == nil)
+        // 확정 평점은 그대로 비어 있고, 학기 줄은 예상 평점과 백분위(55 + 4 × 10)를 따로 적는다.
+        let row = try #require(model.semesterRows.first { $0.semester.id == course.semesterId })
+        #expect(row.summary.gpa == nil && row.expected == "예상 4.000" && row.percentile == "백분위 95.0")
+        #expect(model.gradeText(course).text == "예상 A0" && !model.gradeText(course).known)
+
         model.resetPicks()
-        #expect(model.expected.isEmpty)
+        course = try #require(model.currentMembers.first { $0.id == course.id })
+        #expect(course.expectedGrade == nil && !model.hasPicks)
+        // 성적이 나온 과목은 가정 성적을 받지 않는다.
+        model.workspace.run(CourseSet(course: course.id, [.finalGrade(a.id)]))
+        course = try #require(model.currentMembers.first { $0.id == course.id })
+        model.setPick(nil, for: course)
+        #expect(model.isConfirmed(course) && model.pick(course) == a.id && model.confirmedGrade(course) == "확정 A0")
+    }
+
+    // 재수강으로 이어진 과목은 처음 성적이 R로 보이고, 성적을 고르는 칸은 B+ 위를 내놓지 않는다.
+    @Test func aRetakeShowsRAndCapsItsGradeOptions() throws {
+        let workspace = try fixtureWorkspace()
+        var catalog = workspace.catalog
+        catalog.letterGrades = [grade("A0", 4), grade("B+", 3.5), grade("B0", 3), grade("F", 0)]
+        catalog.letterGrades[3].countsInCredits = false
+        let code = CourseCode(device: device, at: .now, prefix: "MM")
+        catalog.codes.append(code)
+        workspace.saveCatalog(catalog)
+        let model = GradesModel(workspace: workspace)
+        let symbol = { (s: String) in catalog.letterGrades.first { $0.symbol == s }?.id }
+        let first = try #require(model.currentMembers.first)
+        workspace.run(
+            CourseSet(course: first.id, [.finalGrade(symbol("F")), .retake(RetakePlan(year: 2029, term: .fall, code: "MM4402"))]))
+        let later = try #require(workspace.run(SemesterAdd(year: 2029, term: .fall))?.made)
+        let again = try #require(workspace.run(CourseAdd(code: code.id, number: "4402-01", title: "다시", semester: later))?.made)
+        var retake = try #require(model.listed.first { $0.id == again })
+        #expect(retake.retakeOf == first.id)
+        #expect(model.gradeOptions(retake).map(\.symbol) == ["B+", "B0", "F"])
+        #expect(model.memberDetail(retake).hasSuffix("\(first.title)의 재수강"))
+
+        workspace.run(CourseSet(course: again, [.finalGrade(symbol("B+"))]))
+        retake = try #require(model.listed.first { $0.id == again })
+        let original = try #require(model.listed.first { $0.id == first.id })
+        #expect(model.gradeText(original).text == "R" && !model.countsInGpa(original) && model.countsInGpa(retake))
+        #expect(model.memberDetail(original).contains("처음 성적 F"))
+
+        let outlook = GradeOutlookModel(workspace: workspace)
+        let line = try #require(outlook.retakes.first)
+        #expect(line.title == first.title && line.afterDetail == "재수강 성적 B+" && line.warning == nil)
+    }
+
+    @Test func scholarshipsAndLeaveTermsShowOnTheOutlook() throws {
+        let workspace = try workspace()
+        let outlook = GradeOutlookModel(workspace: workspace)
+        #expect(outlook.scholarships.isEmpty && outlook.agenda.isEmpty && outlook.leaves == nil)
+        let sheet = ScholarshipSheetModel(workspace: workspace, scholarship: nil)
+        #expect(sheet.disabled)
+        sheet.name = "이공계"
+        sheet.usesGPA = true
+        sheet.limitsFailures = true
+        #expect(!sheet.disabled && sheet.apply())
+        let line = try #require(outlook.scholarships.first)
+        #expect(line.rule == "평점 3.5 이상, 12학점 이상" && line.failures == "미달 0/2회")
+        // 같은 이름은 다시 넣을 수 없다.
+        let again = ScholarshipSheetModel(workspace: workspace, scholarship: nil)
+        again.name = "이공계"
+        #expect(again.disabled && again.note != nil)
+
+        workspace.run(SemesterAdd(year: 2027, term: .spring, leave: "군휴학"))
+        workspace.run(SemesterAdd(year: 2027, term: .fall, leave: "군휴학"))
+        #expect(outlook.leaves == "휴학 2027 봄학기부터 2027 가을학기까지, 군휴학")
+        // 휴학 뒤 첫 학기인 2028 봄에 장학금을 심사한다.
+        #expect(outlook.agenda.map(\.title) == ["2028 봄학기"])
+        #expect(outlook.agenda.first?.lines == ["장학금 심사: 이공계, 2026 가을 성적으로"])
+        #expect(outlook.whatIf.isEmpty == outlook.whatIfOptions.isEmpty)
     }
 
     @Test func theTrendAxisStaysSmallAndForward() {

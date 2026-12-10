@@ -86,6 +86,7 @@ folio/
 - 파일 밖에서 쓰는 타입 하나에 파일 하나를 두고, 파일 이름은 타입 이름 전체의 케밥 케이스다(`NoteFigureAdd`: `note-figure-add.swift`). Swift가 한 모듈 안에 같은 파일 이름을 두 번 받지 않아서, 폴더가 이름의 앞부분을 말해도 파일 이름을 줄이지 않는다. 그 파일 안에서만 쓰는 `private` 조각과 한 값의 `extension`은 그 값의 파일에 둔다(`one-type-per-file`).
 - 액션은 `sources/actions/<영역>/[<대상>/]<타입 이름 케밥>.swift`다(`action-path`). 영역은 타입 이름의 앞 낱말로 영역 이름표(`sources/tools/lint/area.swift`)에서 정하고, 대상 폴더는 영역에 파일이 20개를 넘을 때만 이름의 낱말로 둔다(`notes/figure/note-figure-add.swift`). 여러 액션이 함께 쓰는 도우미는 그 영역 폴더의 이름 있는 파일(`notes/note-lookup.swift`)에, 모든 액션의 바탕은 `actions/` 바로 아래에, 읽기의 바탕은 `actions/query/`에 둔다. 읽기 선언(`@Query`)도 같은 규칙이다. CLI의 손 명령은 `sources/cli/commands/<영역>/`에 같은 모양으로 두고, 하위 명령마다 `extension <상위 명령> { struct … }` 파일 하나다.
 - 계산 로직(환산 점수, GPA, 단원 준비, 우선순위)은 순수 함수로 만들고 단위 테스트를 붙인다.
+- 평점, 학점, 졸업 요건은 과목 목록을 그대로 세지 않고 `GPACalculator.settled`를 거친 목록으로 센다. 재수강으로 이어진 두 과목 가운데 하나만 들고(밀려난 쪽은 계산할 때만 R이 된다), `expected: true`면 성적이 없는 과목에 가정 성적(`Course.expectedGrade`)을 넣는다. 확정 평점과 예상 평점은 이 두 목록으로 따로 낸다.
 - Claude 호출은 `FolioAI`의 프로토콜 뒤에 둔다. 테스트에서는 가짜 프로바이더를 쓴다.
 
 ### 레이어
@@ -238,7 +239,7 @@ PageHeader(title: String(localized: .sessionsAdd))   // String을 받는 API
 ```text
 Me/GIST/
   .folio/
-    transcript.json            # 학기 목록(인정학기와 그 출처 포함), 학점 규칙, 목표
+    transcript.json            # 학기 목록(인정학기와 그 출처, 휴학 학기 포함), 학점 규칙, 재수강 규정, 백분위 식, 장학금, 목표
     catalog.json               # 강의 코드, 세부 분류, 평어, 교수 정보
     settings.json              # 전역 설정
     chats/                     # 과목 밖 Claude 대화(오늘, 성적 같은 화면에서 연 패널)
@@ -372,4 +373,4 @@ Me/GIST/
 미결정 사항은 해당 기능 이슈의 `정할 것` 절에 있다. 정해지기 전까지 지킬 것:
 
 - 학업 외 폴더와 `2026-2`의 경진대회 자료(#106): 정리 도구는 이 항목을 건드리지 않는다.
-- GIST 학칙의 재수강 처리, 졸업 평점 산정, 우등 졸업 기준(#123): 계산 규칙은 설정값으로 두고 하드코딩하지 않는다.
+- GIST 학칙의 졸업 평점 산정, 우등 졸업 기준(#123): 계산 규칙은 설정값으로 두고 하드코딩하지 않는다. 재수강은 정해졌다(#701). 규정값(재수강할 수 있는 성적, 재수강 성적의 상한)은 `transcript.json`의 `retake`에 있고 기본값은 `RetakeRule`이다. 평점은 재수강으로 밀려난 성적을 뺀 목록(`GPACalculator.settled`)으로만 센다.

@@ -7,7 +7,9 @@ import Foundation
 
 extension GeneratedCommands {
     struct GPAShow: ParsableCommand {
-        static let configuration = CommandConfiguration(commandName: "gpa", abstract: "학기별 학점과 GPA, 누적과 전공", discussion: """
+        static let configuration = CommandConfiguration(commandName: "gpa", abstract: "학기별 학점과 GPA, 백분위, 누적과 전공", discussion: """
+            재수강으로 다른 학기의 성적이 대신 드는 과목은 세지 않는다. 가정 성적(folio course set --expected-grade)을 넣은 과목이 있으면 그것까지 넣은 예상 GPA를 따로 적는다.
+
             예시:
               folio gpa
               folio gpa --json
