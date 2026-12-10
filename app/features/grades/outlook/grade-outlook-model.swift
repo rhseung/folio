@@ -88,19 +88,25 @@ final class GradeOutlookModel {
         let total: String
         let percentile: String
         let failing: String?
-        let canRetake: Bool
-        let isNow: Bool
+        // 성적 아래에 적는 한 줄이다. 지금 성적인지, 미달하는 장학금, 재수강할 수 있는지다.
+        let note: String?
     }
 
     var whatIf: [WhatIfLine] {
         guard let id = whatIfCourse, let course = courses.first(where: { $0.id == id }) else { return [] }
         let now = course.finalGrade ?? course.expectedGrade
         return GradeWhatIf.rows(course: id, courses: courses, transcript: transcript, catalog: catalog).map { row in
-            WhatIfLine(
+            let failing = row.failing.isEmpty ? nil : row.failing.map(\.name).joined(separator: ", ")
+            let notes = [
+                row.grade.id == now ? String(localized: .gradesWhatIfNow) : nil,
+                failing.map { String(localized: .gradesWhatIfFailing($0)) },
+                row.canRetake ? String(localized: .gradesWhatIfCanRetake) : nil,
+            ]
+            .compactMap { $0 }
+            return WhatIfLine(
                 id: row.id, grade: row.grade.symbol, term: gpa(row.semester), total: gpa(row.cumulative),
-                percentile: PercentileRule.label(row.percentile),
-                failing: row.failing.isEmpty ? nil : row.failing.map(\.name).joined(separator: ", "), canRetake: row.canRetake,
-                isNow: row.grade.id == now)
+                percentile: PercentileRule.label(row.percentile), failing: failing,
+                note: notes.isEmpty ? nil : notes.joined(separator: ", "))
         }
     }
 

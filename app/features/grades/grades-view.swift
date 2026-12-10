@@ -81,17 +81,13 @@ struct GradesView: View {
                                             HStack(spacing: Theme.Space.s) {
                                                 Text(s.title).fontWeight(.semibold)
                                                 if inProgress { Badge(String(localized: .gradesEnrolled)) }
-                                                if let leave = row.leave { Badge(leave, truncates: true) }
-                                                if let expected = row.expected { Badge(expected, tone: .info, truncates: true) }
                                             }
                                             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                                                 Text(s.title).fontWeight(.semibold)
                                                 if inProgress { Badge(String(localized: .gradesEnrolled)) }
-                                                if let leave = row.leave { Badge(leave, truncates: true) }
-                                                if let expected = row.expected { Badge(expected, tone: .info, truncates: true) }
                                             }
                                         }
-                                        if let percentile = row.percentile {
+                                        if let percentile = row.note {
                                             Text(percentile).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textTertiary)
                                                 .monospacedDigit()
                                         }
@@ -163,7 +159,7 @@ struct GradesView: View {
                     let confirmed = model.isConfirmed(c)
                     FormRow(label: c.title, detail: model.courseDetail(c)) {
                         if confirmed {
-                            Badge(model.confirmedGrade(c))
+                            Text(model.confirmedGrade(c)).font(Theme.Typeface.bodyStrong)
                         } else {
                             GradeSteps(selection: pick, grades: grades.map { ($0.id, $0.symbol, $0.points != nil) })
                         }

@@ -47,19 +47,15 @@ private struct WhatIfBlock: View {
                                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                                     HStack(spacing: Theme.Space.s) {
                                         Text(line.grade).fontWeight(.semibold)
-                                        if line.isNow { Badge(String(localized: .gradesWhatIfNow)) }
                                         Spacer(minLength: 0)
                                         cell(line.term)
                                         cell(line.total)
                                         cell(line.percentile)
                                     }
-                                    if line.failing != nil || line.canRetake {
-                                        HStack(spacing: Theme.Space.s) {
-                                            if let failing = line.failing {
-                                                Badge(String(localized: .gradesWhatIfFailing(failing)), tone: .danger, truncates: true)
-                                            }
-                                            if line.canRetake { Badge(String(localized: .gradesWhatIfCanRetake), tone: .info) }
-                                        }
+                                    // 배지를 쓰지 않고 글로 적는다. 줄마다 배지가 둘씩 붙으면 숫자보다 배지가 먼저 읽힌다.
+                                    if let note = line.note {
+                                        Text(note).font(Theme.Typeface.caption)
+                                            .foregroundStyle(line.failing == nil ? Theme.Palette.textTertiary : Theme.Palette.danger)
                                     }
                                 }
                             }
@@ -124,7 +120,9 @@ private struct ScholarshipBlock: View {
                                 Text(line.rule).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            Badge(line.failures, tone: line.tone, truncates: true)
+                            Text(line.failures).font(Theme.Typeface.caption).foregroundStyle(
+                                line.tone == .plain ? Theme.Palette.textSecondary : line.tone.foreground
+                            ).lineLimit(1)
                             Image(systemName: "chevron.right").font(Theme.Glyph.small).foregroundStyle(Theme.Palette.textTertiary)
                                 .accessibilityHidden(true)
                         }
@@ -144,7 +142,10 @@ private struct ScholarshipBlock: View {
                                 }
                                 .padding(.leading, Theme.Space.l)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                Badge(term.verdict, tone: term.tone, truncates: true)
+                                Text(term.verdict).font(Theme.Typeface.caption).foregroundStyle(
+                                    term.tone == .plain ? Theme.Palette.textSecondary : term.tone.foreground
+                                )
+                                .multilineTextAlignment(.trailing)
                             }
                         }
                     }

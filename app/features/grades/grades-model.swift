@@ -51,6 +51,11 @@ final class GradesModel {
         var expected: String?
         var percentile: String?
         var leave: String?
+        // 학기 이름 아래의 한 줄이다. 휴학 사유, 예상 평점, 백분위를 글로 잇는다.
+        var note: String? {
+            let parts = [leave, expected, percentile].compactMap { $0 }
+            return parts.isEmpty ? nil : parts.joined(separator: ", ")
+        }
     }
 
     var catalog: Catalog { workspace.catalog }
