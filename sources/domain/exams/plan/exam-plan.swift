@@ -33,9 +33,10 @@ extension Exam {
         planPeriod?.fitted(before: examDay, from: planBasis?.examDay) ?? .standard(today: today, examDay: examDay)
     }
 
-    // 항목을 옮겨 둘 수 있는 날은 오늘부터 시험 전날까지다. 날짜 고르기, 옮기기, 미루기가 이 목록 하나를 쓴다.
+    // 항목을 옮겨 둘 수 있는 날은 오늘부터 시험 날까지다. 날짜 고르기, 옮기기, 미루기가 이 목록 하나를 쓴다. 저녁 시험은 그날
+    // 낮에도 공부하므로 시험 날을 연다(#702). 앱이 놓는 기간은 시험 전날에 끝나서, 시험 날의 항목은 사용자가 옮긴 것뿐이다.
     public static func planDays(today: LocalDate, examDay: LocalDate) -> [LocalDate] {
-        (0..<max(today.days(until: examDay), 0)).map { today.adding(days: $0) }
+        today <= examDay ? (0...today.days(until: examDay)).map { today.adding(days: $0) } : []
     }
 
     // 미루기는 그 항목만 다음 공부일로 옮긴다. 뒤 항목까지 밀면 시험 전에 끝나지 않으므로 다른 항목의 날은 바꾸지 않는다.

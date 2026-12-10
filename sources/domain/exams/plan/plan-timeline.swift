@@ -28,6 +28,8 @@ public struct PlanTimeline: Sendable, Equatable {
         public var examId: UUID
         public var examTitle: String
         public var examDay: LocalDate
+        public var examStart: Date?
+        public var examEnd: Date?
         public var period: ExamPlanPeriod
         // 모든 단계를 끝낸 정리 노트와 계획에 든 정리 노트의 수다.
         public var notes: PlanProgress
@@ -81,8 +83,8 @@ private struct PlanLoad {
 
     func lane(_ days: [LocalDate]) -> PlanTimeline.Lane {
         PlanTimeline.Lane(
-            courseId: courseId, examId: exam.id, examTitle: exam.title, examDay: examDay, period: period, notes: notes,
-            cells: days.map(cell))
+            courseId: courseId, examId: exam.id, examTitle: exam.title, examDay: examDay, examStart: exam.start, examEnd: exam.end,
+            period: period, notes: notes, cells: days.map(cell))
     }
 
     func cell(_ day: LocalDate) -> PlanTimeline.Cell {
