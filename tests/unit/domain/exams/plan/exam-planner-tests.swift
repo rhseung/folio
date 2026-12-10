@@ -86,7 +86,7 @@ struct ExamPlannerTests {
     }
 
     @Test func aPlacedPlanStaysPutButLeavesTheDaysFromTheExamOn() {
-        // 여드레에 노트 넷이라 0, 2, 4, 6번째 날이다. 시험을 닷새 뒤로 당기면 5번째 날부터는 옮길 수 없는 날이다.
+        // 여드레에 노트 넷이라 0, 2, 4, 6번째 날이다. 시험을 닷새 뒤로 당기면 5번째 날이 시험 날이고 그 뒤는 옮길 수 없는 날이다.
         let notes = Self.notes(4)
         let first = Self.plan(notes: notes, end: 7, exam: 8)
         #expect(Self.offsets(first) == [0, 0, 2, 2, 4, 4, 6, 6])

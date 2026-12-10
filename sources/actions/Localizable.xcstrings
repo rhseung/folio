@@ -1987,7 +1987,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시험 전날 뒤로는 미룰 수 없습니다"
+            "value": "시험 날 뒤로는 미룰 수 없습니다"
           }
         }
       }
@@ -2097,7 +2097,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "오늘부터 시험 전날까지의 날로만 옮길 수 있습니다"
+            "value": "오늘부터 시험 날까지의 날로만 옮길 수 있습니다"
           }
         }
       }

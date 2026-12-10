@@ -46,6 +46,54 @@ struct PlanGraphTests {
         #expect(Self.graph.lines.map(\.lane) == [0, 0, 1, 0, 0, 1, 0, 0, 1])
     }
 
+    // 12/15에 a의 시험이 13:00~15:00, b의 시험이 20:00이다. b의 줄 둘이 그날에 있다.
+    @Test func anExamDayReadsEarlierExamThenTheRowsThenTheirExam() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        func at(_ hour: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: hour)))
+        }
+        let early = UUID(), late = UUID()
+        var first = Self.row("b1", Self.b, 1, on: 15), second = Self.row("b2", Self.b, 2, on: 15)
+        first.examId = late
+        second.examId = late
+        let board = PlanBoard(today: [], next: [.init(day: Self.day(15), rows: [first, second])])
+        let graph = PlanGraph(
+            board: board, today: Self.day(10), courses: [Self.a, Self.b],
+            exams: [
+                .init(courseId: Self.b, examId: late, title: "저녁", day: Self.day(15), start: try at(20)),
+                .init(courseId: Self.a, examId: early, title: "낮", day: Self.day(15), start: try at(13), end: try at(15)),
+            ])
+        let marks = graph.lines.compactMap { line -> String? in
+            switch line.mark {
+            case .row(let row): row.title
+            case .exam(let exam): exam.title
+            case nil: nil
+            }
+        }
+        #expect(marks == ["낮", "b1", "b2", "저녁"])
+        // 저녁 시험은 낮 시험이 끝나는 15:00부터 다섯 시간이 빈다. 앞선 시험이 없는 낮 시험은 비는 시간을 적지 않는다.
+        let exams = graph.lines.compactMap { line -> PlanGraph.ExamDay? in if case .exam(let e) = line.mark { e } else { nil } }
+        #expect(exams.map(\.freeMinutes) == [nil, 300])
+        #expect(exams[1].freeFrom == (try at(15)))
+
+        // 낮 시험의 줄이 그날에 있으면 낮 시험은 제 줄 뒤에 서고, 저녁 시험의 줄은 그 뒤다.
+        var own = Self.row("a1", Self.a, 3, on: 15)
+        own.examId = early
+        let mixed = PlanGraph.marks(
+            rows: [first, own, second],
+            exams: [
+                .init(courseId: Self.a, examId: early, title: "낮", day: Self.day(15), start: try at(13)),
+                .init(courseId: Self.b, examId: late, title: "저녁", day: Self.day(15), start: try at(20)),
+            ])
+        let order = mixed.map { mark in
+            switch mark {
+            case .row(let row): row.title
+            case .exam(let exam): exam.title
+            }
+        }
+        #expect(order == ["b1", "a1", "낮", "b2", "저녁"])
+    }
+
     @Test func aRailRunsFromItsFirstMarkToItsLast() {
         let lines = Self.graph.lines
         // a의 레일은 a1에서 시작해 12/9의 시험에서 끝난다. 첫 날짜 머리 위에는 아직 레일이 없다.

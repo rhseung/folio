@@ -277,8 +277,11 @@ final class PlanModel {
             if case .exam(_, let only) = scope { lane.examId == only } else { true }
         }
         let through = days.folded > 0 && !showsAll ? board.next.last?.day ?? today : nil
-        let exams = lanes.map { PlanGraph.ExamDay(courseId: $0.courseId, examId: $0.examId, title: $0.examTitle, day: $0.examDay) }
-            .filter { exam in through.map { exam.day <= $0 } ?? true }
+        let exams = lanes.map {
+            PlanGraph.ExamDay(
+                courseId: $0.courseId, examId: $0.examId, title: $0.examTitle, day: $0.examDay, start: $0.examStart, end: $0.examEnd)
+        }
+        .filter { exam in through.map { exam.day <= $0 } ?? true }
         // 레일은 사이드바의 과목 차례로 선다. 과목의 차례를 두 곳에서 따로 정하지 않으려는 것이다.
         let courses = workspace.currentSemester.map { workspace.sidebarCourses(in: $0).map(\.id) } ?? []
         return PlanGraph(board: board, today: today, courses: courses, exams: exams)
@@ -306,6 +309,24 @@ final class PlanModel {
 
     func examLabel(_ exam: PlanGraph.ExamDay) -> String {
         showsCourse ? workspace.course(exam.courseId).map { "\($0.title) \(exam.title)" } ?? exam.title : exam.title
+    }
+
+    // 시각 없이 만든 시험은 자정에 놓이므로 시각을 쓰지 않는다.
+    func examTime(_ exam: PlanGraph.ExamDay) -> String? {
+        guard let start = exam.start, DateTimeText.hasTime(start, calendar: workspace.calendar) else { return nil }
+        return DateTimeText.clock(start, calendar: workspace.calendar)
+    }
+
+    // 같은 날 앞선 시험이 끝난 뒤부터 이 시험까지 비는 시간이다.
+    func examFree(_ exam: PlanGraph.ExamDay) -> String? {
+        guard let from = exam.freeFrom, let minutes = exam.freeMinutes, examTime(exam) != nil else { return nil }
+        let length =
+            switch (minutes / 60, minutes % 60) {
+            case (0, let m): String(localized: .planGraphFreeMinutes(m))
+            case (let h, 0): String(localized: .planGraphFreeHours(h))
+            case (let h, let m): String(localized: .planGraphFreeHoursMinutes(h, m))
+            }
+        return String(localized: .planGraphExamFree(DateTimeText.clock(from, calendar: workspace.calendar), length))
     }
 
     // MARK: Ordering a row

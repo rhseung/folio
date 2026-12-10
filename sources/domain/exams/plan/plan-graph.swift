@@ -9,12 +9,24 @@ public struct PlanGraph: Sendable, Equatable {
         public var examId: UUID
         public var title: String
         public var day: LocalDate
+        public var start: Date?
+        public var end: Date?
+        // 같은 날 앞선 시험이 끝나는 때다. 그때부터 이 시험까지가 이 시험을 공부할 수 있는 시간이다. 앞선 시험이 없으면 nil이다.
+        public var freeFrom: Date?
 
-        public init(courseId: UUID, examId: UUID, title: String, day: LocalDate) {
+        public init(courseId: UUID, examId: UUID, title: String, day: LocalDate, start: Date? = nil, end: Date? = nil) {
             self.courseId = courseId
             self.examId = examId
             self.title = title
             self.day = day
+            self.start = start
+            self.end = end
+        }
+
+        // 앞선 시험이 끝난 뒤부터 이 시험까지의 분이다.
+        public var freeMinutes: Int? {
+            guard let freeFrom, let start, start > freeFrom else { return nil }
+            return Int(start.timeIntervalSince(freeFrom) / 60)
         }
     }
 
@@ -59,20 +71,45 @@ public struct PlanGraph: Sendable, Equatable {
         var lines: [Line] = []
         for day in days {
             lines.append(Line(id: "day-\(day)", day: day, mark: nil, lane: 0, upper: [], lower: []))
-            for row in rows[day] ?? [] {
-                lines.append(
-                    Line(id: row.id, day: day, mark: .row(row), lane: lanes.firstIndex(of: row.courseId) ?? 0, upper: [], lower: []))
-            }
-            for exam in exams where exam.day == day {
-                lines.append(
-                    Line(
-                        id: "exam-\(exam.examId)", day: day, mark: .exam(exam), lane: lanes.firstIndex(of: exam.courseId) ?? 0, upper: [],
-                        lower: []))
+            for mark in Self.marks(rows: rows[day] ?? [], exams: exams.filter { $0.day == day }) {
+                let id =
+                    switch mark {
+                    case .row(let row): row.id
+                    case .exam(let exam): "exam-\(exam.examId)"
+                    }
+                lines.append(Line(id: id, day: day, mark: mark, lane: lanes.firstIndex(of: mark.courseId) ?? 0, upper: [], lower: []))
             }
         }
         self.lanes = lanes
         self.lines = lines
         connect(rails: lanes.count)
+    }
+
+    // 하루의 줄과 시험을 할 차례로 세운다. 줄은 받은 차례를 지키고, 시험은 시작 시각 순으로 그 시험의 마지막 줄 바로 뒤에 선다.
+    // 그날 줄이 없는 시험은 같은 날 더 늦은 시험의 첫 줄 앞이고, 그런 줄도 없으면 맨 뒤다. 낮 시험을 치고 저녁 시험을 공부하는
+    // 날에 낮 시험, 공부할 줄, 저녁 시험의 차례로 읽힌다(#702). 시각을 모르는 시험은 받은 차례로 맨 뒤다.
+    public static func marks(rows: [PlanRow], exams: [ExamDay]) -> [Mark] {
+        var marks = rows.map(Mark.row)
+        let timed = exams.enumerated().sorted { a, b in
+            (a.element.start ?? .distantFuture, a.offset) < (b.element.start ?? .distantFuture, b.offset)
+        }
+        .map(\.element)
+        func index(of exams: Set<UUID>, last: Bool) -> Int? {
+            let holds = { (mark: Mark) in if case .row(let row) = mark { row.examId.map(exams.contains) ?? false } else { false } }
+            return last ? marks.lastIndex(where: holds).map { $0 + 1 } : marks.firstIndex(where: holds)
+        }
+        var floor = 0
+        var busyUntil: Date?
+        for (i, var exam) in timed.enumerated() {
+            if let busyUntil, let start = exam.start, busyUntil <= start { exam.freeFrom = busyUntil }
+            let later = Set(timed[(i + 1)...].map(\.examId))
+            let wanted = exam.start == nil ? nil : index(of: [exam.examId], last: true) ?? index(of: later, last: false)
+            let at = max(floor, wanted ?? marks.count)
+            marks.insert(.exam(exam), at: at)
+            floor = at + 1
+            if let over = exam.end ?? exam.start { busyUntil = max(busyUntil ?? over, over) }
+        }
+        return marks
     }
 
     // 좁은 폭에서는 레일을 한 줄로 접는다. 마디는 제 과목의 색을 지키고 차례는 그대로다.

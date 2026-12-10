@@ -158,10 +158,10 @@ struct PlanModelTests {
         board = model.board
         #expect(board.today.map(\.topic).contains("증가 경로") && board.next.map(\.day) == [today.adding(days: 1)])
 
-        // 날짜 고르기는 오늘부터 시험 전날까지에서 지금 있는 날을 뺀 날을 내놓는다.
+        // 날짜 고르기는 오늘부터 시험 날까지에서 지금 있는 날을 뺀 날을 내놓는다.
         let again = try #require(board.next.first?.rows.first)
         let days = model.moveDays(again)
-        #expect(days.count == 9 && !days.contains(today.adding(days: 1)) && days.first == today && days.last == today.adding(days: 9))
+        #expect(days.count == 10 && !days.contains(today.adding(days: 1)) && days.first == today && days.last == today.adding(days: 10))
         model.move(again, to: today.adding(days: 5))
         #expect(model.board.next.map(\.day) == [today.adding(days: 5)] && model.board.next[0].rows[0].isLate == false)
     }
