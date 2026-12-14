@@ -748,7 +748,12 @@ struct RootView: View {
 
     @ViewBuilder var recordButton: some View {
         #if os(macOS)
-        RecordingCapsule(workspace: workspace, expanded: workspace.recorder.isActive && !sidebarShown) { recordMenu }
+        // 좁은 창에서는 시각만 보이고, 누르면 녹음 막대가 있는 사이드바를 띄운다. 책갈피와 정지 버튼까지 펼치면 창 줄이
+        // `windowMin`에서 탭 위로 넘친다.
+        RecordingCapsule(
+            workspace: workspace, expanded: workspace.recorder.isActive && !sidebarShown,
+            openCard: row.narrow ? { sidebarFloating = true } : nil
+        ) { recordMenu }
         #else
         RecordingCapsule(workspace: workspace, expanded: workspace.recorder.isActive, openCard: { showingRecording = true }) { recordMenu }
             .popover(isPresented: $showingRecording, arrowEdge: .bottom) {
