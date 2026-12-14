@@ -23,7 +23,15 @@ import SwiftUI
 
     // 창이 resize 되는 동안 줄이 배치되기 전에 설정되므로(`WindowWidth`) 탭이 같은 frame에 새 폭에 맞는다. 배치된 줄에서
     // 재면 창보다 한 frame 늦고, 줄보다 넓은 strip이 첫 탭을 패널 가장자리 밖으로 밀어냈다.
-    @ObservationIgnored var windowWidth: CGFloat = 1200 { didSet { settle() } }
+    @ObservationIgnored var windowWidth: CGFloat = 1200 {
+        didSet {
+            let narrow = windowWidth < Theme.Size.windowNarrow
+            if narrow != self.narrow { self.narrow = narrow }
+            settle()
+        }
+    }
+    // 폭 자체는 관찰하지 않고 경계를 넘을 때만 바뀌는 이 값을 관찰한다.
+    private(set) var narrow = false
     @ObservationIgnored var leadingX = TitleRowEdges.lead(fullScreen: false) { didSet { settle() } }
     @ObservationIgnored var trailingWidth = ToolbarRow.trailingEstimate { didSet { settle() } }
     @ObservationIgnored var panelEdge: CGFloat = Theme.Size.sidebar { didSet { settle() } }

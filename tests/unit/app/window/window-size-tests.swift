@@ -17,11 +17,11 @@ struct WindowSizeTests {
 
     // 내용의 최소 frame이 창을 이 크기 이상으로 유지하므로, 더 작게 요청하면 혼란만 준다.
     @Test func aScreenUnderTheMinimumGetsTheMinimum() {
-        #expect(WindowSize.opening(in: CGSize(width: 1024, height: 600)) == Theme.Size.windowMin)
+        #expect(WindowSize.opening(in: CGSize(width: 560, height: 600)) == Theme.Size.windowMin)
     }
 
     @Test func neverOpensPastAScreenThatHoldsTheMinimumNorUnderIt() {
-        for width in stride(from: 800, through: 3200, by: 7) {
+        for width in stride(from: 500, through: 3200, by: 7) {
             for height in stride(from: 500, through: 2000, by: 11) {
                 let room = CGSize(width: width, height: height)
                 let size = WindowSize.opening(in: room)

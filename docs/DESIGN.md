@@ -54,7 +54,7 @@
 | --- | --- | --- |
 | 간격 눈금 | `Space` | 2와 6(`xxs`, `tight`)은 붙어 있어야 하는 것(제목과 그 아래 설명, 아이콘과 낱말, 나란한 칩)에만 쓴다. 나머지는 4의 배수다. 페이지의 블록 사이는 `section`이다 |
 | 창의 열 | `Size.sidebar`, `courseColumn` | 왼쪽 사이드바와 화면 자신의 목록 열. 본문이 남은 폭을 모두 갖는다. 오른쪽에는 열을 두지 않는다. 예외는 노트 옆 목차(`Size.noteOutline`) 하나다 |
-| 창 | `Size.windowMin`, `windowIdeal`, `windowShare` | Mac 창의 첫 크기는 고정값이 아니라 그 화면의 보이는 영역(메뉴 막대와 Dock 제외)으로 정한다(`WindowSize`). 고정값은 노트북 화면보다 넓으면 창이 화면 끝까지 늘어난다. 저장 이름은 `WindowGroup(id:)`로 고정해 빌드가 바뀌어도 창 크기를 기억한다 |
+| 창 | `Size.windowMin`, `windowNarrow`, `windowIdeal`, `windowShare` | Mac 창은 다른 앱과 나란히 둘 수 있게 `windowMin`(600pt)까지 줄어든다. `windowNarrow`보다 좁으면 사이드바가 본문 옆이 아니라 본문 위에 뜨고 검색 칸이 아이콘이 된다. Mac 창의 첫 크기는 고정값이 아니라 그 화면의 보이는 영역(메뉴 막대와 Dock 제외)으로 정한다(`WindowSize`). 고정값은 노트북 화면보다 넓으면 창이 화면 끝까지 늘어난다. 저장 이름은 `WindowGroup(id:)`로 고정해 빌드가 바뀌어도 창 크기를 기억한다 |
 | 떠 있는 패널 | `Size.claudePanel`, `Size.fab` | 본문 오른쪽 아래에서 `Space.l` 안쪽. 본문이 좁으면 패널도 좁아진다 |
 | 본문 폭 | `Size.pageMaxWidth` | 넓은 창에서도 본문은 이 폭 안에서 가운데에 놓인다. 읽기 폭을 넘는 표와 차트도 이 폭에 맞춘다 |
 | 패널과 틀 | `Size.panelInset` | 본문 패널이 창 가장자리와 사이드바에서 떨어진 거리. 틈은 좁게 두고 패널 모서리(`floating`)가 틀을 나눈다 |
