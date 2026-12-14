@@ -20,6 +20,8 @@ struct RootView: View {
     @State var searching = false
     @State private var searchStart = ""
     @AppStorage("sidebarOpen") var sidebarOpen = true
+    // 좁은 창에서 띄운 사이드바다. `sidebarOpen`에 쓰지 않아야 창을 다시 넓혔을 때 사용자가 고른 대로 돌아온다.
+    @State private var sidebarFloating = false
     @State var showingRecording = false
     @State var quickAdding = false
     @State var namingLayout: TabPanes?
@@ -336,7 +338,9 @@ struct RootView: View {
                     }
                 }
                 .background { WindowWidth { row.windowWidth = $0 } }
-                .onChange(of: sidebarOpen, initial: true) { row.panelEdge = panelEdge }
+                .onChange(of: sidebarDocked, initial: true) { row.panelEdge = panelEdge }
+                .onChange(of: row.narrow) { sidebarFloating = false }
+                .onChange(of: navigator.current) { sidebarFloating = false }
                 #endif
                 #if DEBUG && os(macOS)
                 .environment(\.screenRequests, SnapshotDriver.shared.requests)
@@ -578,7 +582,7 @@ struct RootView: View {
         VStack(spacing: 0) {
             titleRow
             HStack(spacing: 0) {
-                if sidebarOpen {
+                if sidebarDocked {
                     sidebar
                         .scrollContentBackground(.hidden)
                         .focusable(false)
@@ -587,15 +591,17 @@ struct RootView: View {
                 }
                 content()
                     .padding([.trailing, .bottom], Theme.Size.panelInset)
-                    .padding(.leading, sidebarOpen ? 0 : Theme.Size.panelInset)
+                    .padding(.leading, sidebarDocked ? 0 : Theme.Size.panelInset)
             }
+            .overlay(alignment: .topLeading) { if row.narrow && sidebarFloating { floatingSidebar } }
         }
         // 이 줄이 창의 맨 위다. 숨긴 title bar의 safe area를 따르면 줄이 창 버튼 아래로 밀려난다.
         .ignoresSafeArea(.container, edges: .top)
         .background { TrafficLights(center: TitleRowEdges.lights) { fullScreen = $0 } }
         .background(Theme.Palette.frameTint.ignoresSafeArea())
         .containerBackground(colorScheme == .light ? .thinMaterial : .regularMaterial, for: .window)
-        .animation(Theme.Motion.standard, value: sidebarOpen)
+        .animation(Theme.Motion.standard, value: sidebarDocked)
+        .animation(Theme.Motion.standard, value: sidebarFloating)
         #else
         touchShell(content: content)
         #endif
@@ -634,16 +640,64 @@ struct RootView: View {
     #endif
 
     #if os(macOS)
+    var sidebarDocked: Bool { sidebarOpen && !row.narrow }
+    var sidebarShown: Bool { row.narrow ? sidebarFloating : sidebarOpen }
+    var panelEdge: CGFloat { sidebarDocked ? Theme.Size.sidebar : Theme.Size.panelInset }
+
     var sidebarButton: some View {
-        Button(sidebarOpen ? .rootSidebarClose : .rootSidebarOpen, systemImage: "sidebar.leading") { sidebarOpen.toggle() }
-            .shortcut(.toggleSidebar)
-            .help(Text(sidebarOpen ? .rootSidebarCloseHelp : .rootSidebarOpenHelp))
-            .buttonStyle(.toolbar)
-            .toolbarGroup()
+        Button(sidebarShown ? .rootSidebarClose : .rootSidebarOpen, systemImage: "sidebar.leading") {
+            if row.narrow { sidebarFloating.toggle() } else { sidebarOpen.toggle() }
+        }
+        .shortcut(.toggleSidebar)
+        .help(Text(sidebarShown ? .rootSidebarCloseHelp : .rootSidebarOpenHelp))
+        .buttonStyle(.toolbar)
+        .toolbarGroup()
+    }
+
+    // 좁은 창에서는 사이드바가 본문을 밀지 않고 그 위에 뜬다. 밀면 본문이 화면들이 접을 수 있는 폭보다 좁아진다.
+    var floatingSidebar: some View {
+        ZStack(alignment: .topLeading) {
+            Theme.Palette.scrim
+                .contentShape(.rect)
+                .onTapGesture { sidebarFloating = false }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(Text(.rootSidebarClose))
+                .transition(.opacity)
+            // 유리가 아니라 창 색의 불투명한 판에 둔다. 사이드바의 글자색은 창 재질 위에 놓일 때의 색이라 유리 위에서는
+            // 뒤에 비치는 본문에 따라 읽히지 않는다.
+            sidebar
+                .scrollContentBackground(.hidden)
+                .focusable(false)
+                .frame(width: Theme.Size.sidebar)
+                .frame(maxHeight: .infinity)
+                .background(Theme.Palette.window, in: .rect(cornerRadius: Theme.Radius.floating))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.Radius.floating).strokeBorder(Theme.Palette.text.opacity(Theme.Opacity.edge))
+                }
+                .clipShape(.rect(cornerRadius: Theme.Radius.floating))
+                .shadow(Theme.Shadow.floating)
+                .padding([.leading, .bottom], Theme.Space.s)
+                .transition(.move(edge: .leading).combined(with: .opacity))
+        }
     }
     #endif
 
-    var searchButton: some View {
+    @ViewBuilder var searchButton: some View {
+        #if os(macOS)
+        if row.narrow {
+            Button(.commonSearch, systemImage: "magnifyingglass") { searching = true }
+                .help(Text(.rootSearchHelp))
+                .buttonStyle(.toolbar)
+                .toolbarGroup()
+        } else {
+            searchField
+        }
+        #else
+        searchField
+        #endif
+    }
+
+    var searchField: some View {
         Button {
             searching = true
         } label: {
@@ -689,14 +743,17 @@ struct RootView: View {
         .menuStyle(.button)
     }
 
-    var panelEdge: CGFloat { sidebarOpen ? Theme.Size.sidebar : Theme.Size.panelInset }
-
     static let historyGap = Theme.Space.s
     static let recordingTimeWidth: CGFloat = 96
 
     @ViewBuilder var recordButton: some View {
         #if os(macOS)
-        RecordingCapsule(workspace: workspace, expanded: workspace.recorder.isActive && !sidebarOpen) { recordMenu }
+        // 좁은 창에서는 시각만 보이고, 누르면 녹음 막대가 있는 사이드바를 띄운다. 책갈피와 정지 버튼까지 펼치면 창 줄이
+        // `windowMin`에서 탭 위로 넘친다.
+        RecordingCapsule(
+            workspace: workspace, expanded: workspace.recorder.isActive && !sidebarShown,
+            openCard: row.narrow ? { sidebarFloating = true } : nil
+        ) { recordMenu }
         #else
         RecordingCapsule(workspace: workspace, expanded: workspace.recorder.isActive, openCard: { showingRecording = true }) { recordMenu }
             .popover(isPresented: $showingRecording, arrowEdge: .bottom) {

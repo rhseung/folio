@@ -204,10 +204,14 @@ enum Theme {
         static let tab: CGFloat = chrome(200)
         // 칸이 여럿인 탭에서 칸 하나가 아이콘 옆에 이름 몇 글자를 둘 수 있는 폭이다. 이보다 좁으면 칸 아이콘만 둔다.
         static let paneName: CGFloat = chrome(72)
-        // `windowMin`보다 좁으면 세 열이 페이지의 그림을 가늘게 눌렀다. 고정된 기본 크기가 노트북 화면보다 넓으면
-        // macOS가 창을 화면 끝까지 늘였으므로, 새 창은 화면에서 보이는 영역의 `windowShare`만큼 차지하고 큰 화면에서는
-        // `windowIdeal`까지만 커진다(`WindowSize`).
-        static let windowMin = CGSize(width: 1120, height: 640)
+        // `windowMin`의 폭은 창 줄이 정한다. 창 버튼, 사이드바와 기록 버튼, 고른 탭 하나, 새 탭 버튼, 아이콘으로 줄인 검색,
+        // 녹음 시각, 도구 묶음이 겹치지 않는 가장 좁은 폭이고, 다른 앱과 나란히 두려면 화면 절반(13인치에서 720pt)보다 좁아야 한다.
+        // 고정된 기본 크기가 노트북 화면보다 넓으면 macOS가 창을 화면 끝까지 늘였으므로, 새 창은 화면에서 보이는 영역의
+        // `windowShare`만큼 차지하고 큰 화면에서는 `windowIdeal`까지만 커진다(`WindowSize`).
+        static let windowMin = CGSize(width: 600, height: 640)
+        // 이보다 좁은 창은 사이드바를 본문 옆에 두지 않고 본문 위에 띄우며, 검색 칸을 아이콘으로 줄인다. 사이드바를 옆에
+        // 두면 본문이 칸 하나의 폭(`ColumnSplit.pageRoom`과 그 목록 열)보다 좁아지는 폭이다.
+        static let windowNarrow: CGFloat = 800
         static let windowIdeal = CGSize(width: 1440, height: 900)
         static let windowShare = 0.9
 
