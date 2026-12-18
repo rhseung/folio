@@ -14,6 +14,10 @@ actor WhisperTranscriber {
     private var kit: WhisperKit?
     // 디코더를 기다리는 받아쓰기는 actor에 다른 호출을 들여보내므로, 삭제는 실행 중이 아닌지 확인해야 한다.
     private var running = 0
+    // 한 `WhisperKit`은 두 받아쓰기를 함께 돌리지 못한다. 디코더 상태를 나눠 쓰고, 강의 받아쓰기가 건 `segmentDiscoveryCallback`이
+    // 음성 입력의 구간까지 받는다. 그래서 강의 받아쓰기와 음성 입력이 서로를 기다리거나 비켜 간다.
+    private var lectures = 0
+    private var dictating = false
     private var download: Task<URL, any Error>?
     // 모델을 올리는 동안 actor가 다른 호출을 들여보내므로, 올리는 일을 하나로 묶지 않으면 강의 받아쓰기와 음성 입력이 모델을 두 번 올린다.
     private var loading: Task<WhisperKit, any Error>?
@@ -58,12 +62,16 @@ actor WhisperTranscriber {
         -> LectureTranscript
     {
         running += 1
+        lectures += 1
         await showBusy()
         do {
+            while dictating { try await Task.sleep(for: .milliseconds(100)) }
             let transcript = try await run(url, hints: hints, report: report)
+            lectures -= 1
             await finishRun()
             return transcript
         } catch {
+            lectures -= 1
             await finishRun()
             throw error
         }
@@ -86,7 +94,10 @@ actor WhisperTranscriber {
 
     // `hold()`가 올려 둔 모델로 짧은 말을 받아쓴다. 16kHz mono 샘플을 받는다.
     func dictate(_ samples: [Float], hints: TranscriptionHints?) async throws -> String {
-        guard let kit else { return "" }
+        // 그사이 강의 받아쓰기가 시작했으면 다시 받아쓰지 않는다. 음성 입력에는 `SpeechAnalyzer`의 글이 그대로 남는다.
+        guard let kit, lectures == 0 else { return "" }
+        dictating = true
+        defer { dictating = false }
         let probs = (try? await kit.detectLangauge(audioArray: Array(samples.prefix(30 * WhisperKit.sampleRate))))?.langProbs
         let english = (probs?["en"] ?? -.infinity) > (probs?["ko"] ?? -.infinity)
         let options = DecodingOptions(
