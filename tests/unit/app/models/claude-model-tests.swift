@@ -957,7 +957,7 @@ struct ClaudeModelTests {
     // 적용을 멈추면 빌드한 PDF를 Study에 두지 않고, 제안은 실패가 아니라 다시 적용할 수 있는 채로 남는다. 멈추는 동안 대화의
     // 다른 단추는 꺼져 있다.
     @Test func stoppingAnApprovedBookletWritesNothing() async throws {
-        let h = try hall()
+        let h = try await hall()
         let drawn = h.asked
         h.workspace.drawsFigure = { svg in
             drawn.svgs.append(svg)
