@@ -246,6 +246,21 @@ struct ClaudeModelTests {
         try await until { !model.sending }
     }
 
+    // 다른 대화의 제안을 적용하는 동안에도 이 대화의 단추는 눌린다. 잠금은 적용하는 대화에만 건다.
+    @Test func applyingInAnotherChatLeavesThisChatsButtonsOn() {
+        let proposal = ActionProposal(command: "exam add", input: .object([:]))
+        var other = Chat(device: UUID(), at: .now)
+        let running = ChatMessage(role: .assistant, text: "다른 답", at: .now, proposals: [proposal])
+        other.messages = [running]
+        var chat = Chat(device: UUID(), at: .now)
+        let answer = ChatMessage(role: .assistant, text: "답", at: .now, proposals: [proposal])
+        chat.messages = [answer]
+        let elsewhere: Set<ProposalRef> = [ProposalRef(message: running.id, index: 0)]
+
+        #expect(ClaudeModel.html(chat, applying: elsewhere).contains("folio://action/apply/\(answer.id)/0"))
+        #expect(!ClaudeModel.html(other, applying: elsewhere).contains("folio://action/dismiss/\(running.id)/0"))
+    }
+
     @Test func earlierWaitingProposalsShowAgainAtTheEndOfTheChat() {
         func proposal(_ title: String) -> ActionProposal { ActionProposal(command: title, input: .object([:])) }
         var done = proposal("applied"), refused = proposal("refused")

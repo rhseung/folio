@@ -901,7 +901,7 @@ final class ClaudeModel {
         guard let doc = current,
             let m = doc.model.messages.firstIndex(where: { $0.id == message }),
             let proposals = doc.model.messages[m].proposals, proposals.indices.contains(index),
-            case let proposal = proposals[index], proposal.applied != true, applying.isEmpty,
+            case let proposal = proposals[index], proposal.applied != true, !isApplying(in: doc.model),
             let action = workspace.action(proposal)
         else { return }
 
@@ -917,7 +917,7 @@ final class ClaudeModel {
         let done = workspace.summary(action)
         let picked = Picked(ref: ref, proposal: proposal, action: action)
         applying.insert(ref)
-        start(in: doc.model.id) { [self] in
+        start(in: doc.model.id, [ref]) { [self] in
             if await run([picked], in: doc.model.id, course: course) == 1 { status = String(localized: .claudeStatusApplied(done)) }
         }
     }
@@ -925,7 +925,7 @@ final class ClaudeModel {
     // 거절은 파일을 바꾸지 않고 대화에만 남기므로 묻지 않는다. 되돌리면 다시 승인을 기다린다. `only`가 없으면 그 답에서
     // 기다리는 제안을 모두 거절한다.
     func dismiss(message: UUID, only index: Int?, to dismissed: Bool, course: LoadedCourse?) {
-        guard applying.isEmpty, var doc = current, let m = doc.model.messages.firstIndex(where: { $0.id == message }),
+        guard var doc = current, !isApplying(in: doc.model), let m = doc.model.messages.firstIndex(where: { $0.id == message }),
             let proposals = doc.model.messages[m].proposals
         else { return }
         let replaced = superseded(doc.model)
@@ -941,7 +941,7 @@ final class ClaudeModel {
     }
 
     func applyAll(message: UUID, course: LoadedCourse?, confirmed: Bool) {
-        guard applying.isEmpty, let doc = current,
+        guard let doc = current, !isApplying(in: doc.model),
             let m = doc.model.messages.firstIndex(where: { $0.id == message })
         else { return }
         let proposals = doc.model.messages[m].proposals ?? []
@@ -952,7 +952,7 @@ final class ClaudeModel {
         guard !picked.isEmpty else { return }
         // 검사하는 동안에도 고른 제안은 진행 중으로 보인다. 그사이 같은 제안을 다시 누르지 못한다.
         applying.formUnion(picked.map(\.ref))
-        start(in: doc.model.id) { [self] in
+        start(in: doc.model.id, picked.map(\.ref)) { [self] in
             // 일반 dry run은 course.json을 다음 제안으로 넘기지만 파일은 쓰지 않는다. 그래서 답이 먼저 만드는 노트 위에
             // 쌓인 제안은 그 노트가 있는 staged copy에서 다시 검사한다.
             let (actions, seeds) = (picked.map(\.action), picked.map(\.proposal.id))
@@ -984,13 +984,22 @@ final class ClaudeModel {
     }
 
     // 제안 적용은 대화의 일(`Jobs`)로 돌려 멈추기 단추로 멈출 수 있게 한다. 대화마다 한 번에 하나만 돈다.
-    private func start(in chat: UUID, _ work: @escaping @MainActor () async -> Void) {
+    private func start(in chat: UUID, _ refs: [ProposalRef], _ work: @escaping @MainActor () async -> Void) {
         let key = Jobs.Key.proposals(chat: chat)
         guard workspace.jobs.start(key, work) else {
-            applying = []
+            applying.subtract(refs)
             return
         }
         applyTask = workspace.jobs.task(key)
+    }
+
+    // 잠금은 그 대화에만 건다. 다른 대화의 제안을 적용하는 동안에도 이 대화의 제안은 적용하고 거절할 수 있다.
+    private func isApplying(in chat: Chat) -> Bool {
+        workspace.jobs.isRunning(.proposals(chat: chat.id)) || Self.applying(applying, in: chat)
+    }
+
+    static func applying(_ applying: Set<ProposalRef>, in chat: Chat) -> Bool {
+        chat.messages.contains { m in applying.contains { $0.message == m.id } }
     }
 
     private struct Picked: Sendable {
@@ -1147,7 +1156,7 @@ final class ClaudeModel {
         }
         // 적용하는 동안에는 대화의 다른 단추도 끈다. 앞의 제안이 쓰는 중에 다른 제안이 같은 과목을 바꾸지 않게 하기 위해서다.
         // 자리는 그대로 두어 줄이 흔들리지 않는다.
-        let locked = !applying.isEmpty
+        let locked = job != nil || Self.applying(applying, in: chat)
         func button(_ kind: String, _ href: String, _ label: String) -> String {
             locked
                 ? #"<a class="\#(kind) disabled" aria-disabled="true">\#(label)</a>"#
