@@ -23,7 +23,6 @@ final class TextFileModel {
     private(set) var unreadable = false
     var conflict = false
     var reveal: Int?
-    private(set) var building = false
     private(set) var issues: [TexIssue] = []
     // PDF는 이름이 그대로이므로, 빌드한 뒤 이 값을 올려야 미리보기가 PDF를 다시 연다.
     private(set) var pdfRevision = 0
@@ -77,6 +76,16 @@ final class TextFileModel {
     }
 
     var canBuild: Bool { isTex && !building }
+
+    // 같은 파일을 연 칸이 둘이어도 빌드는 하나만 돈다. 두 빌드가 같은 빌드 폴더에 함께 쓰면 안 되기 때문이다.
+    private var jobKey: Jobs.Key { .texBuild(course: course.id, path: path) }
+    var building: Bool { workspace.jobs.isRunning(jobKey) }
+    var buildRun: JobRun? { workspace.job(jobKey) }
+
+    func startBuild() {
+        guard canBuild else { return }
+        workspace.jobs.start(jobKey) { [self] in await build() }
+    }
 
     var fileURL: URL { course.store.fileURL(path) }
     var errors: [TexIssue] { issues.filter { $0.severity == .error } }
@@ -151,12 +160,10 @@ final class TextFileModel {
 
     // PDF가 화면의 내용을 보이도록 먼저 저장한다. Tectonic은 main thread 밖에서 돌고, 액션은 만든 PDF를 놓기만 한다.
     func build() async {
-        guard canBuild else { return }
+        guard isTex else { return }
         saveIfDirty()
         guard !dirty else { return }
 
-        building = true
-        defer { building = false }
         let file = course.store.fileURL(path)
         let (now, calendar) = (workspace.now, workspace.calendar)
         let result: TexEngine.Build
@@ -169,6 +176,8 @@ final class TextFileModel {
             return
         }
 
+        // Tectonic은 중간에 멈출 수 없어 끝날 때까지 기다린다. 그사이 멈췄으면 만든 PDF를 원본 옆에 두지 않는다.
+        if Task.isCancelled { return }
         issues = result.issues
         guard let pdf = result.pdf else { return }
         place(pdf, overwrite: false)

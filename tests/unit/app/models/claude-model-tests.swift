@@ -246,6 +246,21 @@ struct ClaudeModelTests {
         try await until { !model.sending }
     }
 
+    // 다른 대화의 제안을 적용하는 동안에도 이 대화의 단추는 눌린다. 잠금은 적용하는 대화에만 건다.
+    @Test func applyingInAnotherChatLeavesThisChatsButtonsOn() {
+        let proposal = ActionProposal(command: "exam add", input: .object([:]))
+        var other = Chat(device: UUID(), at: .now)
+        let running = ChatMessage(role: .assistant, text: "다른 답", at: .now, proposals: [proposal])
+        other.messages = [running]
+        var chat = Chat(device: UUID(), at: .now)
+        let answer = ChatMessage(role: .assistant, text: "답", at: .now, proposals: [proposal])
+        chat.messages = [answer]
+        let elsewhere: Set<ProposalRef> = [ProposalRef(message: running.id, index: 0)]
+
+        #expect(ClaudeModel.html(chat, applying: elsewhere).contains("folio://action/apply/\(answer.id)/0"))
+        #expect(!ClaudeModel.html(other, applying: elsewhere).contains("folio://action/dismiss/\(running.id)/0"))
+    }
+
     @Test func earlierWaitingProposalsShowAgainAtTheEndOfTheChat() {
         func proposal(_ title: String) -> ActionProposal { ActionProposal(command: title, input: .object([:])) }
         var done = proposal("applied"), refused = proposal("refused")
@@ -935,8 +950,9 @@ struct ClaudeModelTests {
         // 빌드하는 동안 그 줄은 단추 대신 진행 중임을 보이고, 다시 눌러도 두 번 만들지 않는다.
         #expect(h.model.applying == [ref])
         let busy = h.model.page(try #require(h.model.chat))
-        #expect(busy.contains(#"<span class="busy">적용하는 중</span>"#))
+        #expect(busy.contains(#"<span class="busy" style="--wait: "#) && busy.contains("적용하는 중</span>"))
         for gone in ["apply", "dismiss", "retry", "edit"] { #expect(!busy.contains("folio://action/\(gone)/"), "\(gone)") }
+        #expect(busy.contains("folio://action/stop/\(answer.id)"))
         h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
         h.model.dismiss(message: answer.id, only: 0, to: true, course: h.course)
         try await until(within: .seconds(120)) { h.model.applying.isEmpty }
@@ -951,6 +967,35 @@ struct ClaudeModelTests {
         #expect(file.materials.contains { $0.path == "Study/EC4207-기말 02 Hall의 정리-Proofs.pdf" })
         #expect(try solutionsTeX(h).contains("\\artfigure{art-\(h.theorem.uuidString)-proof-1.pdf}"))
         #expect(h.model.page(try #require(h.model.chat)).contains("적용함"))
+    }
+
+    // 적용을 멈추면 빌드한 PDF를 Study에 두지 않고, 제안은 실패가 아니라 다시 적용할 수 있는 채로 남는다. 멈추는 동안 대화의
+    // 다른 단추는 꺼져 있다.
+    @Test func stoppingAnApprovedBookletWritesNothing() async throws {
+        let h = try await hall()
+        let drawn = h.asked
+        h.workspace.drawsFigure = { svg in
+            drawn.svgs.append(svg)
+            try? await Task.sleep(for: .seconds(60))
+            return nil
+        }
+        let note = ActionProposal(command: NoteAdd.command, input: try JSONValue(NoteAdd(course: graphTheory, title: "제안 노트")))
+        let answer = open([try proofBooklet(h), note], in: h.model)
+        h.model.apply(message: answer.id, index: 0, course: h.course, confirmed: false)
+        let chat = try #require(h.model.chat)
+        try await until { !drawn.svgs.isEmpty }
+        let busy = h.model.page(chat)
+        #expect(busy.contains(#"<a class="yes disabled" aria-disabled="true">"#) && !busy.contains("folio://action/apply/"))
+
+        h.model.handle(try #require(URL(string: "folio://action/stop/\(answer.id)")), course: h.course)
+        #expect(h.workspace.job(.proposals(chat: chat.id))?.stopping == true)
+        try await until { h.model.applying.isEmpty }
+        let stopped = try #require(h.model.chat?.messages[1].proposals?[0])
+        #expect(stopped.applied != true && stopped.failure == nil && h.workspace.error == nil)
+        #expect(h.model.status == "적용을 멈췄습니다")
+        let file = try #require(h.workspace.course(graphTheory)?.file)
+        #expect(file.booklets.isEmpty && !file.materials.contains { $0.path.hasPrefix("Study/") })
+        #expect(h.model.page(try #require(h.model.chat)).contains("folio://action/apply/\(answer.id)/0"))
     }
 
     // 하나씩 그리지 못한 그림은 빼고 만들되, 어느 문제의 그림이 빠졌는지 알린다. 그림 없는 문제집이 성공으로만 보이면 빠진

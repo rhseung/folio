@@ -69,12 +69,14 @@ final class LMSConnection {
         status = .syncing
         do {
             let read = try await source.read(attachments: attachments)
+            // 멈춘 읽기는 다 읽었어도 버린다. 멈춘 뒤에 목록이 바뀌면 사용자가 멈춘 것이 무시된 것으로 보인다.
+            try Task.checkCancellation()
             snapshot = read
             status = .idle
             if let username { cache?.write(read, account: username) }
             return read
         } catch {
-            status = Self.status(after: error)
+            status = Task.isCancelled || error is CancellationError ? .idle : Self.status(after: error)
             return nil
         }
     }

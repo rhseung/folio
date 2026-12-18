@@ -31,6 +31,7 @@ public struct Settings: Codable, Sendable, Equatable {
     // 어느 기기에서든 API 키를 넣은 적이 있는지다. 키는 iCloud 키체인으로만 옮겨지고 그 동기화가 켜졌는지는 앱이 알 수 없어서,
     // 이 값은 참인데 키가 없는 기기에 이 기기에서 연결하라고 알린다.
     public var keyConnected: Bool
+    public var stopAfterSeconds: Int
     public var school: SchoolSettings
     // 기본 종류 밖의 콜아웃 종류다. nil이면 기본 종류만 쓴다.
     public var callouts: [NoteCallout]?
@@ -48,6 +49,7 @@ public struct Settings: Codable, Sendable, Equatable {
         lms: LMSSettings = .init(), idleMinutes: Int = SettingItem.idleMinutes.int, todayExamDays: Int = SettingItem.todayExamDays.int,
         urgency: UrgencySettings = .init(), schedule: ScheduleDefaults = .init(),
         gradesUnlockMinutes: Int = SettingItem.gradesUnlockMinutes.int, answerCapTenThousandTokens: Int = SettingItem.answerCap.int,
+        stopAfterSeconds: Int = SettingItem.stopAfterSeconds.int,
         models: [String: TaskModel] = TaskModel.defaultTable, defaultModel: String? = nil,
         keyConnected: Bool = SettingItem.keyConnected.bool, school: SchoolSettings = .init(),
         callouts: [NoteCallout]? = nil,
@@ -76,6 +78,7 @@ public struct Settings: Codable, Sendable, Equatable {
         self.models = models
         self.defaultModel = defaultModel
         self.keyConnected = keyConnected
+        self.stopAfterSeconds = stopAfterSeconds
         self.school = school
         self.callouts = callouts
         self.assignmentKinds = assignmentKinds
@@ -108,6 +111,7 @@ public struct Settings: Codable, Sendable, Equatable {
         models = d.models.merging(try c.value(.models, or: [:])) { _, chosen in chosen }
         defaultModel = try c.decodeIfPresent(String.self, forKey: .defaultModel)
         keyConnected = try c.value(.keyConnected, or: d.keyConnected)
+        stopAfterSeconds = try c.value(.stopAfterSeconds, or: d.stopAfterSeconds)
         school = try c.value(.school, or: d.school)
         callouts = try c.decodeIfPresent([NoteCallout].self, forKey: .callouts)
         assignmentKinds = try c.decodeIfPresent([AssignmentKind].self, forKey: .assignmentKinds)

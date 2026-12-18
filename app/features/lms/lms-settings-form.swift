@@ -18,12 +18,9 @@ struct LMSSettingsForm: View {
                         if model.lms.status == .needsLogin {
                             Button(.lmsReconnect) { model.connecting = true }.buttonStyle(.prominent)
                         } else {
-                            Button {
-                                Task { await model.sync() }
-                            } label: {
-                                Label(.lmsSyncNow, systemImage: "arrow.clockwise")
-                            }
-                            .disabled(model.lms.status == .syncing)
+                            RunningButton(
+                                .lmsSyncNow, systemImage: "arrow.clockwise", run: model.syncRun, disabled: model.lms.status == .syncing
+                            ) { model.startSync() }
                         }
                     }
                     FormRow(label: String(localized: .lmsLogin), detail: String(localized: .lmsKeychain), last: true) {
@@ -44,7 +41,7 @@ struct LMSSettingsForm: View {
             if model.lms.isConnected, model.lms.snapshot == nil { await model.sync() }
         }
         .sheet(isPresented: $model.connecting) {
-            LMSConnectSheet(lms: model.lms, username: model.lms.username ?? "") { Task { await model.sync() } }
+            LMSConnectSheet(lms: model.lms, username: model.lms.username ?? "") { model.startSync() }
         }
         .confirmationDialog(String(localized: .lmsDisconnectTitle), isPresented: $model.confirmingDisconnect) {
             Button(.lmsDisconnect, role: .destructive) { model.disconnect() }

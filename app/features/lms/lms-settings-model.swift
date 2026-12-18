@@ -34,5 +34,9 @@ final class LMSSettingsModel {
 
     func sync() async { await workspace.syncLMS() }
 
+    var syncRun: JobRun? { workspace.lmsSyncRun }
+
+    func startSync() { workspace.startLMSSync() }
+
     func disconnect() { lms.disconnect() }
 }

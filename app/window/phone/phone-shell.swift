@@ -122,7 +122,9 @@ extension RootView {
         switch navigator.screen {
         case .lms:
             if workspace.lms.isConnected {
-                Button(.lmsSyncNow, systemImage: "arrow.clockwise") { Task { await workspace.syncLMS() } }
+                RunningButton(
+                    .lmsSyncNow, systemImage: "arrow.clockwise", run: workspace.lmsSyncRun, disabled: workspace.lms.status == .syncing
+                ) { workspace.startLMSSync() }
             }
         case .more, .settings, .whatsNew:
             EmptyView()

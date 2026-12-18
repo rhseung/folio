@@ -50,6 +50,7 @@ final class Workspace {
     // 픽스처로 복구하지 않고 그 자리에서 멈춘다(`LocalFolders`).
     @ObservationIgnored lazy var pendingRecordings = PendingRecordings(url: LocalFolders.applicationSupport("Recording", perGIST: true))
     let transcriptions = TranscriptionQueue()
+    let jobs = Jobs()
     let extractor = ProblemExtractor()
     // 문제집에 넣을 그림(SVG)을 PDF 한 쪽으로 그린다. 그리지 못하면 nil이다. 테스트는 WebKit 없이 그리는 것으로 바꾼다.
     @ObservationIgnored var drawsFigure: @MainActor (String) async -> Data? = { try? await FigurePDF.render($0) }
@@ -424,18 +425,25 @@ final class Workspace {
     // 문제집 화면과 Claude 패널이 승인한 제안이 함께 쓴다. 그림은 WebKit이 비동기로 그리고 Tectonic 컴파일은 몇 초가 걸려서
     // 액션 안에서 하지 않는다. 액션 안에서 run loop를 돌려 기다리면 그사이 다른 main actor 작업이 실행 중인 액션에 끼어든다.
     // 그리지 못한 그림은 빼고 빌드하고, 어느 문제인지 알리는 글을 함께 돌려준다. 부르는 쪽이 그 글을 사용자에게 보인다.
+    // 부른 Task가 취소되면 `CancellationError`를 던진다.
     func prebuilt<A: CollectionMaking>(_ action: A) async throws -> (action: A, undrawn: String?) {
         guard !action.isBuilt else { return (action, nil) }
         guard let reading = checkContext() else { throw ActionError.notFound(String(localized: .workspaceNoGist)) }
         let sketches = try action.sketches(reading)
         var pdfs: [Data?] = []
-        for sketch in sketches { pdfs.append(await drawsFigure(sketch.svg)) }
+        for sketch in sketches {
+            try Task.checkCancellation()
+            pdfs.append(await drawsFigure(sketch.svg))
+        }
+        try Task.checkCancellation()
         let drawn = ProblemCollectionFiles.art(sketches, pdfs: pdfs)
         // 그리는 동안 다른 액션이 문서를 바꿨을 수 있으므로 빌드할 파일은 지금의 문서로 다시 정한다.
         guard let current = checkContext() else { throw ActionError.notFound(String(localized: .workspaceNoGist)) }
         let files = try action.files(current, art: drawn.art)
         let (now, calendar) = (now, calendar)
         let built = try await Task.detached { try files.build(at: now, calendar: calendar) }.value
+        // 빌드는 임시 빌드 폴더에만 쓴다. 그사이 멈췄으면 PDF를 Study에 두는 액션을 돌리지 않게 여기서 그만둔다.
+        try Task.checkCancellation()
         return (action.built(pdf: built.problems.path, solutionsPDF: built.solutions.path), drawn.undrawn)
     }
 
@@ -447,6 +455,15 @@ final class Workspace {
         let (now, calendar) = (now, calendar)
         let pdf = try await Task.detached { try A.compile(source, at: now, calendar: calendar) }.value
         return action.built(pdf: pdf.path)
+    }
+
+    // 그 키의 일(`Jobs`)이 돌고 있으면 단추가 그릴 값을 돌려준다. 멈추기 단추를 보이기까지의 시간은 설정에서 읽는다.
+    func job(_ key: Jobs.Key) -> JobRun? {
+        guard let job = jobs.running[key] else { return nil }
+        let jobs = jobs
+        return JobRun(started: job.started, stopAfter: TimeInterval(settings.stopAfterSeconds), stopping: job.stopping) {
+            jobs.cancel(key)
+        }
     }
 
     func show(_ ctx: ActionContext) {

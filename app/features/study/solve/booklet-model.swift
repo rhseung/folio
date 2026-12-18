@@ -147,10 +147,18 @@ final class BookletModel {
 
     var canMake: Bool { !building && !picked.isEmpty }
 
-    var makeTitle: String {
+    private var jobKey: Jobs.Key { .booklet(note: noteId, kind: kind) }
+    var makeRun: JobRun? { workspace.job(jobKey) }
+
+    func startMaking() { workspace.jobs.start(jobKey) { [self] in await make() } }
+
+    var makeTitle: String { String(localized: .bookletMake) }
+
+    // 만드는 동안 단추는 스피너만 보이므로 어느 단계인지는 꼬리 줄에 쓴다. 단추 글자를 바꾸면 단추 폭이 흔들린다.
+    var progress: String? {
         if let drawing { return String(localized: .solveCollectionDrawing(drawing.done, drawing.total)) }
         if let translating { return String(localized: .solveCollectionTranslating(translating.done, translating.total)) }
-        return String(localized: building ? .solveCollectionBuilding : .bookletMake)
+        return building ? String(localized: .solveCollectionBuilding) : nil
     }
 
     var asksToReplace: Bool { held != nil }
@@ -209,10 +217,13 @@ final class BookletModel {
                 drawing = nil
             }
         }
+        // 멈추면 다음 단계로 가지 않는다. 앞 단계가 쓴 그림과 번역은 하나하나가 다 쓴 파일이라 남겨도 된다.
+        if Task.isCancelled { return }
         let english = await CollectionTranslating(workspace: workspace, course: courseId, client: client).run(
             picked: picked, cover: noteId
         ) { [weak self] done, total in self?.translating = (done, total) }
         translating = nil
+        if Task.isCancelled { return }
         if let refusal = english.refusal {
             failure = [refusal, String(localized: .bookletEnglishDrop)].joined(separator: " ")
             return
@@ -223,6 +234,8 @@ final class BookletModel {
                 BookletMake(course: courseId, note: noteId, kind: kind, sources: sources, problems: picked))
             if let undrawn = built.undrawn { workspace.error = undrawn }
             place(built.action)
+        } catch is CancellationError {
+            return
         } catch {
             failure = workspace.explain(error)
         }
