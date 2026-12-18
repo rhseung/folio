@@ -78,6 +78,8 @@ final class ClaudeModel {
     let voice = VoiceInput()
     // 음성 입력을 시작할 때 입력 칸에 있던 글이다. 받아쓴 글은 그 뒤에 이어 붙인다.
     private var spokenAfter: String?
+    // 받아쓴 글로 마지막에 채운 입력 칸의 글이다.
+    private var spokenDraft: String?
 
     struct PendingProposal: Identifiable {
         var message: UUID
@@ -374,9 +376,12 @@ final class ClaudeModel {
     // 질문하는 목소리가 강의 받아쓰기에 섞이면 안 된다.
     func toggleVoice(course: LoadedCourse?) async {
         if voice.state != .idle {
+            let refining = String(localized: .claudeVoiceRefining)
+            if voice.state == .listening, WhisperModel.shared.ready { status = refining }
             await voice.stop()
             heard()
             spokenAfter = nil
+            if status == refining { status = nil }
             return
         }
         guard !workspace.recorder.isActive else {
@@ -384,7 +389,8 @@ final class ClaudeModel {
             return
         }
         spokenAfter = draft
-        await voice.start(locale: workspace.captionLocale(of: course))
+        spokenDraft = draft
+        await voice.start(locale: workspace.captionLocale(of: course), hints: course?.file.dictationHints)
         if let failure = voice.failure {
             status = failure
             spokenAfter = nil
@@ -419,8 +425,11 @@ final class ClaudeModel {
     // 받아쓴 글을 입력 칸에 채운다. 전송은 사용자가 한다.
     func heard() {
         guard let before = spokenAfter else { return }
+        // 멈춘 뒤 다시 받아쓰는 몇 초 사이에 사용자가 고치거나 보낸 글은 덮지 않는다.
+        if voice.state != .listening, draft != spokenDraft { return }
         let spoken = voice.text
         draft = spoken.isEmpty ? before : before + (before.isEmpty || before.last?.isWhitespace == true ? "" : " ") + spoken
+        spokenDraft = draft
     }
 
     func attach(_ urls: [URL], course: LoadedCourse?) -> Bool {

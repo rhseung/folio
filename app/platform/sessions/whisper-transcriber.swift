@@ -14,7 +14,13 @@ actor WhisperTranscriber {
     private var kit: WhisperKit?
     // 디코더를 기다리는 받아쓰기는 actor에 다른 호출을 들여보내므로, 삭제는 실행 중이 아닌지 확인해야 한다.
     private var running = 0
+    // 한 `WhisperKit`은 두 받아쓰기를 함께 돌리지 못한다. 디코더 상태를 나눠 쓰고, 강의 받아쓰기가 건 `segmentDiscoveryCallback`이
+    // 음성 입력의 구간까지 받는다. 그래서 강의 받아쓰기와 음성 입력이 서로를 기다리거나 비켜 간다.
+    private var lectures = 0
+    private var dictating = false
     private var download: Task<URL, any Error>?
+    // 모델을 올리는 동안 actor가 다른 호출을 들여보내므로, 올리는 일을 하나로 묶지 않으면 강의 받아쓰기와 음성 입력이 모델을 두 번 올린다.
+    private var loading: Task<WhisperKit, any Error>?
 
     func prepare(report: @escaping @Sendable (Double) -> Void) async throws -> URL {
         if await WhisperModel.shared.ready {
@@ -56,15 +62,53 @@ actor WhisperTranscriber {
         -> LectureTranscript
     {
         running += 1
+        lectures += 1
         await showBusy()
         do {
+            while dictating { try await Task.sleep(for: .milliseconds(100)) }
             let transcript = try await run(url, hints: hints, report: report)
+            lectures -= 1
             await finishRun()
             return transcript
         } catch {
+            lectures -= 1
             await finishRun()
             throw error
         }
+    }
+
+    // 음성 입력이 말하는 동안 모델을 올려 둔다. 멈춘 뒤에 올리면 짧은 질문마다 모델을 올리는 몇 초를 기다린다. 모델을 내려받지는 않고,
+    // 강의를 받아쓰는 중이면 끼어들지 않는다. true를 받은 쪽은 `release()`를 한 번 부른다.
+    func hold() async -> Bool {
+        guard running == 0, await WhisperModel.shared.ready, FileManager.default.fileExists(atPath: Self.modelFolder.path) else {
+            return false
+        }
+        running += 1
+        await showBusy()
+        if (try? await load { _ in }) != nil { return true }
+        await finishRun()
+        return false
+    }
+
+    func release() async { await finishRun() }
+
+    // `hold()`가 올려 둔 모델로 짧은 말을 받아쓴다. 16kHz mono 샘플을 받는다.
+    func dictate(_ samples: [Float], hints: TranscriptionHints?) async throws -> String {
+        // 그사이 강의 받아쓰기가 시작했으면 다시 받아쓰지 않는다. 음성 입력에는 `SpeechAnalyzer`의 글이 그대로 남는다.
+        guard let kit, lectures == 0 else { return "" }
+        dictating = true
+        defer { dictating = false }
+        let probs = (try? await kit.detectLangauge(audioArray: Array(samples.prefix(30 * WhisperKit.sampleRate))))?.langProbs
+        let english = (probs?["en"] ?? -.infinity) > (probs?["ko"] ?? -.infinity)
+        let options = DecodingOptions(
+            task: .transcribe, language: english ? "en" : "ko", skipSpecialTokens: true,
+            promptTokens: hints.flatMap { promptTokens($0, in: kit) }, chunkingStrategy: .vad)
+        return try await kit.transcribe(audioArray: samples, decodeOptions: options)
+            .flatMap(\.segments)
+            .sorted { $0.start < $1.start }
+            .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !Self.isFiller($0) }
+            .joined(separator: " ")
     }
 
     // 모델은 받아쓰는 동안만 메모리에 둔다. 녹음을 멈추면 받아쓰기가 저절로 돌므로, 들고 있으면 녹음을 켜지 않은 앱도 그 뒤 내내 GB 단위의
@@ -161,12 +205,20 @@ actor WhisperTranscriber {
 
     private func load(report: @escaping @Sendable (TranscriptionPhase) -> Void) async throws -> WhisperKit {
         if let kit { return kit }
+        if let loading { return try await loading.value }
         let folder = try await prepare { report(.downloading($0)) }
+        if let kit { return kit }
+        if let loading { return try await loading.value }
         report(.preparing)
-        let kit = try await WhisperKit(
-            WhisperKitConfig(
-                modelFolder: folder.path, tokenizerFolder: Self.base, verbose: false,
-                prewarm: false, load: true, download: false))
+        let task = Task {
+            try await WhisperKit(
+                WhisperKitConfig(
+                    modelFolder: folder.path, tokenizerFolder: Self.base, verbose: false,
+                    prewarm: false, load: true, download: false))
+        }
+        loading = task
+        defer { loading = nil }
+        let kit = try await task.value
         self.kit = kit
         return kit
     }

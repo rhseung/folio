@@ -19,6 +19,13 @@ public struct TranscriptionHints: Sendable, Equatable {
 }
 
 extension CourseFile {
+    // 패널에 하는 말은 어느 회차의 것인지 알 수 없으므로 과목 전체의 단원 이름을 용어로 쓴다.
+    public var dictationHints: TranscriptionHints {
+        var seen = Set<String>()
+        let titles = units.map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return TranscriptionHints(title: course.title, terms: titles.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted })
+    }
+
     public func transcriptionContext(for session: Session, recording: Recording? = nil) -> TranscriptionContext {
         let slides = lectureSlides(for: session, recording: recording)
         return TranscriptionContext(source: slides.source, slides: slides.pages, topics: transcriptionTopics(for: session))

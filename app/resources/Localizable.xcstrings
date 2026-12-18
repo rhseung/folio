@@ -25917,6 +25917,17 @@
         }
       }
     },
+    "claude.voice.refining": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더 정확하게 다시 받아쓰는 중입니다."
+          }
+        }
+      }
+    },
     "claude.voice.downloading": {
       "extractionState": "manual",
       "localizations": {

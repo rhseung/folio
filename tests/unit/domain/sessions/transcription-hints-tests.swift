@@ -174,4 +174,13 @@ struct TranscriptionHintsTests {
         let old = Data(#"{"schemaVersion":1,"locale":"ko-KR","lines":[{"start":0,"end":1,"text":"a"}]}"#.utf8)
         #expect(try JSONDecoder().decode(LectureTranscript.self, from: old).context == nil)
     }
+
+    @Test func panelDictationUsesEveryUnitTitleOnce() {
+        var file = course([])
+        file.units = ["LR Parsing", " ", "Type Checking", "lr parsing"].enumerated().map {
+            Unit(device: device, at: now, title: $0.element, order: $0.offset)
+        }
+        #expect(file.dictationHints == TranscriptionHints(title: "컴파일러", terms: ["LR Parsing", "Type Checking"]))
+        #expect(course([]).dictationHints.prompt() == "컴파일러.")
+    }
 }

@@ -141,7 +141,7 @@ struct ChatComposer: View {
                 }
                 .buttonStyle(.toolbar).controlSize(.small)
                 .frame(height: Theme.Size.smallIcon)
-                .disabled(!enabled || model.voice.state == .preparing)
+                .disabled(!enabled || model.voice.state == .preparing || model.voice.state == .refining)
                 .help(Text(model.voice.state == .listening ? .claudeVoiceStop : .claudeVoiceStart))
                 .accessibilityLabel(Text(model.voice.state == .listening ? .claudeVoiceStop : .claudeVoiceStart))
                 Button {
