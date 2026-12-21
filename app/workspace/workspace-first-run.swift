@@ -38,10 +38,7 @@ extension Workspace {
 
     func openRemembered() {
         let shown = UserDefaults.standard.string(forKey: Self.pathKey) ?? ""
-        var stale = false
-        guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey),
-            let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
-        else {
+        guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey), let (url, stale) = FolderBookmark.resolve(data) else {
             folderTrouble = .missing(path: shown)
             return
         }

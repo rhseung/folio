@@ -39,4 +39,27 @@ enum LocalFolders {
     static func applicationSupport(_ name: String, perGIST: Bool = false) -> URL {
         do { return try url(name, perGIST: perGIST) } catch { fatalError("\(error)") }
     }
+
+    // MARK: App Sandbox
+
+    // Mac의 Release 빌드는 App Sandbox로 돈다(`folio-mac.entitlements`). 샌드박스 앱의 `Application Support`와
+    // `UserDefaults`는 `~/Library/Containers/<bundle ID>` 안에 따로 있어서, 그 전 버전이 쓴 녹음 복구, Whisper 모델, 진단 보고,
+    // 기기 ID, 기억한 폴더가 보이지 않는다. macOS가 컨테이너를 처음 만들 때 `container-migration.plist`대로 옛 파일을 옮긴다.
+    static var isSandboxed: Bool { ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil }
+
+    // `container-migration.plist`가 옛 설정 파일을 옮겨 두는 곳이다. 설정 파일을 `Preferences`의 제자리로 옮기면 cfprefsd가
+    // 기억한 옛 값이 앞서서 이전이 자주 빠진다고 알려져 있다. 그래서 다른 이름으로 옮겨 두고 앱이 직접 읽어 넣는다.
+    static let unsandboxedDefaults = "Folio-unsandboxed-defaults.plist"  // strings: data, file name in container-migration.plist
+
+    // 첫 `UserDefaults` 읽기(기기 ID, 기억한 폴더)보다 먼저 불러야 한다. 이미 있는 키는 덮지 않고, 읽은 파일은 지워 한 번만 넣는다.
+    static func importUnsandboxedDefaults(into defaults: UserDefaults = .standard) {
+        guard isSandboxed, !isIsolated() else { return }
+        let file = URL.applicationSupportDirectory.appending(path: unsandboxedDefaults)
+        guard let data = try? Data(contentsOf: file) else { return }
+        if let old = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+            for (key, value) in old where defaults.object(forKey: key) == nil { defaults.set(value, forKey: key) }
+        }
+        // folio:not-an-action a one-time import of this Mac's own settings, outside the GIST folder
+        try? FileManager.default.removeItem(at: file)
+    }
 }

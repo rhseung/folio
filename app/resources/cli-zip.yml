@@ -1,0 +1,7 @@
+# project.yml이 CLI 압축본이 있을 때만 읽는다.
+targets:
+  Folio:
+    sources:
+      - path: .build/cli/folio-cli.zip
+        buildPhase: resources
+        destinationFilters: [macOS]

@@ -5061,6 +5061,17 @@
         }
       }
     },
+    "first-run.cli-subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널과 Claude Code에서 folio 명령으로 같은 폴더를 다뤄요."
+          }
+        }
+      }
+    },
     "first-run.continue": {
       "extractionState": "manual",
       "localizations": {
@@ -5475,6 +5486,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude 연결"
+          }
+        }
+      }
+    },
+    "first-run.step-cli": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI"
           }
         }
       }
@@ -14873,6 +14895,17 @@
         }
       }
     },
+    "settings.backup-folder-needs-pick": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, 다시 골라야 씀"
+          }
+        }
+      }
+    },
     "settings.backup-inside-gist": {
       "extractionState": "manual",
       "localizations": {
@@ -15254,6 +15287,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "settings.cli": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI"
+          }
+        }
+      }
+    },
+    "settings.cli-behind": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 설치됨, 다음 실행 때 %2$@로 바뀜"
+          }
+        }
+      }
+    },
+    "settings.cli-copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "복사함"
+          }
+        }
+      }
+    },
+    "settings.cli-copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "복사"
+          }
+        }
+      }
+    },
+    "settings.cli-current": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 설치됨"
+          }
+        }
+      }
+    },
+    "settings.cli-install": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널에서 설치"
+          }
+        }
+      }
+    },
+    "settings.cli-missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치 안 됨"
+          }
+        }
+      }
+    },
+    "settings.cli-note": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널에서 설치하거나 이 명령을 터미널에 붙여 넣으면 ~/.local/bin/folio에 설치됩니다. 앱이 업데이트되면 CLI도 다음 실행 때 함께 바뀝니다."
+          }
+        }
+      }
+    },
+    "settings.cli-state": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치 상태"
+          }
+        }
+      }
+    },
+    "settings.cli-unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 빌드에는 CLI가 없음"
           }
         }
       }
@@ -15782,6 +15925,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "분 후"
+          }
+        }
+      }
+    },
+    "settings.updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트"
+          }
+        }
+      }
+    },
+    "settings.updates-open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TestFlight 열기"
+          }
+        }
+      }
+    },
+    "settings.updates-testflight": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TestFlight가 새 빌드를 받음"
           }
         }
       }

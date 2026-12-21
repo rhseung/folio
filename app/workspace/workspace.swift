@@ -100,7 +100,7 @@ final class Workspace {
         // 앱이 실행되는 동안 접근을 계속 연다. iPadOS는 Files에서 고른 폴더에 이를 요구한다.
         _ = url.startAccessingSecurityScopedResource()
         if Self.remembersFolders {
-            if remember, let data = try? url.bookmarkData() {
+            if remember, let data = FolderBookmark.make(url) {
                 UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
             }
             UserDefaults.standard.set(url.path(percentEncoded: false), forKey: Self.pathKey)

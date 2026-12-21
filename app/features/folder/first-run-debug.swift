@@ -18,7 +18,7 @@ enum FirstRunDebug {
         return env["FOLIO_FIRST_RUN_STEP"] != nil || env["FOLIO_SNAPSHOT_FIRST_RUN"] != nil
     }
 
-    static let names = FirstRunStep.allCases.map(\.rawValue) + ["missing", "downloading", "arriving"]
+    static let names = FirstRunStep.shown.map(\.rawValue) + ["missing", "downloading", "arriving"]
 
     static func show(_ name: String, in model: FirstRunModel) {
         let place = "~/Library/Mobile Documents/com~apple~CloudDocs/GIST"
