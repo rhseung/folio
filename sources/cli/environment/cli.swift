@@ -14,6 +14,9 @@ enum CLI {
     static let appBookmarkKey = "folio.gistBookmark"
     static let appPathKey = "folio.gistPath"
 
+    // 앱 번들의 CLI로 바꿔야 하면 바꾸고 새 CLI로 다시 실행한다(`CLIUpdate`). 명령을 해석하기 전에 부른다.
+    static func updateFromApp() { CLIUpdate.runIfNeeded(environment: ProcessInfo.processInfo.environment) }
+
     static func gist(_ options: GlobalOptions) throws -> GISTStore {
         try gist(path: options.gist)
     }

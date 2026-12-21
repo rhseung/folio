@@ -914,6 +914,28 @@
         }
       }
     },
+    "cli.update-failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folio.app의 CLI %@를 풀지 못해 지금 CLI로 계속합니다. 다시 깔려면 설정 > 정보의 CLI 설치 명령을 실행합니다."
+          }
+        }
+      }
+    },
+    "cli.updated": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "folio를 Folio.app에 든 %2$@로 바꿨습니다(이전 %1$@)."
+          }
+        }
+      }
+    },
     "common.count": {
       "extractionState": "manual",
       "localizations": {

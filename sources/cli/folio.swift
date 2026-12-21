@@ -189,4 +189,7 @@ struct Folio: ParsableCommand {
     }
 }
 
-public func folioMain() { Folio.main() }
+public func folioMain() {
+    CLI.updateFromApp()
+    Folio.main()
+}
