@@ -34,11 +34,13 @@ enum Theme {
         static let danger = Color(light: 0x9C3A1E, dark: 0xF08A70)
         static let dangerFill = Color(light: 0xFBE4DD, dark: 0x3A201A)
         static let dangerBanner = Color(light: 0xF8D5CA, dark: 0x5A2A1F)
-        // 앱 아이콘(app/resources/AppIcon.icon)의 색이다. 위 막대는 잉크색, 아래 두 막대는 코랄색이고, 바탕은 흰색이며
-        // 다크에서는 검은색에 가깝다.
-        static let markInk = Color(light: 0x2B2B30, dark: 0xF2F0EC)
-        static let markCoral = Color(light: 0xFF7A59, dark: 0xFF8F73)
-        static let markBack = Color(light: 0xFFFFFF, dark: 0x1D1D1D)
+        // 앱 아이콘(app/resources/AppIcon.icon)의 색이다. 라이트는 코랄 바탕에 흰 종이와 고동색 고리다. 다크 값은
+        // Icon Composer의 다크 렌더에서 읽었다. 시스템은 다크에서 바탕을 검게 하고 흰 층을 바탕색으로 칠하는데, 그러면 종이와
+        // 고리의 명암이 뒤집혀 노트로 읽히지 않는다. 그래서 icon.json에서 종이는 크림색, 고리는 코랄로 정했다.
+        static let markFieldTop = Color(light: 0xFF8E6E, dark: 0x1F1E1E)
+        static let markFieldBottom = Color(light: 0xEE5A3A, dark: 0x101111)
+        static let markPage = Color(light: 0xFFFFFF, dark: 0xEFEAE2)
+        static let markRing = Color(light: 0x3A231B, dark: 0xEA8060)
         static let success = Color(light: 0x1E7D4F, dark: 0x5FCF98)
         static let info = Color(light: 0x1D4A8A, dark: 0x8DB8F2)
         static let infoFill = Color(light: 0xE3EEFB, dark: 0x1C2C42)
