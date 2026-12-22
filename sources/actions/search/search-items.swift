@@ -31,7 +31,7 @@ public struct SearchItems: LocalIndexRead {
         guard let searches = ctx.base.searches else { throw ActionError.rule(String(localized: .errorSearchUnavailable)) }
         var courses = course.flatMap { $0.isEmpty ? nil : Set($0) }
         if let semester {
-            let inSemester = Set(ctx.courses().filter { $0.file.course.semesterId == semester }.map(\.id))
+            let inSemester = try Set(ctx.courses().filter { $0.file.course.semesterId == semester }.map(\.id))
             courses = courses.map { $0.intersection(inSemester) } ?? inSemester
         }
         let kinds = kind.flatMap { $0.isEmpty ? nil : Set($0) }

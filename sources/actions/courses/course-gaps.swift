@@ -21,7 +21,7 @@ public struct CourseGaps {
     @Arg public var course: Course.ID?
 
     public func read(_ ctx: ReadContext) throws -> [Item] {
-        ctx.courses().filter { course == nil || $0.id == course }.flatMap { c in
+        try ctx.courses().filter { course == nil || $0.id == course }.flatMap { c in
             c.file.linkGaps(now: ctx.now, today: ctx.today, calendar: ctx.calendar).map {
                 Item(course: c.id, gap: $0, dangling: $0.isDangling, summary: c.file.describe($0, calendar: ctx.calendar))
             }

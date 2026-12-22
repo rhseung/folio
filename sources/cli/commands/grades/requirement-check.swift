@@ -39,8 +39,9 @@ extension RequirementCommand {
         }
 
         func all(_ r: Resolver, catalog: Catalog) throws {
-            let refs = Dictionary(r.courses.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            let full = RequirementAudit(courses: r.courses.map(\.course), semesters: r.semesters, catalog: catalog)
+            let courses = try r.courses
+            let refs = Dictionary(courses.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let full = try RequirementAudit(courses: courses.map(\.course), semesters: r.semesters, catalog: catalog)
             let audit = only.isEmpty ? full : full.keeping(Swift.Set(only))
             let names = { (ids: [UUID]) in ids.compactMap { catalog.category($0)?.name } }
             let tag = { (c: Course) in refs[c.id]?.code ?? c.title }
@@ -123,11 +124,12 @@ extension RequirementCommand {
 
         func one(_ ref: CourseRef, _ r: Resolver, catalog: Catalog) throws {
             let c = ref.course
-            let year = c.semesterId.flatMap { id in r.semesters.first { $0.id == id }?.year }
+            let semesters = try r.semesters
+            let year = c.semesterId.flatMap { id in semesters.first { $0.id == id }?.year }
             let number = c.number.split(separator: "-").first.map(String.init) ?? ""
             let codes = c.codes.compactMap { catalog.code($0)?.prefix }.map { $0 + number }
             let areas = codes.flatMap { HandbookClassifier.areas(of: $0, catalog: catalog) }.filter { $0.year == year }
-            let suggestion = HandbookClassifier.suggest(courses: [c], semesters: r.semesters, catalog: catalog).first
+            let suggestion = HandbookClassifier.suggest(courses: [c], semesters: semesters, catalog: catalog).first
             let sharing = GPACalculator.shared(courses: [c], catalog: catalog).map { s in
                 let allowed = s.unallowed.isEmpty
                 return One.Sharing(

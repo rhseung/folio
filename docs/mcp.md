@@ -7,6 +7,7 @@
 - `folio mcp`는 모든 쓰기 액션과 읽기 명령을 표준 입출력 MCP 도구로 연다. 도구 결과의 JSON은 한 줄로 줄이고 null, 빈 배열, 빈 객체를 뺀다.
 - 도구 정의는 질문마다 함께 가므로 `--propose`에는 과목 대화에 쓰는 도구만 연다(액션과 읽기 선언은 `panel: true`, 손 읽기 명령은 `HandRead.panel`). 나머지에는 범용 도구 두 개(`ToolCatalog.general`)로 닿는다. `action_search`는 `folio help <하고 싶은 일>`과 같은 순위(`CommandFinder`, FolioIndex)로 명령과 입력 형식(JSON Schema)을 찾고, `action_run`은 명령 이름과 JSON 입력으로 그 명령의 도구를 그대로 부른다. 그래서 `--propose`의 쓰기는 제안이 되고, 성적 잠금은 명령 자신이 지킨다. 터미널의 `folio mcp`에도 같은 두 도구가 있다.
 - 손 명령 `add`(빠른 추가 한 줄)는 MCP에서 쓰기 도구로 연다(`MCPServer.builds`).
+- GIST 폴더를 읽지 못하면 빈 목록이 아니라 오류로 답한다(`ReadContext.courses`, `Resolver.courses`). 권한이 없으면 folio mcp를 띄운 앱을 다시 열라고 알린다. CLI가 업데이트되면 실행 중이던 `folio mcp`의 실행 파일이 지워지고, macOS가 그 프로세스의 iCloud 폴더 접근을 거부할 수 있기 때문이다.
 
 ## 제안 단계
 

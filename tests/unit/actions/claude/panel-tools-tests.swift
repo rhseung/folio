@@ -83,7 +83,7 @@ struct PanelToolsTests {
         #expect(proposal.command == "exam add" && proposal.id != nil)
         try apply(proposal, to: b)
         let ctx = ActionContext(gist: GISTStore(url: b), device: device)
-        #expect(ReadContext(ctx).courses().contains { $0.file.exams.contains { $0.title == "제안 퀴즈" } })
+        #expect(try ReadContext(ctx).courses().contains { $0.file.exams.contains { $0.title == "제안 퀴즈" } })
     }
 
     @Test func aNoteEditBuildsOnTheNoteProposedBeforeIt() throws {

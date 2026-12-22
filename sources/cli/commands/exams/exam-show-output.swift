@@ -5,7 +5,7 @@ import Foundation
 extension ExamShow: QueryOutput {
     func say(_ linked: QueryLinks<Exam>, _ r: Resolver) throws {
         let e = linked.item
-        guard let c = r.courses.first(where: { $0.id == course }) else { return }
+        guard let c = try r.courses.first(where: { $0.id == course }) else { return }
         let f = c.file
         courseHeader(c, catalog: try? r.ctx.catalog())
         FolioCLI.say(e.title.styled(.bold))

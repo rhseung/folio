@@ -18,7 +18,7 @@ extension RequirementCommand {
             var ids = try courses.map { try r.course($0).id }
             if ids.isEmpty {
                 let catalog = try ctx.catalog().scoped(to: ctx.transcript().graduation.programs)
-                ids = RequirementAudit(courses: r.courses.map(\.course), semesters: r.semesters, catalog: catalog).suggestions.map(
+                ids = try RequirementAudit(courses: r.courses.map(\.course), semesters: r.semesters, catalog: catalog).suggestions.map(
                     \.courseId)
             }
             guard !ids.isEmpty else { return say(String(localized: .requirementAcceptNothing)) }

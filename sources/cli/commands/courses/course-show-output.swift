@@ -6,7 +6,7 @@ import Foundation
 extension CourseShow: QueryOutput {
     func say(_ x: Course, _ r: Resolver) throws {
         let catalog = try? r.ctx.catalog()
-        if let c = r.courses.first(where: { $0.id == x.id }) { courseHeader(c, catalog: catalog) }
+        if let c = try r.courses.first(where: { $0.id == x.id }) { courseHeader(c, catalog: catalog) }
         FolioCLI.say(String(localized: .courseShowCredits(x.credits.formatted())))
         FolioCLI.say(String(localized: .courseShowMode(x.gradingMode.rawValue)))
         if let grade = catalog?.grade(x.finalGrade) { FolioCLI.say(String(localized: .courseShowGrade(GradesLock.masked(grade.symbol)))) }

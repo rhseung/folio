@@ -369,6 +369,14 @@ public struct StoredDocument<Model: StoredModel> {
         try decode(CoordinatedFile.read(url), url: url)
     }
 
+    // `fileExists`는 접근이 거부되어도 false라서 이것으로 새 폴더를 가리면 권한 오류가 빈 문서로 읽힌다.
+    public static func read(from url: URL, orNew model: @autoclosure () -> Model) throws -> Self {
+        do { _ = try FileManager.default.attributesOfItem(atPath: url.path) } catch let error where ErrorReason(error) == .missing {
+            return Self(new: model())
+        }
+        return try read(from: url)
+    }
+
     // `JSONDecoder`로 `JSONValue`를 읽는 길은 노드마다 오류를 만들어 느리다(`JSONValue(json:)`). 1MB 과목 파일에서 읽기 하나가
     // 62ms였고 그중 38ms가 이 길이었다. 그래서 원문은 `JSONSerialization`으로 읽고, 옮길 것이 없으면 모델을 원문 바이트에서
     // 바로 읽는다.

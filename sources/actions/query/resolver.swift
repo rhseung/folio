@@ -14,21 +14,40 @@ public final class Resolver {
 
     public lazy var settings: Settings = (try? ctx.settings()) ?? Settings()
 
-    public lazy var courses: [CourseRef] = {
-        var refs = ReadContext(ctx).courses().map { CourseRef(course: $0.file.course, store: $0.store, file: $0.file, code: $0.code) }
+    private var readCourses: [CourseRef]?
+    private var readSemesters: [Semester]?
+
+    public var courses: [CourseRef] {
+        get throws {
+            if let readCourses { return readCourses }
+            let found = try loadCourses()
+            readCourses = found
+            return found
+        }
+    }
+
+    private func loadCourses() throws -> [CourseRef] {
+        var refs = try ReadContext(ctx).courses().map { CourseRef(course: $0.file.course, store: $0.store, file: $0.file, code: $0.code) }
         // 앱이 세는 순서(`Workspace.courses(in:)`)와 같아야 색이 없는 과목이 같은 프리셋을 받는다.
         for i in refs.indices {
             let siblings = refs.filter { $0.course.semesterId == refs[i].course.semesterId }.sorted { $0.course.title < $1.course.title }
             refs[i].color = CourseColor.token(refs[i].course.color, position: siblings.firstIndex { $0.id == refs[i].id } ?? 0)
         }
         return refs
-    }()
+    }
 
-    public lazy var semesters: [Semester] = ((try? ctx.transcript().semesters) ?? []).sorted { $0.order < $1.order }
+    public var semesters: [Semester] {
+        get throws {
+            if let readSemesters { return readSemesters }
+            let found = try ReadContext(ctx).semesters()
+            readSemesters = found
+            return found
+        }
+    }
 
     public func currentSemester() throws -> Semester {
         let today = LocalDate(ctx.now, in: ctx.calendar)
-        if let s = semesters.current(on: today) { return s }
+        if let s = try semesters.current(on: today) { return s }
         throw ResolveError(.notFound, message: String(localized: .resolveNoSemester), hints: [String(localized: .resolveNoSemesterHint)])
     }
 
@@ -46,7 +65,7 @@ public final class Resolver {
     }
 
     public func course(id: UUID) throws -> CourseRef {
-        guard let c = courses.first(where: { $0.id == id }) else {
+        guard let c = try courses.first(where: { $0.id == id }) else {
             throw ResolveError(.notFound, message: String(localized: .resolveNotFound(ItemKind.course.noun, id.uuidString)))
         }
         return c

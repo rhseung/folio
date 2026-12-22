@@ -108,7 +108,7 @@ struct Folio: ParsableCommand {
             } catch let e as ExitCode {
                 return e.rawValue
             } catch {
-                report(CLIError(exit: .unexpected, message: String(describing: error)), json: json)
+                report(CLIError(unexpected: error), json: json)
                 return Exit.unexpected.rawValue
             }
         }
@@ -139,7 +139,7 @@ struct Folio: ParsableCommand {
             }
             // ArgumentParser의 사용법 실패는 64로 끝나지만 Folio의 사용법 오류는 2다.
             let exit: Exit = code == .validationFailure ? .usage : Exit(rawValue: code.rawValue) ?? .unexpected
-            report(CLIError(exit: exit, message: exit == .unexpected ? String(describing: error) : fullMessage(for: error)), json: json)
+            report(exit == .unexpected ? CLIError(unexpected: error) : CLIError(exit: exit, message: fullMessage(for: error)), json: json)
             return exit.rawValue
         }
     }
