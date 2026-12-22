@@ -26,6 +26,29 @@ struct MCPTests {
         return (result["isError"] == .bool(true), texts)
     }
 
+    // 권한 오류를 빈 과목 목록이나 "과목을 찾지 못했습니다"로 답하면 데이터가 없어진 것처럼 보인다.
+    @Test func anUnreadableFolderIsNotAnEmptyOne() throws {
+        let gist = try Harness.fixtureCopy()
+        let server = MCPServer(gist: nil, propose: false)
+        let fm = FileManager.default
+        try fm.setAttributes([.posixPermissions: 0o300], ofItemAtPath: gist.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: gist.path) }
+        for (tool, arguments) in [
+            ("course_list", ["all": true]), ("assignment_list", ["course": "EC4207"]), ("check", [:]),
+        ] as [(String, JSONValue)] {
+            let (failed, texts) = try call(server, gist, tool, arguments)
+            #expect(failed, "\(tool)")
+            #expect(texts.joined().contains(String(localized: .cliNoPermission)), "\(tool): \(texts)")
+        }
+    }
+
+    @Test func aFolderWithoutATranscriptHasNoSemesters() throws {
+        let gist = try Harness.fixtureCopy()
+        try FileManager.default.removeItem(at: GISTStore(url: gist).transcriptURL)
+        let (failed, texts) = try call(MCPServer(gist: nil, propose: false), gist, "semester_list", [:])
+        #expect(!failed, "\(texts)")
+    }
+
     @Test func everyActionIsATool() throws {
         let gist = try Harness.fixtureCopy()
         let server = MCPServer(gist: nil, propose: false)

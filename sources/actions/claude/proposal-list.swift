@@ -28,7 +28,7 @@ public struct ProposalList {
     @Arg public var course: Course.ID?
 
     public func read(_ ctx: ReadContext) throws -> [Item] {
-        let all = ctx.courses()
+        let all = try ctx.courses()
         let applied = Set(all.flatMap { $0.file.appliedProposals ?? [] })
         // 과목 밖 대화(GIST 폴더의 `.folio/chats`)의 제안은 그 제안이 가리키는 과목 아래에 싣는다. 과목을 가리키지 않는 제안은
         // 과목마다 나누는 이 목록에 자리가 없다.

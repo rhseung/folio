@@ -88,7 +88,7 @@ struct LinkTarget: ParsableArguments {
     func card(_ r: Resolver) throws -> Resolved {
         let (c, rest): (CourseRef?, String) = ref.contains("/") ? try r.split(ref) : (nil, ref)
         guard let id = UUID(uuidString: rest) else { throw usage(.linkCardNeedsId) }
-        for course in c.map({ [$0] }) ?? r.courses {
+        for course in try c.map({ [$0] }) ?? r.courses {
             for unit in course.file.units {
                 if let card = try? course.store.loadCards(unit: unit.id).model.cards.first(where: { $0.id == id }) {
                     return done(AppLink(.card, card.id), title: "\(course.code)/\(card.front)")

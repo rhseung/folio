@@ -5,7 +5,7 @@ import Foundation
 extension UnitShow: QueryOutput {
     func say(_ linked: QueryLinks<FolioDomain.Unit>, _ r: Resolver) throws {
         let u = linked.item
-        guard let c = r.courses.first(where: { $0.id == course }) else { return }
+        guard let c = try r.courses.first(where: { $0.id == course }) else { return }
         let f = c.file
         courseHeader(c, catalog: try? r.ctx.catalog())
         FolioCLI.say(u.title.styled(.bold))

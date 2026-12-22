@@ -26,7 +26,10 @@ struct AddCommand: ParsableCommand {
     func run() throws {
         let ctx = try CLI.context(g)
         let r = Resolver(ctx)
-        let current = (try? r.currentSemester()).map { s in r.courses.filter { $0.course.semesterId == s.id } } ?? []
+        let current =
+            try r.semesters.current(on: LocalDate(ctx.now, in: ctx.calendar)).map { s in
+                try r.courses.filter { $0.course.semesterId == s.id }
+            } ?? []
         let read = QuickAdd.parse(
             line, courses: current.map(\.course), codes: (try? ctx.catalog().codes) ?? [], settings: r.settings,
             now: ctx.now, calendar: ctx.calendar)
@@ -40,7 +43,7 @@ struct AddCommand: ParsableCommand {
             parsed.repeats = nil
         }
 
-        let ref = parsed.courseId.flatMap { id in r.courses.first { $0.id == id } }
+        let ref = try parsed.courseId.flatMap { id in try r.courses.first { $0.id == id } }
         let shown = Read(
             course: ref?.code, courseId: parsed.courseId, title: parsed.title, due: parsed.due, repeats: parsed.repeats,
             folder: parsed.folderName.map { "\(CourseFolder.assignments.rawValue)/\($0)" })

@@ -24,6 +24,10 @@ public final class ReadContext {
     public func catalog() throws -> Catalog { try base.catalog() }
     public func settings() throws -> Settings { try base.settings() }
     public func semesters() throws -> [Semester] { try base.transcript().semesters.sorted { $0.order < $1.order } }
+    // 새 폴더에는 성적표 파일이 없다. 있는데 읽지 못한 것과 구분한다.
+    public func semestersOrNone() throws -> [Semester] {
+        do { return try semesters() } catch let error where ErrorReason(error) == .missing { return [] }
+    }
     public func name(of id: UUID) -> String? { base.name(of: id) }
     public func note(_ course: UUID, path: String) throws -> NoteFile { try FolioActions.note(base, course: course, path: path) }
 
@@ -32,10 +36,12 @@ public final class ReadContext {
         return s
     }
 
-    // 읽지 못한 과목 폴더는 건너뛴다. 명령줄이 과목을 찾는 목록(`Resolver.courses`)도 이 차례를 따른다.
-    public func courses() -> [ReadCourse] {
+    // 읽지 못한 과목 폴더는 건너뛴다. 명령줄이 과목을 찾는 목록(`Resolver.courses`)도 이 차례를 따른다. GIST 폴더 자체를 읽지
+    // 못하면 실패한다. 권한이 없는 것을 빈 목록으로 돌려주면 과목이 없는 것처럼 보이기 때문이다.
+    public func courses() throws -> [ReadCourse] {
+        let stores = try base.gist.courseStores()
         let catalog = (try? catalog()) ?? Catalog()
-        return ((try? base.gist.courseStores()) ?? []).compactMap { s in
+        return stores.compactMap { s in
             guard let f = try? s.load().model else { return nil }
             return ReadCourse(
                 file: f, store: s, code: StandardLayout.courseCode(of: f.course, folder: s.url.lastPathComponent, catalog: catalog))

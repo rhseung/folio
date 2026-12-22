@@ -18,7 +18,7 @@ public struct TranscriptRow: Encodable {
 
     static func rows(_ ctx: ReadContext, in semesters: [Semester]) throws -> [TranscriptRow] {
         let catalog = try ctx.catalog()
-        let courses = ctx.courses()
+        let courses = try ctx.courses()
         let standings = RetakeStanding.standings(of: courses.map(\.file.course), catalog: catalog)
         return semesters.flatMap { s in
             courses.filter { $0.file.course.semesterId == s.id }.sorted { $0.code < $1.code }.map { c in

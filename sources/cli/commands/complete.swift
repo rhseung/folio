@@ -24,11 +24,11 @@ enum Complete {
 
     static func courses(_ words: [String], _ index: Int, _ prefix: String) -> [String] {
         guard let r = resolver(words) else { return [] }
-        return described(r.courses.map { ($0.code, title(r, $0)) })
+        return described(((try? r.courses) ?? []).map { ($0.code, title(r, $0)) })
     }
 
     static func title(_ r: Resolver, _ c: CourseRef) -> String {
-        let semester = r.semesters.first { $0.id == c.course.semesterId }?.folder?.name
+        let semester = (try? r.semesters)?.first { $0.id == c.course.semesterId }?.folder?.name
         return ([c.course.title] + (semester.map { [$0] } ?? [])).joined(separator: " · ")
     }
 
@@ -42,7 +42,7 @@ enum Complete {
             if let slash = prefix.firstIndex(of: "/"), let c = try? r.course(String(prefix[..<slash])) {
                 return described(kind(r, c).map { ("\(c.code)/\($0.0)", $0.1) })
             }
-            return described(r.courses.map { ("\($0.code)/", title(r, $0)) })
+            return described(((try? r.courses) ?? []).map { ("\($0.code)/", title(r, $0)) })
         }
     }
 
@@ -74,10 +74,11 @@ enum Complete {
 
     static func semesters(_ words: [String], _ index: Int, _ prefix: String) -> [String] {
         guard let r = resolver(words) else { return [] }
+        let courses = (try? r.courses) ?? []
         return described(
-            r.semesters.compactMap { s in
+            ((try? r.semesters) ?? []).compactMap { s in
                 s.folder.map {
-                    ($0.name, String(localized: .completionSemesterCourses(r.courses.filter { $0.course.semesterId == s.id }.count)))
+                    ($0.name, String(localized: .completionSemesterCourses(courses.filter { $0.course.semesterId == s.id }.count)))
                 }
             })
     }

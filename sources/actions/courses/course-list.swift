@@ -13,6 +13,6 @@ public struct CourseList {
 
     public func read(_ ctx: ReadContext) throws -> [Course] {
         let id = all ? nil : try semester ?? ctx.currentSemester().id
-        return ctx.courses().map(\.file.course).filter { id == nil || $0.semesterId == id }
+        return try ctx.courses().map(\.file.course).filter { id == nil || $0.semesterId == id }
     }
 }

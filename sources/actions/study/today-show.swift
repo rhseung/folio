@@ -36,7 +36,7 @@ public struct TodayShow {
     public func read(_ ctx: ReadContext) throws -> Summary {
         let settings = try ctx.settings()
         let semester = try ctx.currentSemester()
-        let courses = ctx.courses().filter { $0.file.course.semesterId == semester.id }
+        let courses = try ctx.courses().filter { $0.file.course.semesterId == semester.id }
         let files = courses.map(\.file)
         let logs = Dictionary(courses.map { c in (c.id, (try? c.store.log.readAll()) ?? []) }) { a, _ in a }
         let code = Dictionary(courses.map { ($0.id, $0.code) }) { a, _ in a }
