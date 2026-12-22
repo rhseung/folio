@@ -15352,7 +15352,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "터미널에서 설치"
+            "value": "복사하고 터미널 열기"
           }
         }
       }
@@ -15374,7 +15374,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "터미널에서 설치하거나 이 명령을 터미널에 붙여 넣으면 ~/.local/bin/folio에 설치됩니다. 앱이 업데이트되면 CLI도 다음 실행 때 함께 바뀝니다."
+            "value": "이 명령을 터미널에 붙여 넣고 Return을 누르면 ~/.local/bin/folio에 설치됩니다. 앱이 업데이트되면 CLI도 다음 실행 때 함께 바뀝니다."
           }
         }
       }

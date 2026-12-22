@@ -12,7 +12,10 @@ struct CLIInstallCard: View {
                 HStack(spacing: Theme.Space.m) {
                     Text(model.cliStatus).foregroundStyle(Theme.Palette.textSecondary)
                     if model.offersCLIInstall {
-                        Button(.settingsCliInstall) { model.installCLIInTerminal() }.buttonStyle(.pointing(.bordered))
+                        Button(.settingsCliInstall) {
+                            model.copyCLICommandAndOpenTerminal()
+                            copied = true
+                        }.buttonStyle(.pointing(.bordered))
                     }
                 }
             }

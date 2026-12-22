@@ -2,10 +2,10 @@
 import Foundation
 
 // 앱은 CLI를 직접 깔지 않는다. 앱이 띄운 프로세스도 샌드박스 안에서 돌아 `~/.local`에 쓰지 못하고, 샌드박스 앱이 쓴 파일에는
-// 격리 표시가 붙어 CLI가 실행하자마자 죽기 때문이다(`install-cli.sh`의 머리 주석). 그래서 Terminal에게 번들의 스크립트를 열게
-// 해 샌드박스 밖의 셸이 깔게 하고, 같은 명령을 붙여 넣을 수 있게도 보인다. Terminal에 파일을 열게 하는 것은 Apple Events가
-// 아니라 Launch Services라 권한과 허락 창이 필요 없다. 샌드박스 앱은 `~/.local`도 읽지 못하므로, 설치 상태는 스크립트가
-// 앱의 Application Scripts 폴더(샌드박스 앱이 읽을 수 있는 자리)에 남긴 버전으로 안다.
+// 격리 표시가 붙어 CLI가 실행하자마자 죽기 때문이다(`install-cli.sh`의 머리 주석). Terminal도 샌드박스 앱이 열게 한 스크립트는
+// 거부하므로, 사용자가 번들의 스크립트를 부르는 명령을 터미널에 붙여 넣어 샌드박스 밖의 셸이 깔게 한다. 샌드박스 앱은
+// `~/.local`도 읽지 못하므로, 설치 상태는 스크립트가 앱의 Application Scripts 폴더(샌드박스 앱이 읽을 수 있는 자리)에 남긴
+// 버전으로 안다.
 struct CLIInstall: Equatable {
     enum State: Equatable {
         case unavailable

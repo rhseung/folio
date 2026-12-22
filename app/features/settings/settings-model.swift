@@ -93,11 +93,12 @@ final class SettingsModel {
         }
     }
 
-    func installCLIInTerminal() {
-        guard let script = cli.script,
-            let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: CLIInstall.terminal)
-        else { return }
-        NSWorkspace.shared.open([script], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+    // Terminal은 샌드박스 앱이 열게 한 셸 스크립트를 거부하므로("특정 문서 또는 URL을 열 수 없습니다") 문서 없이 띄우고,
+    // 사용자가 복사한 명령을 붙여 넣게 한다.
+    func copyCLICommandAndOpenTerminal() {
+        copyCLICommand()
+        guard let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: CLIInstall.terminal) else { return }
+        NSWorkspace.shared.openApplication(at: terminal, configuration: NSWorkspace.OpenConfiguration())
     }
 
     func copyCLICommand() {
