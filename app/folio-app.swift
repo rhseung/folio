@@ -20,6 +20,7 @@ struct FolioApp: App {
     }
 
     private static func launchWorkspace() -> Workspace {
+        LocalFolders.importUnsandboxedDefaults()
         #if DEBUG
         if let scenario = Workspace.launchScenario { return scenario }
         #endif

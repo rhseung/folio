@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Build folio in release mode and zip its folder (executable and resource bundles) into .build/cli/folio-cli.zip for the Mac app's Resources"
+#MISE depends=["tectonic"]
+set -euo pipefail
+
+# Mac 앱이 이 압축본을 Resources에 넣고, 사용자의 셸이 앱의 install-cli.sh로 푼다. 실행 파일 옆에 리소스 번들이 있어야 하므로
+# `install-cli`가 까는 폴더와 같은 모양(folio/folio, folio/*.bundle)으로 묶는다. Mach-O를 압축본 안에 두면 App Store
+# Connect의 업로드 검사가 샌드박스 권한을 묻지 않는다.
+swift build -c release --product folio
+out=.build/cli
+rm -rf "$out"
+mkdir -p "$out/folio"
+install -m 755 .build/release/folio "$out/folio/folio"
+cp -R .build/release/*.bundle "$out/folio/"
+xattr -cr "$out/folio"
+ditto -c -k --keepParent "$out/folio" "$out/folio-cli.zip"
+rm -rf "$out/folio"
+echo "wrote $out/folio-cli.zip ($(du -h "$out/folio-cli.zip" | cut -f1)), folio $(FOLIO_CLI_UPDATED=1 .build/release/folio --version)"

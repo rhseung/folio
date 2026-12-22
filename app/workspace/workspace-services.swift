@@ -36,16 +36,23 @@ extension Workspace {
     // MARK: Backup
 
     #if os(macOS)
+    private var backupFolder: String { (settings.backup.folder as NSString).expandingTildeInPath }
+
     var backupStore: BackupStore? {
         gist.map {
-            BackupStore(
-                gist: $0, folder: URL(filePath: (settings.backup.folder as NSString).expandingTildeInPath, directoryHint: .isDirectory))
+            _ = BackupFolderAccess.open(backupFolder)
+            return BackupStore(gist: $0, folder: URL(filePath: backupFolder, directoryHint: .isDirectory))
         }
     }
+
+    var backupFolderNeedsPick: Bool { !BackupFolderAccess.open(backupFolder) }
+
+    func rememberBackupFolder(_ url: URL) { BackupFolderAccess.remember(url) }
 
     @discardableResult
     func backUpNow() async -> Bool {
         guard let gist else { return false }
+        _ = BackupFolderAccess.open(backupFolder)
         let device = device, calendar = calendar
         do {
             try await Task.detached { try BackupCreate().run(ActionContext(gist: gist, device: device, calendar: calendar)) }.value
@@ -65,6 +72,7 @@ extension Workspace {
 
     func restore(_ courseId: UUID, from archive: BackupStore.Archive) async -> URL? {
         guard let gist else { return nil }
+        _ = BackupFolderAccess.open(backupFolder)
         let device = device, calendar = calendar, day = archive.day
         do {
             let notes = try await Task.detached {

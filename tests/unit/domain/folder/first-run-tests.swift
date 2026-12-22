@@ -7,12 +7,13 @@ struct FirstRunTests {
     func file(_ name: String) -> FolderTree { FolderTree(name: name, content: .file(size: 1)) }
 
     @Test func stepsRunInOrderAndOnlyTheFolderIsRequiredPastTheWelcome() {
-        #expect(FirstRunStep.allCases == [.welcome, .folder, .term, .profile, .permissions, .claude])
+        #expect(FirstRunStep.shown == [.welcome, .folder, .term, .profile, .permissions, .claude, .cli])
         #expect(FirstRunStep.welcome.previous == nil)
-        #expect(FirstRunStep.claude.next == nil)
+        #expect(FirstRunStep.claude.next == .cli)
+        #expect(FirstRunStep.cli.next == nil)
         #expect(FirstRunStep.folder.next == .term)
         #expect(FirstRunStep.term.previous == .folder)
-        #expect(FirstRunStep.allCases.filter(\.isOptional) == [.term, .profile, .permissions, .claude])
+        #expect(FirstRunStep.shown.filter(\.isOptional) == [.term, .profile, .permissions, .claude, .cli])
     }
 
     @Test func stepsPastTheFolderWaitForOne() {

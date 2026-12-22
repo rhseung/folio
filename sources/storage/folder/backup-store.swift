@@ -131,7 +131,11 @@ public struct BackupStore: Sendable {
                     course.url.appending(path: sub.rawValue), to: root.appending(path: relative(course)).appending(path: sub.rawValue))
             }
         }
-        try Self.ditto(["-c", "-k", "--sequesterRsrc", "--keepParent", root.path, archive.path])
+        // ditto는 임시 폴더 안에서만 읽고 쓰고, 백업 폴더로는 이 프로세스가 옮긴다. 샌드박스 Mac 앱에서 사용자가 고른 백업
+        // 폴더의 접근 권한은 이 프로세스가 연 것이라, 자식 프로세스가 물려받는다고 기댈 수 없다.
+        let zipped = staging.appending(path: archive.lastPathComponent)
+        try Self.ditto(["-c", "-k", "--sequesterRsrc", "--keepParent", root.path, zipped.path])
+        try fm.moveItem(at: zipped, to: archive)
     }
 
     public func restore(course: CourseStore, from archive: Archive, to target: URL) throws {
@@ -143,7 +147,10 @@ public struct BackupStore: Sendable {
         if archive.isClone {
             source = archive.url.appending(path: relative(course))
         } else {
-            try Self.ditto(["-x", "-k", archive.url.path, scratch.path])
+            let copy = fm.temporaryDirectory.appending(path: "folio-restore-\(UUID().uuidString).zip")
+            defer { try? fm.removeItem(at: copy) }
+            try fm.copyItem(at: archive.url, to: copy)
+            try Self.ditto(["-x", "-k", copy.path, scratch.path])
             source = scratch.appending(path: gist.url.lastPathComponent).appending(path: relative(course))
         }
         guard fm.fileExists(atPath: source.path) else { throw Failure.courseNotInBackup(relative(course)) }

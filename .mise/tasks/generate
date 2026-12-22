@@ -16,16 +16,31 @@ build=$(git rev-list --count HEAD 2>/dev/null || echo 0)
 # 팀 ID(`FOLIO_TEAM`)가 있을 때만 팀으로 서명하고 iCloud 권한을 넣는다. 없으면 CI와 다른 체크아웃이 지금처럼 서명 없이 빌드한다.
 # iCloud 권한은 유료 멤버십의 팀만 쓸 수 있어, 무료 개인 팀은 `FOLIO_ICLOUD=0`으로 뺀다. 번들 ID는 한 팀에만 등록되므로
 # 다른 팀은 `FOLIO_BUNDLE_ID`로 자기 것을 쓴다.
+# Mac의 Release만 App Sandbox와 hardened runtime을 켠다(`folio-mac.entitlements`). Debug 앱, 테스트 호스트, 창 스냅숏은 설치한
+# 앱과 bundle ID가 같아서, 샌드박스로 한 번만 돌아도 컨테이너가 생기고 macOS가 사용자의 `Application Support/Folio`와
+# 설정을 그 컨테이너로 옮긴다(`container-migration.plist`). 그 이전은 컨테이너를 만들 때 한 번만 일어나므로, 개발 실행이
+# 먼저 일으키면 설치한 비샌드박스 앱이 녹음 복구와 Whisper 모델을 잃는다.
 identity="-"
 entitlements=""
+mac_release_entitlements=""
+hardened=NO
 if [ -n "${FOLIO_TEAM:-}" ]; then
   identity="Apple Development"
-  if [ "${FOLIO_ICLOUD:-1}" != 0 ]; then entitlements="app/resources/folio.entitlements"; fi
+  hardened=YES
+  if [ "${FOLIO_ICLOUD:-1}" != 0 ]; then
+    entitlements="app/resources/folio.entitlements"
+    mac_release_entitlements="app/resources/folio-mac.entitlements"
+  fi
 fi
 mkdir -p .build
 {
   printf 'MARKETING_VERSION = %s\nCURRENT_PROJECT_VERSION = %s\n' "$version" "$build"
   printf 'FOLIO_SIGN_IDENTITY = %s\nFOLIO_SIGN_TEAM = %s\nFOLIO_SIGN_ENTITLEMENTS = %s\n' "$identity" "${FOLIO_TEAM:-}" "$entitlements"
+  if [ -n "$mac_release_entitlements" ]; then
+    printf 'FOLIO_SIGN_ENTITLEMENTS[sdk=macosx*][config=Release] = %s\n' "$mac_release_entitlements"
+  fi
+  printf 'FOLIO_HARDENED_RUNTIME = NO\nFOLIO_HARDENED_RUNTIME[sdk=macosx*][config=Release] = %s\n' "$hardened"
   printf 'FOLIO_BUNDLE_ID = %s\n' "${FOLIO_BUNDLE_ID:-com.rhseung.folio}"
 } >.build/version.xcconfig
+if [ -f .build/cli/folio-cli.zip ]; then export FOLIO_CLI_ZIP=YES; else export FOLIO_CLI_ZIP=NO; fi
 xcodegen generate

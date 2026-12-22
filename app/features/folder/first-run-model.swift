@@ -55,7 +55,7 @@ final class FirstRunModel {
         return workspace.gist == nil ? workspace.folderTrouble : nil
     }
 
-    var steps: [FirstRunStep] { trouble == nil ? FirstRunStep.allCases : [.folder] }
+    var steps: [FirstRunStep] { trouble == nil ? FirstRunStep.shown : [.folder] }
 
     func isReachable(_ step: FirstRunStep) -> Bool { step.isReachable(folderOpen: workspace.gist != nil) }
 

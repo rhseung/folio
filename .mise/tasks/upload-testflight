@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-#MISE description="Archive this checkout's iOS app with team signing (FOLIO_TEAM) and upload it to TestFlight"
-#MISE depends=["generate"]
+#MISE description="Archive this checkout's iOS and macOS apps (the Mac one with the CLI zip) with team signing (FOLIO_TEAM) and upload both to TestFlight"
 set -euo pipefail
 
 if [ -z "${FOLIO_TEAM:-}" ]; then
   echo "error: FOLIO_TEAM is not set. Put your Apple Developer team ID in it (docs/release.md)." >&2
   exit 1
 fi
+
+# Mac 앱이 Resources에 CLI 압축본을 담도록, 압축본을 만든 뒤 프로젝트를 만든다(`project.yml`의 optional 원본). 둘을 mise의
+# depends로 두면 함께 돌아 순서가 보장되지 않는다.
+mise run cli-zip
+mise run generate
 
 out=.build/testflight
 rm -rf "$out"
@@ -29,14 +33,32 @@ cat >"$out/export.plist" <<EOF
 </plist>
 EOF
 
-# shellcheck disable=SC2086
-xcodebuild -scheme Folio -configuration Release -destination 'generic/platform=iOS' archive -quiet \
-  -archivePath "$out/Folio.xcarchive" -derivedDataPath "$FOLIO_DERIVED_DATA" -skipMacroValidation \
-  -allowProvisioningUpdates ${FOLIO_XCODEBUILD_FLAGS:-}
-xcodebuild -exportArchive -archivePath "$out/Folio.xcarchive" -exportOptionsPlist "$out/export.plist" \
-  -exportPath "$out" -allowProvisioningUpdates
-
-info="$out/Folio.xcarchive/Products/Applications/Folio.app/Info.plist"
-version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$info")
-build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$info")
-echo "uploaded $version ($build) to TestFlight"
+# iOS와 macOS는 App Store Connect에서 따로 처리되므로 같은 빌드 번호(커밋 수)로 올라간다. Mac 빌드는 Release 설정이라
+# App Sandbox와 hardened runtime이 켜진다(`mise run generate`). 업로드 검사는 샌드박스가 없는 Mac 앱을 거절한다.
+for platform in iOS macOS; do
+  archive="$out/Folio-$platform.xcarchive"
+  # shellcheck disable=SC2086
+  xcodebuild -scheme Folio -configuration Release -destination "generic/platform=$platform" archive -quiet \
+    -archivePath "$archive" -derivedDataPath "$FOLIO_DERIVED_DATA" -skipMacroValidation \
+    -allowProvisioningUpdates ${FOLIO_XCODEBUILD_FLAGS:-}
+  if [ "$platform" = macOS ]; then
+    app="$archive/Products/Applications/Folio.app"
+    if [ ! -f "$app/Contents/Resources/folio-cli.zip" ]; then
+      echo "error: the Mac archive has no folio-cli.zip" >&2
+      exit 1
+    fi
+    entitlements=$(codesign -d --entitlements - "$app" 2>/dev/null)
+    if [[ "$entitlements" != *com.apple.security.app-sandbox* ]]; then
+      echo "error: the Mac archive is not sandboxed" >&2
+      exit 1
+    fi
+    info="$app/Contents/Info.plist"
+  else
+    info="$archive/Products/Applications/Folio.app/Info.plist"
+  fi
+  xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$out/export.plist" \
+    -exportPath "$out/$platform" -allowProvisioningUpdates
+  version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$info")
+  build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$info")
+  echo "uploaded $platform $version ($build) to TestFlight"
+done

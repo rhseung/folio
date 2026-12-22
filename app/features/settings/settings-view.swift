@@ -284,11 +284,15 @@ private struct LayoutGlyph: View {
 private struct AboutSettings: View {
     let model: SettingsModel
     @Environment(\.openLink) private var openLink
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Card {
             FormRow(label: String(localized: .settingsVersion)) {
                 Text(model.version).foregroundStyle(Theme.Palette.textSecondary).textSelection(.enabled)
+            }
+            FormRow(label: String(localized: .settingsUpdates), detail: String(localized: .settingsUpdatesTestflight)) {
+                Button(.settingsUpdatesOpen) { openURL(SettingsModel.testFlight) }
             }
             Button {
                 openLink(.place(.whatsNew))
@@ -302,6 +306,9 @@ private struct AboutSettings: View {
             }
             .buttonStyle(.pointing(.plain))
         }
+        #if os(macOS)
+        Block(String(localized: .settingsCli)) { CLIInstallCard(model: model) }
+        #endif
         DiagnosticReports(workspace: model.workspace)
     }
 }

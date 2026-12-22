@@ -35,6 +35,10 @@ struct FirstRunModelTests {
         model.later()
         model.later()
         #expect(model.step == .claude)
+        #if os(macOS)
+        model.later()
+        #expect(model.step == .cli)
+        #endif
         #expect(model.isLast)
         model.proceed()
         #expect(!workspace.showsFirstRun)

@@ -95,7 +95,7 @@ struct ScreenRenders {
         ]
         batches.append(
             Batch(
-                pages: FirstRunStep.allCases.map { step in
+                pages: FirstRunStep.shown.map { step in
                     ("first-run-\(step.rawValue)", { AnyView(FirstRunView(workspace: workspace, step: step)) })
                 }))
         let place = "~/Library/Mobile Documents/com~apple~CloudDocs/GIST"

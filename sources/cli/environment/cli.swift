@@ -13,6 +13,12 @@ enum CLI {
     static let appDefaults = "com.rhseung.folio"
     static let appBookmarkKey = "folio.gistBookmark"
     static let appPathKey = "folio.gistPath"
+    // TestFlight의 샌드박스 앱은 자기 설정을 컨테이너에 두므로 연 폴더를 이 도메인에도 남긴다(`Workspace.sharedDefaults`).
+    // `appDefaults`는 샌드박스 전의 앱과 개발 빌드가 남긴 것이다.
+    static let sharedDefaults = "com.rhseung.folio.shared"
+
+    // 앱 번들의 CLI로 바꿔야 하면 바꾸고 새 CLI로 다시 실행한다(`CLIUpdate`). 명령을 해석하기 전에 부른다.
+    static func updateFromApp() { CLIUpdate.runIfNeeded(environment: ProcessInfo.processInfo.environment) }
 
     static func gist(_ options: GlobalOptions) throws -> GISTStore {
         try gist(path: options.gist)
@@ -30,8 +36,10 @@ enum CLI {
             return GISTStore(url: container)
         }
         let app = UserDefaults(suiteName: appDefaults)
-        if let path = app?.string(forKey: appPathKey), FileManager.default.fileExists(atPath: path) {
-            return GISTStore(url: URL(filePath: path, directoryHint: .isDirectory))
+        for defaults in [UserDefaults(suiteName: sharedDefaults), app] {
+            if let path = defaults?.string(forKey: appPathKey), FileManager.default.fileExists(atPath: path) {
+                return GISTStore(url: URL(filePath: path, directoryHint: .isDirectory))
+            }
         }
         var stale = false
         if let data = app?.data(forKey: appBookmarkKey),

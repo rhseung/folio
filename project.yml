@@ -1,4 +1,10 @@
 name: Folio
+# CLI 압축본은 `mise run cli-zip`이 만든다. 압축본이 있을 때만 `mise run generate`가 이 파일을 켠다. 없는 빌드(개발, CI)는
+# CLI 없이 빌드되고, 앱은 CLI를 설치할 수 없다고 보인다. 원본 경로의 `optional`은 없는 파일도 프로젝트에 넣어 빌드가 실패한다.
+include:
+  - path: app/resources/cli-zip.yml
+    relativePaths: false
+    enable: ${FOLIO_CLI_ZIP}
 options:
   bundleIdPrefix: com.rhseung
   developmentLanguage: ko
@@ -29,11 +35,24 @@ targets:
       testTargets: [FolioTests]
     sources:
       - path: app
-        excludes: ["resources/AppIcon.icon", "resources/info.plist", "resources/folio.entitlements"]
+        excludes:
+          - "resources/AppIcon.icon"
+          - "resources/info.plist"
+          - "resources/*.entitlements"
+          - "resources/container-migration.plist"
+          - "resources/install-cli.sh"
+          - "resources/cli-zip.yml"
       # XcodeGen은 Icon Composer 문서의 형식을 모르므로, 여기서 따로 지정하지 않으면 보통 폴더로 들어간다.
       - path: app/resources/AppIcon.icon
         type: file
         buildPhase: resources
+      # macOS가 샌드박스로 처음 띄울 때 읽는 이전 목록이다. Resources 바로 아래에 있어야 한다.
+      - path: app/resources/container-migration.plist
+        buildPhase: resources
+        destinationFilters: [macOS]
+      - path: app/resources/install-cli.sh
+        buildPhase: resources
+        destinationFilters: [macOS]
     dependencies:
       - package: Folio
         product: FolioCore
@@ -73,7 +92,10 @@ targets:
         DEVELOPMENT_TEAM: $(FOLIO_SIGN_TEAM)
         CODE_SIGN_ENTITLEMENTS: $(FOLIO_SIGN_ENTITLEMENTS)
         CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: $(FOLIO_HARDENED_RUNTIME)
         GENERATE_INFOPLIST_FILE: YES
+        # Mac 앱은 이 키가 없으면 App Store Connect가 업로드를 거절한다. iOS는 읽지 않는다.
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
         # 빌드 설정으로 쓸 수 없는 키(folio:// scheme)는 이 파일에 두고, 생성한 Info.plist에 합친다.
         INFOPLIST_FILE: app/resources/info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

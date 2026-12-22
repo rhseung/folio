@@ -6,6 +6,10 @@ import FolioStorage
 import Foundation
 import Observation
 
+#if os(macOS)
+import AppKit
+#endif
+
 @MainActor @Observable
 final class SettingsModel {
     let workspace: Workspace
@@ -64,6 +68,45 @@ final class SettingsModel {
             localized: .settingsVersionBuild(
                 info["CFBundleShortVersionString"] as? String ?? "?", info["CFBundleVersion"] as? String ?? "?"))
     }
+
+    // TestFlight 앱을 연다. 내부 테스트 빌드는 그 앱이 자동으로 받으므로 앱 안에 업데이트 확인 단추를 두지 않는다.
+    static let testFlight = URL(string: "itms-beta://")!  // strings: data, URL scheme
+
+    #if os(macOS)
+    private(set) var cli = CLIInstall.here()
+
+    func refreshCLI() { cli = CLIInstall.here() }
+
+    var cliStatus: String {
+        switch cli.state {
+        case .unavailable: String(localized: .settingsCliUnavailable)
+        case .missing: String(localized: .settingsCliMissing)
+        case .current(let version): String(localized: .settingsCliCurrent(version))
+        case .behind(let installed, let app): String(localized: .settingsCliBehind(installed, app))
+        }
+    }
+
+    var offersCLIInstall: Bool {
+        switch cli.state {
+        case .missing, .behind: true
+        case .unavailable, .current: false
+        }
+    }
+
+    // Terminal은 샌드박스 앱이 열게 한 셸 스크립트를 거부하므로("특정 문서 또는 URL을 열 수 없습니다") 문서 없이 띄우고,
+    // 사용자가 복사한 명령을 붙여 넣게 한다.
+    func copyCLICommandAndOpenTerminal() {
+        copyCLICommand()
+        guard let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: CLIInstall.terminal) else { return }
+        NSWorkspace.shared.openApplication(at: terminal, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    func copyCLICommand() {
+        guard let command = cli.command else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(command, forType: .string)
+    }
+    #endif
 
     var folderPath: String {
         guard let url = workspace.gist?.url else { return String(localized: .settingsNone) }
@@ -277,7 +320,10 @@ final class SettingsModel {
 
     var lastBackup: String { archives.first.map { "\($0.day)" } ?? String(localized: .settingsNone) }
 
-    var backupFolder: String { (settings.backup.folder as NSString).abbreviatingWithTildeInPath }
+    var backupFolder: String {
+        let path = (settings.backup.folder as NSString).abbreviatingWithTildeInPath
+        return workspace.backupFolderNeedsPick ? String(localized: .settingsBackupFolderNeedsPick(path)) : path
+    }
 
     var restoreOptions: [SelectOption<UUID>] {
         workspace.semesters.flatMap { s in workspace.courses(in: s).map { SelectOption(id: $0.id, label: $0.title, section: s.title) } }
@@ -297,6 +343,7 @@ final class SettingsModel {
         if let gist = workspace.gist, (url.standardizedFileURL.path + "/").hasPrefix(gist.url.standardizedFileURL.path + "/") {
             workspace.error = String(localized: .settingsBackupInsideGist)
         } else {
+            workspace.rememberBackupFolder(url)
             settings.backup.folder = url.path
         }
     }

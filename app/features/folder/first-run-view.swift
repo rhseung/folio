@@ -111,7 +111,7 @@ struct FirstRunView: View {
 
     private var dots: some View {
         HStack(spacing: Theme.Space.s) {
-            ForEach(FirstRunStep.allCases, id: \.self) { step in
+            ForEach(FirstRunStep.shown, id: \.self) { step in
                 CourseDot(color: step == model.step ? Theme.Palette.text : Theme.Palette.line)
             }
         }
@@ -223,6 +223,7 @@ struct FirstRunView: View {
                 case .profile: profile
                 case .permissions: permissions
                 case .claude: claude
+                case .cli: cli
                 }
             }
         }
@@ -426,6 +427,15 @@ struct FirstRunView: View {
         }
     }
 
+    private var cli: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            header(.firstRunStepCli, .firstRunCliSubtitle)
+            #if os(macOS)
+            CLIInstallCard(model: model.settings)
+            #endif
+        }
+    }
+
     private func reconnect(_ trouble: FolderTrouble) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             switch trouble {
@@ -489,6 +499,7 @@ extension FirstRunStep {
         case .profile: .firstRunStepProfile
         case .permissions: .firstRunStepPermissions
         case .claude: .firstRunStepClaude
+        case .cli: .firstRunStepCli
         }
     }
 
@@ -500,6 +511,7 @@ extension FirstRunStep {
         case .profile: "person"
         case .permissions: "bell"
         case .claude: "sparkle"
+        case .cli: "terminal"
         }
     }
 }
