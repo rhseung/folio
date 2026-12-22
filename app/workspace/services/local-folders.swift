@@ -47,19 +47,22 @@ enum LocalFolders {
     // 기기 ID, 기억한 폴더가 보이지 않는다. macOS가 컨테이너를 처음 만들 때 `container-migration.plist`대로 옛 파일을 옮긴다.
     static var isSandboxed: Bool { ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil }
 
-    // `container-migration.plist`가 옛 설정 파일을 옮겨 두는 곳이다. 설정 파일을 `Preferences`의 제자리로 옮기면 cfprefsd가
-    // 기억한 옛 값이 앞서서 이전이 자주 빠진다고 알려져 있다. 그래서 다른 이름으로 옮겨 두고 앱이 직접 읽어 넣는다.
-    static let unsandboxedDefaults = "Folio-unsandboxed-defaults.plist"  // strings: data, file name in container-migration.plist
+    // `container-migration.plist`는 옛 설정 파일을 컨테이너의 `Library/Preferences` 제자리로 옮긴다. 이름을 바꿔 옮기는 두 칸
+    // 배열(0.10.4 빌드 672)은 원래 자리의 파일만 없애고 앱이 찾는 곳에 두지 않았다. 제자리로 옮긴 파일도 cfprefsd가 그 도메인을
+    // 먼저 기억하고 있으면 보이지 않는다고 알려져 있다. 그래서 처음 한 번은 그 파일을 경로로 직접 읽어 없는 키만 넣는다.
+    static let importedDefaultsKey = "folio.unsandboxedDefaultsImported"  // strings: data, UserDefaults key
 
-    // 첫 `UserDefaults` 읽기(기기 ID, 기억한 폴더)보다 먼저 불러야 한다. 이미 있는 키는 덮지 않고, 읽은 파일은 지워 한 번만 넣는다.
+    // 첫 `UserDefaults` 읽기(기기 ID, 기억한 폴더, Whisper 모델)보다 먼저 불러야 한다. 이미 있는 키는 덮지 않는다.
     static func importUnsandboxedDefaults(into defaults: UserDefaults = .standard) {
-        guard isSandboxed, !isIsolated() else { return }
-        let file = URL.applicationSupportDirectory.appending(path: unsandboxedDefaults)
-        guard let data = try? Data(contentsOf: file) else { return }
-        if let old = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+        guard isSandboxed, !isIsolated(), !defaults.bool(forKey: importedDefaultsKey),
+            let bundle = Bundle.main.bundleIdentifier
+        else { return }
+        let file = URL.libraryDirectory.appending(path: "Preferences/\(bundle).plist")  // strings: data, preferences file path
+        if let data = try? Data(contentsOf: file),
+            let old = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        {
             for (key, value) in old where defaults.object(forKey: key) == nil { defaults.set(value, forKey: key) }
         }
-        // folio:not-an-action a one-time import of this Mac's own settings, outside the GIST folder
-        try? FileManager.default.removeItem(at: file)
+        defaults.set(true, forKey: importedDefaultsKey)
     }
 }

@@ -5,10 +5,7 @@
 	<key>Move</key>
 	<array>
 		<string>${ApplicationSupport}/Folio</string>
-		<array>
-			<string>${Library}/Preferences/${BundleId}.plist</string>
-			<string>${ApplicationSupport}/Folio-unsandboxed-defaults.plist</string>
-		</array>
+		<string>${Library}/Preferences/${BundleId}.plist</string>
 	</array>
 </dict>
 </plist>
