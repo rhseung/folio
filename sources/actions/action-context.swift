@@ -89,15 +89,14 @@ public final class ActionContext {
 
     private func transcriptDocument() throws -> StoredDocument<Transcript> {
         if let transcriptDoc { return transcriptDoc }
-        let doc =
-            FileManager.default.fileExists(atPath: gist.transcriptURL.path) ? try gist.loadTranscript() : StoredDocument(new: Transcript())
+        let doc = try StoredDocument.read(from: gist.transcriptURL, orNew: Transcript())
         transcriptDoc = doc
         return doc
     }
 
     private func catalogDocument() throws -> StoredDocument<Catalog> {
         if let catalogDoc { return catalogDoc }
-        let doc = FileManager.default.fileExists(atPath: gist.catalogURL.path) ? try gist.loadCatalog() : StoredDocument(new: Catalog())
+        let doc = try StoredDocument.read(from: gist.catalogURL, orNew: Catalog())
         catalogDoc = doc
         return doc
     }

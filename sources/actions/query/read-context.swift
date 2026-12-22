@@ -24,10 +24,6 @@ public final class ReadContext {
     public func catalog() throws -> Catalog { try base.catalog() }
     public func settings() throws -> Settings { try base.settings() }
     public func semesters() throws -> [Semester] { try base.transcript().semesters.sorted { $0.order < $1.order } }
-    // 새 폴더에는 성적표 파일이 없다. 있는데 읽지 못한 것과 구분한다.
-    public func semestersOrNone() throws -> [Semester] {
-        do { return try semesters() } catch let error where ErrorReason(error) == .missing { return [] }
-    }
     public func name(of id: UUID) -> String? { base.name(of: id) }
     public func note(_ course: UUID, path: String) throws -> NoteFile { try FolioActions.note(base, course: course, path: path) }
 

@@ -20,8 +20,7 @@ public struct GISTStore: Sendable {
     public var log: EventLog { EventLog(folder: metadataURL.appending(path: StandardLayout.logsFolder)) }
 
     public func loadSettings() throws -> StoredDocument<Settings> {
-        FileManager.default.fileExists(atPath: settingsURL.path)
-            ? try StoredDocument.read(from: settingsURL) : StoredDocument(new: Settings())
+        try StoredDocument.read(from: settingsURL, orNew: Settings())
     }
 
     public func loadCatalog() throws -> StoredDocument<Catalog> {

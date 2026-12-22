@@ -39,7 +39,7 @@ public final class Resolver {
     public var semesters: [Semester] {
         get throws {
             if let readSemesters { return readSemesters }
-            let found = try ReadContext(ctx).semestersOrNone()
+            let found = try ReadContext(ctx).semesters()
             readSemesters = found
             return found
         }
