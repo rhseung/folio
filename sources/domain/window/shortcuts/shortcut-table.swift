@@ -29,6 +29,7 @@ public enum ShortcutTable {
         Shortcut(.search, .app, keys: [.init(KeyCombo("k"))]),
         Shortcut(.settings, .app, .app, .fixed, keys: [.init(KeyCombo(","))]),
         Shortcut(.inputGuide, .app, keys: [.init(KeyCombo("/"))]),
+        Shortcut(.history, .app, keys: [.init(KeyCombo("z", [.command, .option]))]),
 
         Shortcut(.noteViewToggle, .notes, .note, keys: [.init(KeyCombo("e"))]),
         Shortcut(.noteBold, .notes, .noteEditing, .fixed, keys: [.init(KeyCombo("b"))]),

@@ -11,7 +11,7 @@ enum PhoneTab: String, Hashable, CaseIterable {
         case .today: .today
         case .lms: .lms
         case .semester, .course, .missing: .courses
-        case .more, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew: .more
+        case .more, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .history: .more
         }
     }
 
@@ -21,7 +21,7 @@ enum PhoneTab: String, Hashable, CaseIterable {
         case .today: .today
         case .lms: .lms
         case .more: .more
-        case .semester, .course, .missing, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew: nil
+        case .semester, .course, .missing, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .history: nil
         }
     }
 }

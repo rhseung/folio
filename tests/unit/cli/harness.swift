@@ -87,9 +87,19 @@ struct Harness {
         let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])
         while let url = e?.nextObject() as? URL {
             guard (try url.resourceValues(forKeys: [.isRegularFileKey])).isRegularFile == true else { continue }
-            out[String(url.resolvingSymlinksInPath().path.dropFirst(root.path.count))] = try Data(contentsOf: url)
+            let path = String(url.resolvingSymlinksInPath().path.dropFirst(root.path.count))
+            guard let data = try Self.withoutChanges(Data(contentsOf: url), path: path) else { continue }
+            out[path] = data
         }
         return out
+    }
+
+    // 명령은 변경 기록을 남기고 견줄 직접 실행은 남기지 않으므로 그 줄을 빼고 견준다. 기록만 든 파일은 없는 것과 같다.
+    private static func withoutChanges(_ data: Data, path: String) -> Data? {
+        guard path.hasPrefix("/\(StandardLayout.metadataFolder)/\(StandardLayout.logsFolder)/") else { return data }
+        let lines = (String(bytes: data, encoding: .utf8) ?? "").split(separator: "\n")
+        let rest = lines.filter { !$0.contains("\"type\":\"\(HistoryEvent.type)\"") }
+        return rest.isEmpty ? nil : Data(rest.joined(separator: "\n").utf8)
     }
 
     func file(_ gist: GISTStore, _ course: UUID = graphTheory) throws -> CourseFile {

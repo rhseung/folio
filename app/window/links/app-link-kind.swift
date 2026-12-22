@@ -14,6 +14,7 @@ extension AppLink.Kind {
         case .codes: (String(localized: .rootNavCodes), "number")
         case .settings: (String(localized: .rootNavSettings), "gearshape")
         case .whatsNew: (String(localized: .whatsNewTitle), "sparkles")
+        case .history: (String(localized: .historyTitle), "clock.arrow.circlepath")
         case .more: (String(localized: .rootNavMore), "ellipsis")
         case .semester, .course, .session, .unit, .note, .noteCards, .booklet, .material, .assignment, .exam, .card, .problemSet,
             .person, .recording:
@@ -32,7 +33,9 @@ extension AppLink.Kind {
         case .exam: .exams
         case .card, .noteCards: .cards
         case .problemSet, .booklet: .problems
-        case .course, .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .more, .semester, .person: nil
+        case .course, .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .history, .lms, .more, .semester,
+            .person:
+            nil
         }
     }
 
@@ -41,7 +44,7 @@ extension AppLink.Kind {
         switch self {
         case .session, .assignment, .exam, .card, .problemSet: true
         case .note, .noteCards, .booklet, .material, .unit, .recording, .course, .today, .plan, .grades, .requirements, .people,
-            .codes, .settings, .whatsNew, .lms, .more, .semester, .person:
+            .codes, .settings, .whatsNew, .history, .lms, .more, .semester, .person:
             false
         }
     }
@@ -49,8 +52,8 @@ extension AppLink.Kind {
     // 사이드바 위쪽 목록의 차례다.
     static let sidebarPlaces: [AppLink.Kind] = [.today, .plan, .lms, .grades, .requirements, .people, .codes, .settings]
 
-    // 더보기의 카드다. iPhone의 탭 막대에 없는 장소를 사이드바의 차례로 둔다.
-    static let morePlaces: [[AppLink.Kind]] = [[.plan], [.grades, .requirements], [.people, .codes], [.settings]]
+    // 더보기의 카드다. iPhone의 탭 막대에 없는 장소를 사이드바의 차례로 두고, 메뉴 막대로만 여는 변경 기록을 설정 위에 더한다.
+    static let morePlaces: [[AppLink.Kind]] = [[.plan], [.grades, .requirements], [.people, .codes], [.history], [.settings]]
 }
 
 extension AppLink {

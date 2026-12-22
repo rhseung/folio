@@ -54,7 +54,7 @@ extension Workspace {
     func noteId(of note: NoteFile, in course: LoadedCourse) -> UUID? {
         if let id = note.meta.id { return id }
         guard let path = course.store.coursePath(of: note.url) else { return nil }
-        return run(NoteAdopt(course: course.id, note: path))?.made
+        return run(NoteAdopt(course: course.id, note: path), automatic: true)?.made
     }
 
     func noteId(titled title: String, in course: LoadedCourse) -> UUID? {

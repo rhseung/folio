@@ -7,7 +7,7 @@ public struct OutsideChange: OptionSet, Sendable, Hashable {
 
     public init(rawValue: Int) { self.rawValue = rawValue }
 
-    // 과목 목록과 문서(`course.json`, `transcript.json`, `catalog.json`, `settings.json`), 공부 기록이다.
+    // 과목 목록과 문서(`course.json`, `transcript.json`, `catalog.json`, `settings.json`), 공부 기록, 변경 기록이다.
     public static let folder = OutsideChange(rawValue: 1 << 0)
     public static let notes = OutsideChange(rawValue: 1 << 1)
     public static let study = OutsideChange(rawValue: 1 << 2)
@@ -25,7 +25,7 @@ public struct OutsideChange: OptionSet, Sendable, Hashable {
         }
         if first == StandardLayout.metadataFolder {
             let shared = [StandardLayout.transcriptFile, StandardLayout.catalogFile, StandardLayout.settingsFile]
-            self = parts.count == 1 || parts.count == 2 && shared.contains(parts[1]) ? .folder : []
+            self = parts.count == 1 || parts[1] == StandardLayout.logsFolder || parts.count == 2 && shared.contains(parts[1]) ? .folder : []
         } else if SemesterFolder(name: first) != nil {
             self = parts.count == 1 ? .folder : parts[1] == StandardLayout.adminFolder ? [] : Self.inCourse(parts.dropFirst(2))
         } else if first == StandardLayout.creditedFolder {

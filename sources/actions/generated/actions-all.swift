@@ -54,6 +54,8 @@ extension Actions {
         TranscriptAdd.self,
         TranscriptMove.self,
         TranscriptTarget.self,
+        HistorySeen.self,
+        HistoryUndo.self,
         ImportCalendar.self,
         ImportExams.self,
         ImportHandbook.self,

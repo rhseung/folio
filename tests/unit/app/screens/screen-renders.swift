@@ -158,6 +158,7 @@ struct ScreenRenders {
             ("people", Navigator.Entry(link: .place(.people))),
             ("codes", Navigator.Entry(link: .place(.codes))),
             ("whats-new", Navigator.Entry(link: .place(.whatsNew))),
+            ("history", Navigator.Entry(link: .place(.history))),
             ("lms", Navigator.Entry(link: .place(.lms))),
         ]
         let board = workspace.proposalBoard

@@ -6,6 +6,18 @@ AGENTS.md "구조 축" 표의 축마다 지킬 규칙이다. 축에 기능을 �
 
 앱, CLI, MCP가 같은 선언을 쓴다. CLI 명령은 선언에서 생성하고(`mise run gen-cli`), 생성기가 다루지 못하는 입력만 손 명령(`cli: .manual(reason:)`)으로 쓴다. 쓰는 법은 AGENTS.md "레이어"의 액션 항목에 있다.
 
+## 변경 기록 `HistoryEvent`
+
+사용자나 Claude가 시킨 액션이 문서(`course.json`, 카드 파일, `transcript.json`, `catalog.json`, `settings.json`)를 바꾸면 바뀐 자리의 이전 값과 이후 값을 GIST 폴더의 `.folio/logs/<기기 ID>.jsonl`에 한 줄로 남긴다. 모든 기기가 이 줄을 읽으므로 한 기기가 바꾼 것을 다른 기기에서 되돌릴 수 있다.
+
+- 시킨 실행은 `action.run(ctx)`이 아니라 `ctx.perform(action)`으로 돌리고, 그 전에 `ctx.source`에 시킨 곳을 정한다. `source`가 없으면 남기지 않는다. 앱이 스스로 하는 쓰기(계획 다시 놓기, 파일 등록, 편집기의 자동 저장)는 `workspace.run(액션, automatic: true)`로 돌려 기록에서 뺀다. 남기면 사용자가 바꾼 것이 그 사이에 묻힌다.
+- 액션마다 되돌리는 코드를 쓰지 않는다. 기록은 문서의 처음 값과 마지막 값을 견줘 만들고(`HistoryDiff`), ID를 가진 항목은 배열의 순서가 아니라 ID로 가리킨다. 그래서 새 액션도 저절로 기록되고 되돌려진다.
+- 되돌리기는 `history undo` 액션이다. 기록한 이후 값과 지금 값이 같을 때만 이전 값을 넣는다(`HistoryRevert`). 그 뒤에 누가 고쳤으면 덮어쓰지 않고 어느 칸이 바뀌었는지 알린다. 다른 자리를 바꾼 뒤의 기록은 남겨 두고 하나만 되돌릴 수 있다. 되돌린 결과도 다른 저장처럼 모델의 규칙으로 검사한다.
+- 문서와 함께 파일을 쓰거나 옮긴 변경(`files`)은 되돌리지 않는다. 문서만 되돌리면 파일이 주인 없이 남기 때문이다. 이동은 지금처럼 `moves.jsonl`로 되돌린다.
+- 30일(`History.days`)이 지난 기록은 보이지도 되돌리지도 않는다. 로그의 줄은 지우지 않는다.
+- 되돌릴 수 없는 이유와 `history list`에는 값을 넣지 않는다. 성적의 변경이 있고, 성적을 숨긴 화면이나 잠금을 풀지 않은 도구에도 나가기 때문이다. 값은 앱의 상세가 성적 잠금을 따라 보인다(`HistoryValue.isGrade`).
+- 앱 밖의 Claude(`folio mcp`, 원격)가 바꾼 것은 사용자가 확인을 누를 때까지 오늘 화면에 남는다. 확인도 로그의 한 줄(`HistorySeenEvent`)이라 한 기기에서 누르면 모든 기기에서 사라진다.
+
 ## 읽기 `@Query`
 
 항목을 읽는 명령이다. 입력 필드는 액션과 같은 표시(`@Arg`, 종류의 ID)로 쓰고 `read(_:)`가 값을 돌려준다. CLI 명령과 `--json`, `folio run`, MCP 도구(입력 형식, 패널에 여는지 `panel:`, `folio help`의 `phrases:`)가 같은 선언에서 나온다. 사람용 출력은 FolioCLI에 `QueryOutput` 확장(`<명령>-output.swift`)으로 두고, 없으면 컴파일되지 않는다. 쓰기와 달리 `@New`, `Patch`, 문서 전체 필드는 받지 않는다. 선언으로 쓸 수 없는 읽기(화면 밖 렌더, 검사 명령, `link`, `settings show`)만 손 명령이고, `HandRead`에 이유와 패널·사본 표시를 단다(`actions --check`가 본다). 앱의 패널은 선언만 돌리므로 패널에 여는 읽기는 선언으로 둔다. 그림을 주는 읽기는 결과가 `PictureReading`을 따르고, 이 모듈이 못 읽는 검색 색인은 `ActionContext.searches`로 받으며 사본 대신 실제 폴더로 읽는다(`LocalIndexRead`). 명령줄의 모양이 선언과 다르면(`--out`, 여러 낱말) `cli: .manual`로 손 명령을 두고 같은 선언을 부른다.

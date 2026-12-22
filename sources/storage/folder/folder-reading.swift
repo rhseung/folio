@@ -9,6 +9,8 @@ public struct FolderReading: Sendable {
     public var settings: Settings?
     // 과목 폴더를 나열하지 못했으면 nil이다.
     public var courses: [Course]?
+    // 변경 기록과 그 확인이다. 기록 파일을 하나라도 읽지 못했으면 nil이다.
+    public var changes: [LoggedEvent]?
     // 아직 iCloud에 있어 읽지 않은 파일이다. 읽으면 내려받을 때까지 부른 스레드가 멈춘다.
     public var waiting: [URL] = []
     public var failures: [Failure] = []

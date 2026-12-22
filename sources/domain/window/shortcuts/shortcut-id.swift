@@ -4,7 +4,7 @@ public enum ShortcutID: String, CaseIterable, Hashable, Sendable {
     case back, forward
     case nextTab, previousTab, tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, lastTab
     case newTab, closeTab, closeWindow
-    case search, settings, inputGuide
+    case search, settings, inputGuide, history
     case toggleSidebar, toggleColumn, toggleClaude
     case noteViewToggle, noteBold, noteItalic
     case texBuild

@@ -126,7 +126,7 @@ extension RootView {
                     .lmsSyncNow, systemImage: "arrow.clockwise", run: workspace.lmsSyncRun, disabled: workspace.lms.status == .syncing
                 ) { workspace.startLMSSync() }
             }
-        case .more, .settings, .whatsNew:
+        case .more, .settings, .whatsNew, .history:
             EmptyView()
         case .today, .plan, .grades, .requirements, .people, .codes, .semester, .course, .missing:
             Button(.rootQuickAdd, systemImage: "plus") { quickAdding = true }

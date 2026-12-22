@@ -26,6 +26,29 @@ struct MCPTests {
         return (result["isError"] == .bool(true), texts)
     }
 
+    // 도구로 바꾼 것은 앱 밖의 Claude가 한 것으로 남고, 같은 도구로 되돌린다. 제안 단계는 폴더를 바꾸지 않으므로 남기지 않는다.
+    @Test func aToolsWriteIsKeptAndUndone() throws {
+        let gist = try Harness.fixtureCopy()
+        let server = MCPServer(gist: nil, propose: false)
+        let (failed, texts) = try call(server, gist, "exam_add", ["course": "EC4207", "title": "제안 퀴즈"])
+        #expect(!failed, "\(texts)")
+        let store = GISTStore(url: gist)
+        let calendar = Calendar(identifier: .gregorian)
+        let entry = try #require(try store.log.readAll().history(now: h.now, calendar: calendar).entries.first)
+        #expect(entry.event.source == .mcp)
+        #expect(entry.event.command == "exam add")
+
+        let (undoFailed, undone) = try call(server, gist, "history_undo", ["change": .string(entry.id.uuidString)])
+        #expect(!undoFailed, "\(undone)")
+        let after = try store.log.readAll().history(now: h.now, calendar: calendar).entries
+        #expect(after.first { $0.id == entry.id }?.undoneAt != nil)
+
+        let staged = try Harness.fixtureCopy()
+        _ = try call(
+            MCPServer(gist: nil, propose: true), staged, "exam_add", ["course": "EC4207", "title": "제안 퀴즈"])
+        #expect(try GISTStore(url: staged).log.readAll().history(now: h.now, calendar: calendar).entries.isEmpty)
+    }
+
     @Test func everyActionIsATool() throws {
         let gist = try Harness.fixtureCopy()
         let server = MCPServer(gist: nil, propose: false)

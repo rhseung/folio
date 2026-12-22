@@ -51,8 +51,8 @@ extension Workspace {
         else { return }
         if Task.isCancelled { return }
         let new = settings.lms.unseen(in: snapshot).map(\.id)
-        if !new.isEmpty { run(LMSSeen(classrooms: new, items: new.flatMap(snapshot.current(in:)).map(\.description))) }
+        if !new.isEmpty { run(LMSSeen(classrooms: new, items: new.flatMap(snapshot.current(in:)).map(\.description)), automatic: true) }
         let submitted = LMSInbox.submissions(snapshot, settings: settings.lms, courses: courses.map(\.file))
-        if !submitted.isEmpty { run(LMSSubmitted(items: submitted)) }
+        if !submitted.isEmpty { run(LMSSubmitted(items: submitted), automatic: true) }
     }
 }

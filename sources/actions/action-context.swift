@@ -30,6 +30,24 @@ public final class ActionContext {
     // 때 파일을 읽으므로 비워 둔다.
     public var unread: Set<String> = []
 
+    // 액션을 시킨 곳이다. 정해 두면 `perform`이 바꾼 것을 변경 기록에 남긴다. 테스트의 준비와 앱이 스스로 하는 정리는 비워 둔다.
+    public var source: HistorySource?
+    // 바꾼 기기의 종류다("Mac", "iPhone").
+    public var machine: String?
+    // 되돌리는 중이면 되돌리는 기록이다.
+    var undoing: UUID?
+    // 이번 실행이 GIST 폴더의 로그에 남긴 줄이다. 앱이 로그를 다시 읽지 않고 변경 기록에 더한다.
+    public internal(set) var logged: [LoggedEvent] = []
+    // 바뀐 문서의 처음 값과 마지막 값이다. 한 액션이 같은 문서를 여러 번 고쳐도 기록은 처음과 끝의 차이 하나다.
+    var touched: [Touched] = []
+    var wroteFiles = false
+
+    struct Touched {
+        var document: HistoryDocument
+        var before: any Encodable
+        var after: any Encodable
+    }
+
     private var stores: [UUID: CourseStore]?
     private var courseDocs: [UUID: StoredDocument<CourseFile>] = [:]
     private var transcriptDoc: StoredDocument<Transcript>?
@@ -162,6 +180,7 @@ public final class ActionContext {
         if !dryRun {
             try store.save(doc)
             savedCourses[course] = doc
+            touch(.course(course), before, doc.model)
         }
     }
 
@@ -173,7 +192,10 @@ public final class ActionContext {
         guard doc.model != before else { return }
         try refuseNewViolation(before, doc.model, World())
         changes += diff(before, doc.model, path: relative(store.cardsURL(unit: unit)))
-        if !dryRun { try store.save(doc) }
+        if !dryRun {
+            try store.save(doc)
+            touch(.cards(course, unit: unit), before, doc.model)
+        }
     }
 
     public func notes(_ course: UUID) throws -> [NoteFile] {
@@ -198,7 +220,10 @@ public final class ActionContext {
         transcriptDoc = doc
         changes += diff(before, doc.model, path: relative(gist.transcriptURL))
         needsReload = true
-        if !dryRun { try gist.save(doc) }
+        if !dryRun {
+            try gist.save(doc)
+            touch(.transcript, before, doc.model)
+        }
     }
 
     // 이동 뒤에 거절하면 transcript.json이 없어진 폴더를 가리키므로, 편집이 말하는 폴더를 옮기기 전에 사본으로 규칙을
@@ -235,7 +260,10 @@ public final class ActionContext {
         catalogDoc = doc
         changes += diff(before, doc.model, path: relative(gist.catalogURL))
         needsReload = true
-        if !dryRun { try gist.save(doc) }
+        if !dryRun {
+            try gist.save(doc)
+            touch(.catalog, before, doc.model)
+        }
     }
 
     public func editSettings(_ change: (inout Settings) throws -> Void) throws {
@@ -248,7 +276,10 @@ public final class ActionContext {
         settingsDoc = doc
         changes += diff(before, doc.model, path: relative(gist.settingsURL))
         needsReload = true
-        if !dryRun { try gist.save(doc) }
+        if !dryRun {
+            try gist.save(doc)
+            touch(.settings, before, doc.model)
+        }
     }
 
     private func refuseUnread(_ file: String) throws {
@@ -282,12 +313,35 @@ public final class ActionContext {
 
     @discardableResult
     public func io<T>(_ change: Change, _ perform: () throws -> T) throws -> T? {
-        changes.append(change)
+        record(change)
         needsReload = needsReload || change.path.hasSuffix("/") || change.kind == .moved
         return dryRun ? nil : try perform()
     }
 
-    public func record(_ change: Change) { changes.append(change) }
+    // 문서 밖의 파일을 바꿨다.
+    public func record(_ change: Change) {
+        changes.append(change)
+        wroteFiles = true
+    }
+
+    private func touch(_ document: HistoryDocument, _ before: any Encodable, _ after: any Encodable) {
+        guard source != nil else { return }
+        if let i = touched.firstIndex(where: { $0.document == document }) {
+            touched[i].after = after
+        } else {
+            touched.append(Touched(document: document, before: before, after: after))
+        }
+    }
+
+    // 과목에 속하지 않는 기록을 GIST 폴더의 로그에 남긴다.
+    func log<E: LogEvent>(_ event: E) throws {
+        changes.append(
+            Change(
+                .changed,
+                relative(gist.log.folder.appending(path: device.uuidString).appendingPathExtension(StandardLayout.logExtension)),
+                item: E.type))
+        if !dryRun { logged.append(try gist.log.append(event, device: device, at: now)) }
+    }
 
     public func made(_ id: UUID) { made = id }
 

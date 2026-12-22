@@ -10,7 +10,7 @@ func perform<A: Action>(
 ) throws -> ActionContext {
     if let confirm, !options.dryRun { try ask(confirm, options) }
     let ctx = try given ?? CLI.context(options)
-    try reporting { try action.run(ctx) }
+    try reporting { try ctx.perform(action) }
     if options.json {
         try printJSON(
             WriteResult(

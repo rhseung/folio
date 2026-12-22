@@ -117,6 +117,14 @@ extension ExamCommand.Plan {
     ])
 }
 
+extension HistoryCommand {
+    static let subcommandTypes: [any ParsableCommand.Type] = alphabetical([
+        GeneratedCommands.HistoryList.self,
+        GeneratedCommands.HistorySeen.self,
+        GeneratedCommands.HistoryUndo.self,
+    ])
+}
+
 extension ImportCommand {
     static let subcommandTypes: [any ParsableCommand.Type] = alphabetical([
         GeneratedCommands.ImportCalendar.self,

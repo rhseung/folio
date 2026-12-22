@@ -38,7 +38,8 @@ struct Folio: ParsableCommand {
             CommandGroup(
                 name: String(localized: .folioGroupTools),
                 subcommands: [
-                    ImportCommand.self, CheckCommand.self, CleanupCommand.self, BackupCommand.self, ActionsCommand.self, RunCommand.self,
+                    ImportCommand.self, CheckCommand.self, CleanupCommand.self, BackupCommand.self, HistoryCommand.self,
+                    ActionsCommand.self, RunCommand.self,
                     MCPCommand.self, SkillCommand.self, CompletionCommand.self,
                 ]),
         ]

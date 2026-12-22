@@ -22,6 +22,7 @@ extension Queries {
         ScoreList.self,
         TranscriptList.self,
         TranscriptShow.self,
+        HistoryList.self,
         MaterialList.self,
         MaterialRead.self,
         MaterialShow.self,

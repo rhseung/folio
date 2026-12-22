@@ -24,6 +24,7 @@ public enum ItemKind: String, CaseIterable, Codable, Sendable {
     case person = "Person"
     case category = "Category"
     case moveBatch = "MoveBatch"
+    case historyEntry = "HistoryEntry"
 
     // 아래 switch에는 default를 두지 않는다. 새 종류는 담는 곳, 상위 종류, 링크를 정할 때까지 컴파일되지 않는다.
     public var inCourse: Bool {
@@ -31,7 +32,7 @@ public enum ItemKind: String, CaseIterable, Codable, Sendable {
         case .session, .exam, .unit, .assignment, .gradeComponent, .scoreEntry, .material, .problemSet, .note, .notePath, .noteWidget,
             .recording, .examPlanItem, .problem, .studyCard:
             true
-        case .course, .semester, .letterGrade, .courseCode, .person, .category, .moveBatch: false
+        case .course, .semester, .letterGrade, .courseCode, .person, .category, .moveBatch, .historyEntry: false
         }
     }
 
@@ -42,7 +43,7 @@ public enum ItemKind: String, CaseIterable, Codable, Sendable {
         case .problem: .problemSet
         case .studyCard: .unit
         case .course, .semester, .session, .exam, .unit, .assignment, .gradeComponent, .scoreEntry, .material, .problemSet, .note,
-            .notePath, .noteWidget, .recording, .letterGrade, .courseCode, .person, .category, .moveBatch:
+            .notePath, .noteWidget, .recording, .letterGrade, .courseCode, .person, .category, .moveBatch, .historyEntry:
             nil
         }
     }
@@ -67,7 +68,9 @@ public enum ItemKind: String, CaseIterable, Codable, Sendable {
         case .recording: .recording
         case .studyCard: .card
         case .person: .person
-        case .gradeComponent, .scoreEntry, .noteWidget, .examPlanItem, .problem, .letterGrade, .courseCode, .category, .moveBatch: nil
+        case .gradeComponent, .scoreEntry, .noteWidget, .examPlanItem, .problem, .letterGrade, .courseCode, .category, .moveBatch,
+            .historyEntry:
+            nil
         }
     }
 
@@ -99,6 +102,7 @@ public enum ItemKind: String, CaseIterable, Codable, Sendable {
         case .person: String(localized: .modelNounPerson)
         case .category: String(localized: .modelNounCategory)
         case .moveBatch: String(localized: .modelNounMoveBatch)
+        case .historyEntry: String(localized: .modelNounHistoryEntry)
         }
     }
 }

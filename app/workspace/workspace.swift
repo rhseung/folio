@@ -6,6 +6,10 @@ import FolioStorage
 import Foundation
 import Observation
 
+#if os(iOS)
+import UIKit
+#endif
+
 @MainActor @Observable
 final class Workspace {
     private(set) var gist: GISTStore?
@@ -21,6 +25,8 @@ final class Workspace {
     private(set) var studyEvents: [UUID: [LoggedEvent]] = [:]
     // `study(of:)`는 그릴 때마다 불리고 카드 파일을 단원마다 읽으므로, 입력이 그대로인 동안 같은 값을 돌려준다.
     @ObservationIgnored var studyCache: [UUID: (key: StudyKey, study: CourseStudy)] = [:]
+    private var changeLog: [LoggedEvent] = []
+    private(set) var history = History()
     var error: String?
     @ObservationIgnored var reportedFailures: Set<FailureSummary.Item> = []
     var showsFirstRun = false
@@ -63,6 +69,14 @@ final class Workspace {
     let writes = WriteLane()
 
     let device = LocalDevice.id()
+    // 변경 기록에 적는 기기의 종류다.
+    static var machine: String {
+        #if os(iOS)
+        UIDevice.current.model
+        #else
+        "Mac"  // strings: data, device kind like UIDevice.model
+        #endif
+    }
     var calendar = Calendar.current
     var pinnedNow: Date?
     var now: Date { pinnedNow ?? .now }
@@ -119,6 +133,7 @@ final class Workspace {
         if gist?.url != url {
             (transcript, catalog, settings) = (Transcript(), Catalog(), Settings())
             (courses, studyEvents, studyCache, unread) = ([], [:], [:], [])
+            (changeLog, history) = ([], History())
         }
         gist = store
         refresher.watch(store)
@@ -148,6 +163,10 @@ final class Workspace {
         if let read = reading.transcript, read != transcript { (transcript, changed) = (read, true) }
         if let read = reading.catalog, read != catalog { (catalog, changed) = (read, true) }
         if let read = reading.settings, read != settings { (settings, changed) = (read, true) }
+        if let read = reading.changes, read != changeLog {
+            changeLog = read
+            if showHistory() { changed = true }
+        }
         let missing: [(Bool, String)] = [
             (reading.transcript == nil, StandardLayout.transcriptFile), (reading.catalog == nil, StandardLayout.catalogFile),
             (reading.settings == nil, StandardLayout.settingsFile),
@@ -196,6 +215,14 @@ final class Workspace {
         report(reading: failures)
         shown += 1
         return changed
+    }
+
+    @discardableResult
+    private func showHistory() -> Bool {
+        let new = changeLog.history(now: now, calendar: calendar)
+        guard new != history else { return false }
+        history = new
+        return true
     }
 
     // 노트와 카드는 문서에 없고 화면이 디스크에서 읽으므로, 값을 올려 열린 화면이 다시 읽게 한다.
@@ -369,6 +396,11 @@ final class Workspace {
         return try query.read(ReadContext(ctx))
     }
 
+    // 되돌릴 수 없는 변경 기록과 그 이유다. 문서를 JSON으로 바꿔 견주므로 그릴 때마다 부르지 않는다.
+    func undoRefusals(_ entries: [HistoryEntry]) -> [UUID: String] { checkContext().map { ReadContext($0).refusals(of: entries) } ?? [:] }
+
+    func values(of entry: HistoryEntry) -> [HistoryValue] { checkContext().map { entry.values(ReadContext($0)) } ?? [] }
+
     func confirmation<A: Action>(_ action: A) -> String? {
         guard A.spec.asks(action), let text = A.spec.confirm, let ctx = checkContext() else { return nil }
         return A.spec.render(text, action, ctx: ctx)
@@ -381,25 +413,29 @@ final class Workspace {
 
     // MARK: Writes (only from explicit user actions)
 
+    // `automatic`은 사용자가 시키지 않고 앱이 스스로 하는 쓰기(계획 다시 놓기, 파일 등록, 편집기의 자동 저장)다. 변경 기록에
+    // 남기지 않는다. 남기면 사용자가 바꾼 것이 그 사이에 묻힌다.
     @discardableResult
-    func run(_ action: some Action) -> ActionContext? {
-        do { return try runThrowing(action) } catch {
+    func run(_ action: some Action, automatic: Bool = false) -> ActionContext? {
+        do { return try runThrowing(action, automatic: automatic) } catch {
             report(error)
             return nil
         }
     }
 
-    func runThrowing(_ action: some Action, proposal: ActionProposal? = nil) throws -> ActionContext {
+    func runThrowing(_ action: some Action, proposal: ActionProposal? = nil, automatic: Bool = false) throws -> ActionContext {
         guard let gist else { throw ActionError.notFound(String(localized: .workspaceNoGist)) }
         let ctx = ActionContext(
             gist: gist, device: device, now: now, calendar: calendar,
             courses: Dictionary(courses.map { ($0.id, $0.store) }, uniquingKeysWith: { a, _ in a }))
         ctx.proposal = proposal
         ctx.unread = unread
+        ctx.source = automatic ? nil : proposal == nil ? .app : .panel
+        ctx.machine = Self.machine
         try ctx.refuseAppliedProposal()
         defer { show(ctx) }
         try Breadcrumbs.shared.during("action \(type(of: action))") {  // strings: data, breadcrumb
-            try writes.run { try NewID.seeded(by: proposal?.id) { try action.run(ctx) } }
+            try writes.run { try NewID.seeded(by: proposal?.id) { try ctx.perform(action) } }
         }
         return ctx
     }
@@ -410,14 +446,17 @@ final class Workspace {
         guard let gist else { throw ActionError.notFound(String(localized: .workspaceNoGist)) }
         let (device, now, calendar, unread, writes) = (device, now, calendar, unread, writes)
         let stores = Dictionary(courses.map { ($0.id, $0.store) }, uniquingKeysWith: { a, _ in a })
+        let machine = Self.machine
         let ran = await Task.detached { () -> Ran in
             let ctx = ActionContext(gist: gist, device: device, now: now, calendar: calendar, courses: stores)
             ctx.proposal = proposal
             ctx.unread = unread
+            ctx.source = .panel
+            ctx.machine = machine
             do {
                 try writes.run {
                     try ctx.refuseAppliedProposal()
-                    try NewID.seeded(by: proposal.id) { try action.run(ctx) }
+                    try NewID.seeded(by: proposal.id) { try ctx.perform(action) }
                 }
                 return Ran(ctx: ctx, error: nil)
             } catch {
@@ -479,6 +518,10 @@ final class Workspace {
         dataRevision += 1
         if ctx.changes.contains(where: \.touchesNotes) { notesRevision += 1 }
         if ctx.changes.contains(where: \.touchesStudy) { studyRevision += 1 }
+        if !ctx.logged.isEmpty {
+            changeLog += ctx.logged.changeLines
+            showHistory()
+        }
         if ctx.needsReload {
             reload()
             return

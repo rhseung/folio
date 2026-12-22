@@ -101,7 +101,7 @@ extension Complete {
         case .problemSet: problemSets
         case .note, .notePath: notes
         case .scoreEntry, .noteWidget, .recording, .examPlanItem, .studyCard, .problem, .letterGrade, .courseCode, .person, .category,
-            .moveBatch:
+            .moveBatch, .historyEntry:
             .default
         }
     }

@@ -7,9 +7,10 @@ import Testing
     @Test func everySidebarPlaceIsATabOrInMore() {
         let tabs: [AppLink.Kind] = [.today, .lms]
         let more = AppLink.Kind.morePlaces.flatMap(\.self)
-        #expect(Set(tabs + more) == Set(AppLink.Kind.sidebarPlaces))
-        #expect(tabs.count + more.count == AppLink.Kind.sidebarPlaces.count)
-        #expect(more == AppLink.Kind.sidebarPlaces.filter { !tabs.contains($0) })
+        // 변경 기록은 iPhone에 메뉴 막대가 없어 더보기에만 있다.
+        #expect(Set(tabs + more) == Set(AppLink.Kind.sidebarPlaces + [.history]))
+        #expect(tabs.count + more.count == AppLink.Kind.sidebarPlaces.count + 1)
+        #expect(more.filter { $0 != .history } == AppLink.Kind.sidebarPlaces.filter { !tabs.contains($0) })
     }
 
     @Test func placesOutsideTheTabsLiveInMore() {

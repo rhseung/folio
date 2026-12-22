@@ -87,7 +87,7 @@ extension Workspace {
             let notes = exams.flatMap { file.examNotes(of: $0) }.filter { seen.insert($0.id).inserted }
             let proofs = ExamPlanProofs.read(notes, store: course.store, settings: settings)
             for exam in exams where file.needsPlan(exam, proofs: proofs, today: today, settings: settings, calendar: calendar) {
-                _ = try? runThrowing(ExamPlanMake(course: course.id, exam: exam.id))
+                _ = try? runThrowing(ExamPlanMake(course: course.id, exam: exam.id), automatic: true)
             }
         }
     }

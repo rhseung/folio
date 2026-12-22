@@ -9,6 +9,8 @@ import Foundation
 enum CLI {
     @TaskLocal static var overrides: Overrides?
     @TaskLocal static var staging: Staging?
+    // 변경 기록에 남길, 명령을 시킨 곳이다. `folio mcp`가 도구를 돌리는 동안 `.mcp`로 바꾼다.
+    @TaskLocal static var source = HistorySource.cli
 
     static let appDefaults = "com.rhseung.folio"
     static let appBookmarkKey = "folio.gistBookmark"
@@ -62,6 +64,8 @@ enum CLI {
     static func context(_ options: GlobalOptions) throws -> ActionContext {
         Picker.enable(options)
         let ctx = ActionContext(gist: try gist(options), device: device, now: now, dryRun: options.dryRun && staging?.writes != true)
+        // 제안을 미리 돌리는 사본에는 기록하지 않는다. 승인한 뒤 실제 폴더에서 돌 때 앱이 기록한다.
+        if staging == nil { (ctx.source, ctx.machine) = (source, "Mac") }  // strings: data, a device name
         // 문제집에 넣는 그림은 액션이 이것으로 그린다. 명령마다 따로 그려 넘기면 `folio run`과 MCP 도구처럼 그 일을 하지 않는
         // 길이 생긴다.
         #if os(macOS)

@@ -143,9 +143,11 @@ final class TextFileModel {
             let expected = force ? nil : onDisk
             switch source {
             case let .material(id):
-                _ = try workspace.runThrowing(MaterialWrite(course: course.id, material: id, text: writing, expected: expected))
+                _ = try workspace.runThrowing(
+                    MaterialWrite(course: course.id, material: id, text: writing, expected: expected), automatic: true)
             case .note:
-                _ = try workspace.runThrowing(NoteWrite(course: course.id, note: path, text: writing, expected: expected, typed: true))
+                _ = try workspace.runThrowing(
+                    NoteWrite(course: course.id, note: path, text: writing, expected: expected, typed: true), automatic: true)
             }
             onDisk = writing
             conflict = false

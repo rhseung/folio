@@ -60,6 +60,18 @@ struct FolderReadingTests {
         #expect(away.isSubset(of: asked))
     }
 
+    // 다른 기기의 기록이 아직 내려오지 않았으면 모자란 목록을 보이지 않고, 전에 보이던 것을 두게 한다.
+    @Test func changesAreReadFromEveryDevicesLogOrNotAtAll() throws {
+        let event = HistoryEvent(command: "score add", title: "점수", source: .remote, edits: [], undoes: nil)
+        for _ in 0..<2 { try gist.log.append(event, device: UUID(), at: .now) }
+        try gist.log.append(PageViewEvent(materialId: UUID(), page: 1), device: UUID(), at: .now)
+        #expect(gist.read().changes?.count == 2)
+        let away = try #require(try gist.log.files().first)
+        let reading = gist.read { $0 == away }
+        #expect(reading.changes == nil)
+        #expect(reading.waiting.contains(away))
+    }
+
     @Test func aStudyRecordStillInICloudLeavesThatCoursesRecordsUnread() throws {
         let course = try graphTheory()
         let before = try course.log.readAll().count

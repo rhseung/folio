@@ -8,6 +8,7 @@ struct OutsideChangeTests {
 
     @Test(arguments: [
         ".folio/transcript.json", ".folio/catalog.json", ".folio/settings.json", ".folio",
+        ".folio/logs/8E1D8A0C-0000-4000-8000-000000000001.jsonl",
         "\(course)/.folio/course.json", "\(course)/.folio/logs/8E1D8A0C-0000-4000-8000-000000000001.jsonl", "\(course)/.folio",
         "\(credited)/.folio/course.json",
     ])
@@ -62,7 +63,7 @@ struct OutsideChangeTests {
         "\(course)/Recordings/11-03.m4a", "\(course)/Recordings/11-03.transcript.json", "\(course)/Ink/05.drawing",
         "\(course)/.folio/chats/8E1D8A0C-0000-4000-8000-000000000001.json", "\(course)/.folio/moves.jsonl",
         "\(course)/.folio/problem-figures/a.svg", ".folio/chats/8E1D8A0C-0000-4000-8000-000000000001.json",
-        ".folio/logs/8E1D8A0C-0000-4000-8000-000000000001.jsonl", "2026-3/_Admin/시간표.pdf", "동아리/회의록.md", "README.md",
+        "2026-3/_Admin/시간표.pdf", "동아리/회의록.md", "README.md",
     ])
     func filesNoOpenScreenRereadsRereadNothing(path: String) {
         #expect(OutsideChange(path: path) == [])

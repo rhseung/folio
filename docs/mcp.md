@@ -8,6 +8,8 @@
 - 도구 정의는 질문마다 함께 가므로 `--propose`에는 과목 대화에 쓰는 도구만 연다(액션과 읽기 선언은 `panel: true`, 손 읽기 명령은 `HandRead.panel`). 나머지에는 범용 도구 두 개(`ToolCatalog.general`)로 닿는다. `action_search`는 `folio help <하고 싶은 일>`과 같은 순위(`CommandFinder`, FolioIndex)로 명령과 입력 형식(JSON Schema)을 찾고, `action_run`은 명령 이름과 JSON 입력으로 그 명령의 도구를 그대로 부른다. 그래서 `--propose`의 쓰기는 제안이 되고, 성적 잠금은 명령 자신이 지킨다. 터미널의 `folio mcp`에도 같은 두 도구가 있다.
 - 손 명령 `add`(빠른 추가 한 줄)는 MCP에서 쓰기 도구로 연다(`MCPServer.builds`).
 
+- `folio mcp`의 쓰기는 앱 밖의 Claude가 바꾼 것(`HistorySource.mcp`)으로 변경 기록에 남고, 앱의 오늘 화면이 알린다(`docs/axes.md` "변경 기록"). 사용자가 되돌려 달라고 하면 `history list`로 찾아 `history undo`로 되돌린다.
+
 ## 제안 단계
 
 - 앱의 Claude 패널은 쓰기를 제안으로만 받는다(`docs/axes.md` "제안"). 앱이 도구를 직접 돌린다(`PanelTools`, #477). iPad와 iPhone은 하위 프로세스를 띄울 수 없기 때문이다. 연결은 Anthropic API 키 하나이고, Claude Code를 띄우던 경로(`CLIProvider`, 구독 설정)는 지웠다. `folio mcp --propose`는 바깥 클라이언트가 같은 제안 단계를 쓰도록 남아 있다.

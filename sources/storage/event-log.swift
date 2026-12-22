@@ -25,6 +25,18 @@ extension Sequence<LoggedEvent> {
     }
 }
 
+extension Sequence<LoggedEvent> {
+    public var changeLines: [LoggedEvent] { filter { $0.type == HistoryEvent.type || $0.type == HistorySeenEvent.type } }
+
+    public func history(now: Date, calendar: Calendar) -> History {
+        History(
+            changes: compactMap { e in
+                (try? e.decode(HistoryEvent.self)).flatMap { $0 }.map { HistoryEntry(id: e.id, at: e.at, device: e.device, event: $0) }
+            },
+            seen: events(HistorySeenEvent.self).map(\.event), now: now, calendar: calendar)
+    }
+}
+
 public struct EventLog: Sendable {
     static let schemaVersion = 1
 
@@ -47,9 +59,11 @@ public struct EventLog: Sendable {
         var data: Data
     }
 
-    public func append<E: LogEvent>(_ event: E, device: DeviceID, at date: Date, id: UUID = UUID()) throws {
+    @discardableResult
+    public func append<E: LogEvent>(_ event: E, device: DeviceID, at date: Date, id: UUID = UUID()) throws -> LoggedEvent {
         let line = Line(schemaVersion: Self.schemaVersion, id: id, at: date, device: device, type: E.type, data: event)
         try CoordinatedFile.append(JSONFormat.lineEncoder.encode(line) + Data("\n".utf8), to: fileURL(for: device))
+        return LoggedEvent(id: id, at: date, device: device, type: E.type, data: try JSONValue(json: JSONFormat.encoder.encode(event)))
     }
 
     public func files() throws -> [URL] {

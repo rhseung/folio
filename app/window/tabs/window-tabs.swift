@@ -285,6 +285,7 @@ extension Workspace {
         case .codes: crumb(.codes)
         case .settings: crumb(.settings)
         case .whatsNew: crumb(.whatsNew)
+        case .history: crumb(.history)
         case .lms: crumb(.lms)
         case .more: crumb(.more)
         case .today: crumb(.today)

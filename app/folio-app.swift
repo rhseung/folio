@@ -57,6 +57,7 @@ struct FolioApp: App {
             ColumnCommands()
             OutlineCommands()
             PaneCommands()
+            HistoryCommands()
             WhatsNewCommands()
             InputGuideCommands()
             FormatCommands()
@@ -76,6 +77,18 @@ private struct SettingsCommands: Commands {
             Button(.appSettingsMenu) { showSettings?(nil) }
                 .shortcut(.settings)
                 .disabled(showSettings == nil)
+        }
+    }
+}
+
+// 변경 기록은 자주 가는 화면이 아니라 사이드바에 두지 않는다. 되돌리기와 같은 편집 메뉴에 둔다.
+private struct HistoryCommands: Commands {
+    @FocusedValue(\.openPlace) private var openPlace
+
+    var body: some Commands {
+        CommandGroup(after: .undoRedo) {
+            CommandButton(.history) { openPlace?(.place(.history)) }
+                .disabled(openPlace == nil)
         }
     }
 }

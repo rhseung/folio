@@ -61,6 +61,7 @@ struct TodayView: View {
 
     @ViewBuilder func blocks(_ day: TodayModel.Day) -> some View {
         OverdueAssignments(workspace: model.workspace)
+        HistoryTodayNotice(workspace: model.workspace)
         DayRibbonCard(model: model, summary: day.summary, classes: day.classes, go: go, openNote: openNote)
         QuickAddField(workspace: model.workspace, showsEmptyChips: true)
         wrapUpBlock(model.liveWrapUps)

@@ -2,7 +2,7 @@ import FolioDomain
 import SwiftUI
 
 enum Screen: Hashable {
-    case today, plan, grades, requirements, people, codes, settings, whatsNew, lms, more
+    case today, plan, grades, requirements, people, codes, settings, whatsNew, history, lms, more
     case semester(UUID)
     case course(UUID)
     case missing
@@ -18,6 +18,7 @@ enum Screen: Hashable {
         case .codes: self = .codes
         case .settings: self = .settings
         case .whatsNew: self = .whatsNew
+        case .history: self = .history
         case .lms: self = .lms
         case .more: self = .more
         case .semester: self = link.id.map(Screen.semester) ?? .missing
@@ -36,6 +37,7 @@ enum Screen: Hashable {
         case .codes: .place(.codes)
         case .settings: .place(.settings)
         case .whatsNew: .place(.whatsNew)
+        case .history: .place(.history)
         case .lms: .place(.lms)
         case .more: .place(.more)
         case .semester(let id): AppLink(.semester, id)

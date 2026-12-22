@@ -147,6 +147,7 @@ FolioGen  ->  FolioActions   (액션 목록과 CLI 명령, 명령 트리를 쓴�
 | 축 | 하나로 모으는 것 | 상태 |
 | --- | --- | --- |
 | 액션 `@Action` | 데이터를 바꾸는 모든 동작. 앱, CLI, MCP가 같은 선언을 쓴다 | 있음 |
+| 변경 기록 `HistoryEvent` | 바뀐 문서의 이전 값과 이후 값, 변경을 시킨 곳(앱, Claude 패널, 터미널, 앱 밖의 Claude), 되돌리기 | 있음(#470. ⌘Z와 토스트, 파일이 딸린 변경은 남음) |
 | 읽기 `@Query` | 항목을 읽는 명령. CLI, `--json`, `folio run`, MCP 도구가 같은 선언에서 나온다 | 있음 |
 | 표준 구조 `sources/domain/folder/` | 폴더와 파일 이름 | 있음 |
 | 앱 링크 `AppLink` | 앱 안의 모든 대상을 가리키는 `folio://` 주소와 종류 표(`AppLink.Kind`). 모든 이동이 `\.openLink`로 간다 | 있음 |
@@ -244,7 +245,7 @@ Me/GIST/
     catalog.json               # 강의 코드, 세부 분류, 평어, 교수 정보
     settings.json              # 전역 설정
     chats/                     # 과목 밖 Claude 대화(오늘, 성적 같은 화면에서 연 패널)
-    logs/<기기 ID>.jsonl        # 과목에 속하지 않는 기록(과목 밖 대화의 사용량)
+    logs/<기기 ID>.jsonl        # 과목에 속하지 않는 기록(과목 밖 대화의 사용량, 변경 기록)
   2026-3/
     _Admin/                    # 학기 전체의 시험 시간표, 강의실 배정, 수강신청 서류, 성적증명서
     EC4207 그래프 이론/

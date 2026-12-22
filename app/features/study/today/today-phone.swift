@@ -6,6 +6,7 @@ extension TodayView {
     @ViewBuilder func phoneBlocks(_ day: TodayModel.Day, now: Date) -> some View {
         VStack(spacing: Theme.Space.l) {
             OverdueAssignments(workspace: model.workspace)
+            HistoryTodayNotice(workspace: model.workspace)
             LMSTodayNotice(workspace: model.workspace)
             AttendanceWarnings(model: model)
             UnfiledCoursesNotice(workspace: model.workspace)

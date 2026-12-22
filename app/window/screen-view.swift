@@ -17,6 +17,7 @@ struct ScreenView: View {
             case .codes: CodesView(workspace: workspace)
             case .settings: SettingsView(workspace: workspace)
             case .whatsNew: WhatsNewView(workspace: workspace)
+            case .history: HistoryView(workspace: workspace)
             case .lms: LMSView(workspace: workspace)
             case .more: MoreView()
             case .semester(let id): SemesterView(workspace: workspace, semesterID: id).id(id)

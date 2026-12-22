@@ -139,7 +139,7 @@ final class MaterialsModel {
     private func register() async {
         guard workspace.course(initial.id) != nil else { return }
         let action = MaterialTrack(course: course.id, assignments: false)
-        if await workspace.wouldChange(action) { workspace.run(action) }
+        if await workspace.wouldChange(action) { workspace.run(action, automatic: true) }
     }
 
     func track() {

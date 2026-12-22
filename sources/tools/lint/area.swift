@@ -24,6 +24,7 @@ public enum Area {
         ("window", ["app-link", "link", "pane", "tab", "sidebar", "menu", "shortcut", "key-combo"]),
         ("folder", ["standard-layout", "term", "folder", "cleanup", "backup", "lock", "first-run", "check"]),
         ("import", ["import", "notion", "calendar", "importer", "quick-add"]),
+        ("history", ["history"]),
         ("updates", ["folio-version", "patch-note", "release", "whats-new"]),
         ("diagnostics", ["diagnostic", "error"]),
     ]

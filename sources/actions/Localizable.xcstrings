@@ -2838,6 +2838,127 @@
           }
         }
       }
+    },
+    "error.history.not-found": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 %lld일의 변경 기록에 없는 변경입니다"
+          }
+        }
+      }
+    },
+    "error.history.undone": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 되돌린 변경입니다"
+          }
+        }
+      }
+    },
+    "error.history.files": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일도 함께 바꾼 변경이라 여기서 되돌릴 수 없습니다"
+          }
+        }
+      }
+    },
+    "error.history.no-document": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "바꾼 문서를 찾을 수 없어 되돌릴 수 없습니다"
+          }
+        }
+      }
+    },
+    "error.history.item-gone": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 뒤 항목을 지워서 되돌릴 수 없습니다"
+          }
+        }
+      }
+    },
+    "error.history.item-changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 뒤 이 항목을 고쳐서 되돌릴 수 없습니다"
+          }
+        }
+      }
+    },
+    "error.history.field-changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 뒤 '%@' 값을 고쳐서 되돌릴 수 없습니다"
+          }
+        }
+      }
+    },
+    "history.field.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "값"
+          }
+        }
+      }
+    },
+    "resolve.not-change": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 기록의 ID가 아닙니다: %@"
+          }
+        }
+      }
+    },
+    "history.value.yes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예"
+          }
+        }
+      }
+    },
+    "history.value.no": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아니요"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

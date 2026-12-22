@@ -178,7 +178,7 @@ struct MCPServer {
                 Built.$record.withValue({ command, input in built.add(command, input) }) {
                     Sink.$current.withValue(Sink(out: { out.add("out", .string($0)) }, err: { out.add("err", .string($0)) })) {
                         if let staging { return staging.folder.run { Folio.run(argv) } }
-                        return Folio.run(argv)
+                        return CLI.$source.withValue(.mcp) { Folio.run(argv) }
                     }
                 }
             }

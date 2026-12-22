@@ -207,6 +207,9 @@ extension Resolver {
         case .moveBatch:
             guard let id = UUID(uuidString: ref) else { throw ResolveError(.usage, message: String(localized: .resolveNotBatch(ref))) }
             return (id, id.uuidString)
+        case .historyEntry:
+            guard let id = UUID(uuidString: ref) else { throw ResolveError(.usage, message: String(localized: .resolveNotChange(ref))) }
+            return (id, id.uuidString)
         case .notePath: throw ResolveError(.usage, message: String(localized: .resolveKindNoName(kind.rawValue)))
         }
     }

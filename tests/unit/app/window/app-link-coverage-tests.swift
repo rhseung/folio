@@ -82,6 +82,7 @@ struct AppLinkCoverageTests {
                 case .codes: .codes
                 case .settings: .settings
                 case .whatsNew: .whatsNew
+                case .history: .history
                 case .lms: .lms
                 case .more: .more
                 case .semester, .course, .session, .unit, .note, .noteCards, .booklet, .material, .assignment, .exam, .card, .problemSet,
@@ -106,7 +107,8 @@ struct AppLinkCoverageTests {
                 case .problemSet: fixture.problemSet
                 case .person: fixture.person
                 case .recording: fixture.recording
-                case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .lms, .more: preconditionFailure()
+                case .today, .plan, .grades, .requirements, .people, .codes, .settings, .whatsNew, .history, .lms, .more:
+                    preconditionFailure()
                 }
             let screen: Screen =
                 switch kind.home {

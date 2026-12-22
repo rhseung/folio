@@ -19,6 +19,8 @@ public struct GISTStore: Sendable {
     // 과목에 속하지 않는 기록이다. 과목 밖 Claude 대화의 사용량이 여기에 남는다.
     public var log: EventLog { EventLog(folder: metadataURL.appending(path: StandardLayout.logsFolder)) }
 
+    public func history(now: Date, calendar: Calendar) throws -> History { try log.readAll().history(now: now, calendar: calendar) }
+
     public func loadSettings() throws -> StoredDocument<Settings> {
         FileManager.default.fileExists(atPath: settingsURL.path)
             ? try StoredDocument.read(from: settingsURL) : StoredDocument(new: Settings())
@@ -121,6 +123,13 @@ public struct GISTStore: Sendable {
         reading.transcript = exists(transcriptURL) ? attempt(transcriptURL) { try loadTranscript().model } : Transcript()
         reading.catalog = exists(catalogURL) ? attempt(catalogURL) { try loadCatalog().model } : Catalog()
         reading.settings = exists(settingsURL) ? attempt(settingsURL) { try loadSettings().model } : Settings()
+        func lines(of log: EventLog) -> [LoggedEvent]? {
+            let files = try? log.files()
+            let away = (files ?? []).filter(isAway)
+            reading.waiting += away
+            return files != nil && away.isEmpty ? try? log.readAll() : nil
+        }
+        reading.changes = lines(of: log)?.changeLines
         let courses = stores.compactMap { store -> FolderReading.Course? in
             guard !isAway(store.courseFileURL) else {
                 reading.waiting.append(store.courseFileURL)
@@ -128,10 +137,7 @@ public struct GISTStore: Sendable {
             }
             if fetchingConflicts { store.fetchConflictCopies() }
             guard let document = attempt(store.courseFileURL, named: store.url.lastPathComponent, { try store.load() }) else { return nil }
-            let logs = try? store.log.files()
-            let away = (logs ?? []).filter(isAway)
-            reading.waiting += away
-            let events = logs != nil && away.isEmpty ? try? store.log.readAll().filter { StudyLog.types.contains($0.type) } : nil
+            let events = lines(of: store.log)?.filter { StudyLog.types.contains($0.type) }
             return FolderReading.Course(store: store, document: document, studyEvents: events, conflicts: store.conflictCopies)
         }
         reading.courses = courses
