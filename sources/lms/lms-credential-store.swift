@@ -3,7 +3,7 @@ import Foundation
 import Security
 
 public enum LMSCredentialStore {
-    static let service = "com.rhseung.folio.lms"
+    static let service = "me.rhseung.folio.lms"
 
     static var base: [String: Any] {
         [

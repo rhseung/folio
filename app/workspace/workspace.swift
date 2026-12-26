@@ -75,7 +75,7 @@ final class Workspace {
     // 샌드박스 앱의 `UserDefaults.standard`는 컨테이너 안에 있어 CLI가 읽지 못한다(macOS가 다른 앱의 컨테이너를 막는다).
     // 그래서 연 폴더의 경로를 이 도메인에도 쓴다. 샌드박스 밖의 `~/Library/Preferences`에 쓰려면 `folio-mac.entitlements`의
     // shared-preference 예외가 필요하고, CLI의 `CLI.sharedDefaults`와 이름이 같아야 한다.
-    static let sharedDefaults = "com.rhseung.folio.shared"  // strings: data, preferences domain
+    static let sharedDefaults = "me.rhseung.folio.shared"  // strings: data, preferences domain
     nonisolated static let environmentKey = "FOLIO_GIST"
 
     init() {

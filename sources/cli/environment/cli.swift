@@ -10,12 +10,12 @@ enum CLI {
     @TaskLocal static var overrides: Overrides?
     @TaskLocal static var staging: Staging?
 
-    static let appDefaults = "com.rhseung.folio"
+    static let appDefaults = "me.rhseung.folio"
     static let appBookmarkKey = "folio.gistBookmark"
     static let appPathKey = "folio.gistPath"
     // TestFlight의 샌드박스 앱은 자기 설정을 컨테이너에 두므로 연 폴더를 이 도메인에도 남긴다(`Workspace.sharedDefaults`).
     // `appDefaults`는 샌드박스 전의 앱과 개발 빌드가 남긴 것이다.
-    static let sharedDefaults = "com.rhseung.folio.shared"
+    static let sharedDefaults = "me.rhseung.folio.shared"
 
     // 앱 번들의 CLI로 바꿔야 하면 바꾸고 새 CLI로 다시 실행한다(`CLIUpdate`). 명령을 해석하기 전에 부른다.
     static func updateFromApp() { CLIUpdate.runIfNeeded(environment: ProcessInfo.processInfo.environment) }
@@ -54,7 +54,7 @@ enum CLI {
 
     // Mac 앱과 같은 로그 파일에 줄을 더하지 않도록 자기 ID를 따로 둔다.
     static var device: DeviceID {
-        overrides?.device ?? LocalDevice.id(in: UserDefaults(suiteName: "com.rhseung.folio.cli") ?? .standard)
+        overrides?.device ?? LocalDevice.id(in: UserDefaults(suiteName: "me.rhseung.folio.cli") ?? .standard)
     }
 
     static var now: Date { overrides?.now ?? .now }
