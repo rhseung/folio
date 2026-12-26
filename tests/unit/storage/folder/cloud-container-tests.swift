@@ -7,7 +7,7 @@ import Testing
 struct CloudContainerTests {
     @Test func theKnownFolderIsTheContainersDocumentsUnderMobileDocuments() {
         let known = CloudContainer.knownDocuments(home: URL(filePath: "/Users/someone", directoryHint: .isDirectory))
-        #expect(known.path(percentEncoded: false) == "/Users/someone/Library/Mobile Documents/iCloud~com~rhseung~folio/Documents/")
+        #expect(known.path(percentEncoded: false) == "/Users/someone/Library/Mobile Documents/iCloud~me~rhseung~folio/Documents/")
         #expect(CloudContainer.contains(known.appending(path: "2026-3")))
         #expect(!CloudContainer.contains(URL(filePath: "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/Me/GIST")))
     }

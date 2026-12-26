@@ -167,7 +167,7 @@ final class FolderRefresher {
     }
 
     // 읽기가 오래 걸려도 Swift 동시성이 함께 쓰는 스레드를 잡지 않도록 따로 둔 queue에서 한 번에 하나씩 읽는다.
-    nonisolated private static let queue = DispatchQueue(label: "com.rhseung.folio.folder-refresher", qos: .userInitiated)
+    nonisolated private static let queue = DispatchQueue(label: "me.rhseung.folio.folder-refresher", qos: .userInitiated)
 
     nonisolated private static func read(_ gist: GISTStore) async -> FolderReading {
         await withCheckedContinuation { done in

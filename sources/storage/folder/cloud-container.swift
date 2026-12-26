@@ -2,7 +2,7 @@ import FolioDomain
 import Foundation
 
 public enum CloudContainer {
-    public static let identifier = "iCloud.com.rhseung.folio"
+    public static let identifier = "iCloud.me.rhseung.folio"
     static let documentsFolder = "Documents"
 
     // iCloud 권한으로 서명한 앱은 시스템에 물어야 컨테이너가 만들어지고, iOS에서는 물어야 그 폴더에 닿을 수 있다. 권한 없이

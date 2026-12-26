@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 public enum APIKeyStore {
-    static let service = "com.rhseung.folio.anthropic"
+    static let service = "me.rhseung.folio.anthropic"
     static let account = "api-key"
 
     static var query: [String: Any] {

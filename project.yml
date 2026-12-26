@@ -6,7 +6,7 @@ include:
     relativePaths: false
     enable: ${FOLIO_CLI_ZIP}
 options:
-  bundleIdPrefix: com.rhseung
+  bundleIdPrefix: me.rhseung
   developmentLanguage: ko
   # Package.swift의 platforms와 함께 고친다.
   deploymentTarget:
@@ -81,7 +81,7 @@ targets:
       Release: .build/version.xcconfig
     settings:
       base:
-        # 기본값은 com.rhseung.folio이고 `FOLIO_BUNDLE_ID`로 바꾼다(`.mise/tasks/generate`).
+        # 기본값은 me.rhseung.folio이고 `FOLIO_BUNDLE_ID`로 바꾼다(`.mise/tasks/generate`).
         PRODUCT_BUNDLE_IDENTIFIER: $(FOLIO_BUNDLE_ID)
         PRODUCT_NAME: Folio
         # 서명은 `mise run generate`가 `.build/version.xcconfig`에 쓴 값을 따른다. `FOLIO_TEAM`이 없으면 Sign to Run

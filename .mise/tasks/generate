@@ -40,7 +40,7 @@ mkdir -p .build
     printf 'FOLIO_SIGN_ENTITLEMENTS[sdk=macosx*][config=Release] = %s\n' "$mac_release_entitlements"
   fi
   printf 'FOLIO_HARDENED_RUNTIME = NO\nFOLIO_HARDENED_RUNTIME[sdk=macosx*][config=Release] = %s\n' "$hardened"
-  printf 'FOLIO_BUNDLE_ID = %s\n' "${FOLIO_BUNDLE_ID:-com.rhseung.folio}"
+  printf 'FOLIO_BUNDLE_ID = %s\n' "${FOLIO_BUNDLE_ID:-me.rhseung.folio}"
 } >.build/version.xcconfig
 if [ -f .build/cli/folio-cli.zip ]; then export FOLIO_CLI_ZIP=YES; else export FOLIO_CLI_ZIP=NO; fi
 xcodegen generate
