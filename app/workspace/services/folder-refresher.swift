@@ -90,11 +90,21 @@ final class FolderRefresher {
         if (path as NSString).lastPathComponent == "\(workspace.device.uuidString).\(StandardLayout.logExtension)" { return }
         // 문서는 `refresh`가 main actor 밖에서 읽으면서 같은 것을 확인한다.
         if let file, !change.contains(.folder), isAway(file) {
-            awaited[file] = change
+            awaited[file, default: []].formUnion(change)
             retryIfWaiting()
             return
         }
         collect(change, path: path)
+    }
+
+    // main actor에서 읽을 파일을 받아 지금 읽을 수 있는 것만 돌려준다. 아직 iCloud에 있는 파일을 읽으면 내려받을 때까지 화면이
+    // 멈추고, 앱을 켜는 중이면 iOS가 앱을 끝낸다. 그런 파일은 내려받기를 청해 두고, 다 받으면 `change`를 다시 읽게 한다.
+    func readable(_ files: [URL], rereading change: OutsideChange) -> [URL] {
+        let away = Set(files.filter(isAway))
+        guard !away.isEmpty else { return files }
+        for file in away { awaited[file, default: []].formUnion(change) }
+        retryIfWaiting()
+        return files.filter { !away.contains($0) }
     }
 
     private func isOwn(_ path: String, at time: Date) -> Bool {
@@ -162,6 +172,8 @@ final class FolderRefresher {
     func checkWaiting() {
         let downloaded = awaited.filter { !isAway($0.key) }
         for file in downloaded.keys { awaited[file] = nil }
+        // 내려받기가 이어지는 동안에는 간격을 늘리지 않는다. 늘리면 받은 카드가 1분 뒤에야 보일 수 있다.
+        if !downloaded.isEmpty { retryDelay = Self.firstRetry }
         for (file, change) in downloaded { collect(change, path: workspace?.gist?.relativePath(of: file) ?? file.path) }
         if folderWaits { refresh() } else { retryIfWaiting() }
     }

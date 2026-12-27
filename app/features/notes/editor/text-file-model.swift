@@ -127,7 +127,8 @@ final class TextFileModel {
     }
 
     func refresh() {
-        guard loaded, let disk = try? course.store.readText(path), disk != onDisk else { return }
+        guard loaded, !workspace.refresher.readable([fileURL], rereading: .notes).isEmpty else { return }
+        guard let disk = try? course.store.readText(path), disk != onDisk else { return }
         if dirty {
             conflict = true
         } else {

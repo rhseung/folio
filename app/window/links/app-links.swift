@@ -32,12 +32,7 @@ extension Workspace {
     private func course(holdingCard id: UUID?, hint: UUID?) -> UUID? {
         guard let id else { return nil }
         let ordered = (hint.flatMap(course).map { [$0] } ?? []) + courses.filter { $0.id != hint }
-        for c in ordered {
-            for unit in c.file.units where (try? c.store.loadCards(unit: unit.id).model.cards.contains { $0.id == id }) == true {
-                return c.id
-            }
-        }
-        return nil
+        return ordered.first { c in readableCards(of: c).contains { $0.cards.contains { $0.id == id } } }?.id
     }
 
     func title(of entry: Navigator.Entry) -> String {

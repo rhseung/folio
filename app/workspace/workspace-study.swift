@@ -59,11 +59,19 @@ extension Workspace {
         let key = StudyKey(
             revision: studyRevision, file: course.file, today: settings.studyDay(of: at, calendar: calendar), settings: settings.study)
         if now == nil, let hit = studyCache[courseId], hit.key == key { return hit.study }
-        let cards = course.file.units.flatMap { (try? course.store.loadCards(unit: $0.id).model.cards) ?? [] }
+        let cards = readableCards(of: course).flatMap(\.cards)
         let study = CourseStudy(
             file: course.file, cards: cards, log: (studyEvents[courseId] ?? []).studyLog, settings: settings, calendar: calendar, now: at)
         if now == nil { studyCache[courseId] = (key, study) }
         return study
+    }
+
+    // 단원마다의 카드다. 아직 iCloud에 있는 카드 파일은 빼고, 내려받으면 `studyRevision`이 올라 다시 읽는다.
+    func readableCards(of course: LoadedCourse) -> [CardFile] {
+        let store = course.store
+        let units = course.file.units.map(\.id)
+        let here = Set(refresher.readable(units.map(store.cardsURL(unit:)), rereading: .study))
+        return units.filter { here.contains(store.cardsURL(unit: $0)) }.compactMap { try? store.loadCards(unit: $0).model }
     }
 
     // 노트의 정리 묶음을 지금의 블록에 맞춘 문서로 센 공부다. 문제집 만들기의 목록은 정리 문제를 묶음으로 쓰기 전에 보인다.
@@ -76,7 +84,8 @@ extension Workspace {
     }
 
     // 계획이 아직 없거나 기준(기간, 기간 뒤, 정리 노트 목록, 시험 날짜)이 바뀐 시험의 계획을 다시 놓는다. 공부일이 바뀌었다고
-    // 다시 놓지 않는다. 기준이 그대로인 시험은 건너뛰므로 여러 번 불러도 한 번만 쓴다.
+    // 다시 놓지 않는다. 기준이 그대로인 시험은 건너뛰므로 여러 번 불러도 한 번만 쓴다. 정리 노트나 카드, 공부 기록이 아직 iCloud에
+    // 있는 과목은 건너뛰고, 내려받으면 `notesRevision`이 올라 다시 불린다. 읽지 않은 노트를 증명이 없는 노트로 보고 계획을 쓰면 안 된다.
     func replanExams() {
         let today = self.today
         for course in currentCourses {
@@ -85,7 +94,12 @@ extension Workspace {
             guard !exams.isEmpty else { continue }
             var seen = Set<UUID>()
             let notes = exams.flatMap { file.examNotes(of: $0) }.filter { seen.insert($0.id).inserted }
-            let proofs = ExamPlanProofs.read(notes, store: course.store, settings: settings)
+            let store = course.store
+            var files = notes.map { store.fileURL($0.path) }
+            files += file.units.map { store.cardsURL(unit: $0.id) }
+            files += (try? store.log.files()) ?? []
+            guard refresher.readable(files, rereading: .notes).count == files.count else { continue }
+            let proofs = ExamPlanProofs.read(notes, store: store, settings: settings)
             for exam in exams where file.needsPlan(exam, proofs: proofs, today: today, settings: settings, calendar: calendar) {
                 _ = try? runThrowing(ExamPlanMake(course: course.id, exam: exam.id))
             }
