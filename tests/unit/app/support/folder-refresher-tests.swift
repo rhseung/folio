@@ -219,10 +219,12 @@ struct FolderRefresherTests {
         #expect(workspace.entry(for: link) == nil)
         #expect(workspace.refresher.awaited == [file: .study])
 
+        let revision = workspace.studyRevision
         workspace.refresher.isAway = { _ in false }
         workspace.refresher.checkWaiting()
         #expect(workspace.refresher.awaited.isEmpty)
-        try await Task.sleep(for: FolderRefresher.batchDelay + .milliseconds(500))
+        // 밖에서 쓴 카드 파일을 file presenter도 알리면 묶음이 다시 1초를 기다리므로, 정한 시간이 아니라 다시 읽을 때까지 기다린다.
+        for _ in 0..<200 where workspace.studyRevision == revision { try await Task.sleep(for: .milliseconds(50)) }
         #expect(workspace.study(of: graphTheory)?.allCards.contains { $0.card.id == card.id } == true)
         #expect(workspace.entry(for: link)?.course == graphTheory)
     }
