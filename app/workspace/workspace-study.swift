@@ -69,8 +69,9 @@ extension Workspace {
     // 단원마다의 카드다. 아직 iCloud에 있는 카드 파일은 빼고, 내려받으면 `studyRevision`이 올라 다시 읽는다.
     func readableCards(of course: LoadedCourse) -> [CardFile] {
         let store = course.store
-        let here = Set(refresher.readable(course.file.units.map { store.cardsURL(unit: $0.id) }, rereading: .study))
-        return course.file.units.filter { here.contains(store.cardsURL(unit: $0.id)) }.compactMap { try? store.loadCards(unit: $0.id).model }
+        let units = course.file.units.map(\.id)
+        let here = Set(refresher.readable(units.map(store.cardsURL(unit:)), rereading: .study))
+        return units.filter { here.contains(store.cardsURL(unit: $0)) }.compactMap { try? store.loadCards(unit: $0).model }
     }
 
     // 노트의 정리 묶음을 지금의 블록에 맞춘 문서로 센 공부다. 문제집 만들기의 목록은 정리 문제를 묶음으로 쓰기 전에 보인다.
