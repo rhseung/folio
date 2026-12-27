@@ -211,6 +211,35 @@ struct PlanModelTests {
         #expect(after.nextNotes + after.notes == before.nextNotes + before.notes + 1)
     }
 
+    // 읽지 않은 노트를 증명이 없는 노트로 보고 계획을 쓰면 안 된다. 계획을 놓는 액션은 카드도 읽는다.
+    @Test func plansWaitForFilesStillInICloud() throws {
+        let p = try planned()
+        p.workspace.replanExams()
+        func plan() throws -> [ExamPlanItem] {
+            let course = try #require(p.workspace.course(graphTheory))
+            return try #require(course.file.exams.first { $0.id == p.exam }).plan
+        }
+        let before = try plan()
+        let note = try #require(
+            p.workspace.run(
+                NoteAdd(
+                    course: graphTheory, title: "기말 03 채색수", kind: .unit, body: "# 채색수\n\n> [!theorem] Brooks\n> 채색수의 상계다.\n",
+                    units: [p.coloring]))?.made)
+        let course = try #require(p.workspace.course(graphTheory))
+        let entry = try #require(course.file.notes.first { $0.id == note })
+        let store = course.store
+        for file in [store.fileURL(entry.path), store.cardsURL(unit: p.coloring)] {
+            p.workspace.refresher.isAway = { $0 == file }
+            p.workspace.replanExams()
+            #expect(try plan() == before)
+            #expect(p.workspace.refresher.awaited[file]?.contains(.notes) == true)
+        }
+
+        p.workspace.refresher.isAway = { _ in false }
+        p.workspace.replanExams()
+        #expect(try plan().contains { $0.target == .note(note, .proof) })
+    }
+
     @Test func theExamScopeAddsWrittenTasksAndFoldsLaterDays() throws {
         let p = try planned()
         let model = PlanModel(workspace: p.workspace, scope: .exam(course: graphTheory, exam: p.exam))

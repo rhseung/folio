@@ -204,6 +204,37 @@ struct FolderRefresherTests {
         #expect(workspace.refresher.awaited.isEmpty)
     }
 
+    // 새 기기에서는 카드 파일이 아직 iCloud에 있다. 그리는 중에 읽으면 내려받을 때까지 앱이 멈춘다.
+    @Test func cardsStillInICloudAreLeftOutUntilTheyArrive() async throws {
+        let unit = try #require(workspace.run(UnitAdd(course: graphTheory, title: "매칭"))?.made)
+        let card = StudyCard(device: UUID(), at: .now, unitId: unit, front: "p", back: "a")
+        try CardSave(course: graphTheory, cards: [card], movedFrom: nil)
+            .run(ActionContext(gist: gist, device: UUID(), calendar: workspace.calendar))
+        let file = try #require(workspace.course(graphTheory)).store.cardsURL(unit: unit)
+        let link = AppLink(.card, card.id)
+
+        workspace.refresher.isAway = { $0 == file }
+        workspace.reread(.study)
+        #expect(workspace.study(of: graphTheory)?.allCards.contains { $0.card.id == card.id } == false)
+        #expect(workspace.entry(for: link) == nil)
+        #expect(workspace.refresher.awaited == [file: .study])
+
+        workspace.refresher.isAway = { _ in false }
+        workspace.refresher.checkWaiting()
+        #expect(workspace.refresher.awaited.isEmpty)
+        try await Task.sleep(for: FolderRefresher.batchDelay + .milliseconds(500))
+        #expect(workspace.study(of: graphTheory)?.allCards.contains { $0.card.id == card.id } == true)
+        #expect(workspace.entry(for: link)?.course == graphTheory)
+    }
+
+    @Test func aFileAwaitedForTwoReasonsRereadsBoth() {
+        let file = gist.url.appending(path: "a.json")
+        workspace.refresher.isAway = { $0 == file }
+        #expect(workspace.refresher.readable([file, courseFile], rereading: .study) == [courseFile])
+        #expect(workspace.refresher.readable([file], rereading: .notes).isEmpty)
+        #expect(workspace.refresher.awaited == [file: [.notes, .study]])
+    }
+
     @Test func outsideChangesAddUpUntilTheBatchIsShown() throws {
         let folder = try #require(gist.relativePath(of: courseFile.deletingLastPathComponent().deletingLastPathComponent()))
         workspace.refresher.changed("\(folder)/\(CourseFolder.notes.rawValue)/a.md", .notes)

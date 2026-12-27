@@ -82,6 +82,7 @@ final class NoteEditorModel {
     // 저장처럼 묻는다.
     func refresh() {
         reloadMeta()
+        guard !workspace.refresher.readable([note.url], rereading: .notes).isEmpty else { return }
         guard let disk = try? store.read(note), disk != onDisk else { return }
         if dirty { conflict = true } else { load() }
     }
